@@ -6,7 +6,7 @@ import { portOf } from './chains.ts'
 export { expect }
 export const PASSWORD = 'kopi hujan sore 77'
 const HOSTS = new Map(data.networks.flatMap((n) => n.rpc.map((url) => [new URL(url).host, n.id])))
-export type Traffic = { down: Set<string>; hosts: Set<string>; problems: string[]; hideReceipts?: boolean; etherscan?: (query: URLSearchParams) => unknown }
+export type Traffic = { down: Set<string>; hosts: Set<string>; problems: string[]; hideReceipts?: boolean; gas?: bigint; etherscan?: (query: URLSearchParams) => unknown }
 
 /** Sends the app's requests to the local chains and records anything it should not do. */
 export const test = base.extend<{ traffic: Traffic }>({
@@ -22,6 +22,7 @@ export const test = base.extend<{ traffic: Traffic }>({
       if (!id || traffic.down.has(id)) return route.abort()
       const post = route.request().postData() ?? ''
       if (traffic.hideReceipts && post.includes('eth_getTransactionReceipt')) return route.fulfill({ json: { jsonrpc: '2.0', id: JSON.parse(post).id, result: null }, headers })
+      if (traffic.gas && post.includes('eth_estimateGas')) return route.fulfill({ json: { jsonrpc: '2.0', id: JSON.parse(post).id, result: `0x${traffic.gas.toString(16)}` }, headers })
       const res = await fetch(`http://127.0.0.1:${portOf(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: post })
       return route.fulfill({ status: 200, body: await res.text(), contentType: 'application/json', headers })
     })

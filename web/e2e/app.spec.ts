@@ -132,6 +132,10 @@ test('shows balances and sends ETH on Base @both', async ({ page, traffic }) => 
   await page.getByLabel('Jumlah').fill('0,01')
   await page.getByRole('button', { name: 'Lanjut' }).click()
   await expect(page.getByText('Anda pernah mengirim ke alamat ini')).toBeVisible()
+  await page.getByRole('button', { name: 'Kembali' }).click()
+  await expect(page.getByLabel('Jumlah')).toHaveValue('0,01')
+  await page.getByRole('button', { name: 'Kembali' }).click()
+  await expect(page.getByText('Transaksi masuk belum tampil')).toBeVisible()
 })
 
 test('sends everything, tokens, and explains missing gas', async ({ page }) => {
@@ -189,6 +193,26 @@ test('reports a transfer that the network reverts', async ({ page }) => {
   await page.getByRole('button', { name: 'Kirim 5 USDC' }).click()
   await expect(page.getByRole('heading', { name: 'Transaksi gagal' })).toBeVisible()
   await page.screenshot(shot('failed'))
+})
+
+test('warns when the fee is out of proportion, and refuses absurd gas', async ({ page, traffic }) => {
+  const { address } = await importWallet(page)
+  await setNative('bnb', address, ETH / 100n)
+  await reopen(page)
+  await go(page, '#/send')
+  await page.getByLabel('Alamat penerima').fill(FRIEND)
+  await page.getByLabel('Jumlah').fill('0,002')
+  await page.getByRole('button', { name: 'Lanjut' }).click()
+  await expect(page.getByTestId('review-amount')).toBeVisible()
+  await expect(page.getByText('Biaya jaringan sedang mahal')).toBeHidden()
+  await page.getByRole('button', { name: 'Ubah' }).click()
+  traffic.gas = 1_500_000n
+  await page.getByRole('button', { name: 'Lanjut' }).click()
+  await expect(page.getByText('Biaya jaringan sedang mahal')).toBeVisible()
+  await page.getByRole('button', { name: 'Ubah' }).click()
+  traffic.gas = 9_000_000n
+  await page.getByRole('button', { name: 'Lanjut' }).click()
+  await expect(page.getByText('Jaringan menolak transaksi ini')).toBeVisible()
 })
 
 test('works offline, and keeps no network answers', async ({ page, context }) => {

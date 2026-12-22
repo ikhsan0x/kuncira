@@ -26,13 +26,16 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 | | Web app | Android |
 |---|---|---|
 | Encryption | AES-256-GCM, with a key derived from the password by Argon2id | AES-256-GCM, with a key that cannot leave Android Keystore |
-| Unlock | Password, at least 12 characters | Fingerprint or screen lock, required for every use of the key |
+| Unlock | Password, at least 12 characters and not an obvious one | Fingerprint or screen lock, required for every use of the key |
 | Auto-lock | 5 minutes | 1 minute |
 | Extra | Decrypted only inside a Web Worker | Screenshots blocked on seed screens, backups disabled, StrongBox when available |
 
 - A new random salt and a new random nonce **must** be used for every encryption.
 - The receive address stays hidden until the user has verified the written seed phrase. Phones break, and Safari can delete site data.
 - Decrypted secrets are kept for the shortest time possible and overwritten where the platform allows it. JavaScript strings cannot be reliably erased, so a running, unlocked web app has to be treated as exposed to anything that can read its memory.
+
+- Accounts, tokens, history and API keys are encrypted together with the seed phrase. Only the language, the theme and the auto-lock time are stored in the open.
+- Only one browser tab can have the wallet open, so that two tabs never overwrite each other's data.
 
 ## Signing
 

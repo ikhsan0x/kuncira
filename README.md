@@ -6,9 +6,9 @@ The name comes from *kunci*, the Indonesian word for "key".
 
 ## Status
 
-Kuncira is at the very start of development. There is no working wallet and no release yet, so any download that claims to be Kuncira is not ours.
+Kuncira is in development. The web app works, but it has not been audited and there is no release yet, so any download that claims to be Kuncira is not ours. Use it only with test coins for now.
 
-Planned for the first version: a web app that installs, opens offline and can be self-hosted, and a native Android app. Both support Ethereum, Base, Arbitrum, Optimism, Polygon and BNB Chain, in Indonesian and English.
+The web app installs, opens offline and can be self-hosted. A native Android app comes next. Both support Ethereum, Base, Arbitrum, Optimism, Polygon and BNB Chain, in Indonesian and English.
 
 ## Stay safe
 
@@ -25,7 +25,9 @@ Planned for the first version: a web app that installs, opens offline and can be
 | `shared/test-vectors/` | Results that both apps must reproduce exactly |
 | `docs/threat-model.md` | What Kuncira protects, what it cannot, and the rules for the code |
 | `docs/account-key.md` | How an address becomes the shape of a key |
-| `tools/`, `scripts/` | Checks for all of the above |
+| `docs/self-host.md` | How to run the web app yourself |
+| `web/` | The web app: SvelteKit, built as static files |
+| `tools/`, `scripts/` | Checks and the release build |
 
 ## Run the checks
 
@@ -35,7 +37,15 @@ You need the Node.js version in `.node-version` and [pnpm](https://pnpm.io/insta
 scripts/check.sh
 ```
 
-Add `--online` to compare the network list with the live chains.
+Add `--online` to compare the network list with the live chains, and `--e2e` to test the built web app in Chromium against local chains. The browser tests need Python 3 and a browser: install one with `pnpm exec playwright install chromium` in `web/`, or set `CHROMIUM_PATH`.
+
+## Work on the web app
+
+```bash
+cd web && pnpm install && pnpm dev
+```
+
+To try transfers without real money, turn on **Show test networks** in the settings and use Sepolia.
 
 ## Contributing and security
 

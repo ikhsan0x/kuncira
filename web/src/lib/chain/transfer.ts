@@ -3,6 +3,8 @@ import { type Address, BaseError, decodeFunctionData, encodeFunctionData, erc20A
 import type { Holding } from './balances'
 import { type AssetId, type Network, networkByChain } from './networks'
 
+/** Far above any plain transfer, also on rollups. A server that asks for more is broken or dishonest. */
+const MAX_GAS = 5_000_000n
 const oracleAbi = parseAbi(['function getL1Fee(bytes) view returns (uint256)'])
 export type TransferProblem = 'token-contract' | 'amount' | 'balance' | 'gas' | 'rejected'
 export class TransferError extends Error {
@@ -49,6 +51,7 @@ export async function prepareTransfer({ client, network, from, to, holding, nati
     throw e
   }
   const gas = estimate > 21000n ? (estimate * 12n) / 10n : estimate
+  if (gas > MAX_GAS) throw new TransferError('rejected')
   const build = (amount: bigint) => serializeTransaction({
     type: 'eip1559', chainId: network.chainId, nonce, to: target, value: isNative ? amount : 0n, data, gas, maxFeePerGas: fees.maxFeePerGas, maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
   })

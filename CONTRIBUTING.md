@@ -6,12 +6,14 @@ Thank you for helping. Kuncira handles people's money, so changes are kept small
 
 1. Read [docs/threat-model.md](docs/threat-model.md). Its rules are requirements.
 2. Install the Node.js version in `.node-version` and [pnpm](https://pnpm.io/installation).
-3. Run `scripts/check.sh`. If you changed `shared/networks.json`, run `scripts/check.sh --online` and link the issuer's or Chainlink's official page for each new address.
+3. Run `scripts/check.sh`, and `scripts/check.sh --e2e` if you touched the web app. If you changed `shared/networks.json`, run `scripts/check.sh --online` and link the issuer's or Chainlink's official page for each new address.
 
 ## Rules
 
 - Write code comments in English.
 - Pin dependencies to an exact, stable version. A new dependency needs a reason, and its license must be compatible with GPL-3.0.
+- Every sentence in the app lives in `web/src/lib/i18n.ts`, in Indonesian and English.
+- After changing `design/tokens.json`, run `node tools/gen-tokens.mjs`. After changing a dependency of the web app, run `node scripts/licenses.mjs` in `web/`.
 - Do not edit the official BIP-39 and BIP-32 vectors. For the others, change `tools/gen-vectors.mjs` and run it.
 - Never commit a real seed phrase, private key, API key or signing key.
 

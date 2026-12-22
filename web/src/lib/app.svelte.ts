@@ -208,6 +208,8 @@ class App {
     const pending = this.sent.filter((i) => i.status === 'pending')
     if (!pending.length || this.status !== 'open') return
     const owner = this.address
+    // Most transfers settle within seconds. Ask less often about one that is stuck.
+    const fresh = pending.some((i) => Date.now() - i.time < 120_000)
     this.#poll = setTimeout(async () => {
       for (const { hash, networkId } of pending) {
         const network = networkById(networkId)
@@ -223,7 +225,7 @@ class App {
         } catch { /* try again on the next round */ }
       }
       this.#watch()
-    }, 3000)
+    }, fresh ? 3000 : 30_000)
   }
 }
 export const app = new App()

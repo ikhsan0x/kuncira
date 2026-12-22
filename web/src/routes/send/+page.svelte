@@ -98,7 +98,8 @@
       fee: `${showExact(maxFee, 18, s)} ${symbol}`,
       total: isNative ? `${showExact(x.amount + maxFee, 18, s)} ${symbol}` : `${showExact(x.amount, holding.decimals, s)} ${holding.symbol}`,
       relation: own ? t('ownRecipient', { name: own }) : app.hasSentTo(x.to as Address) ? t('knownRecipient') : t('newRecipient'), familiar: !!own || app.hasSentTo(x.to as Address),
-      high: !holding.network.testnet && cents !== null && feeCents !== null && feeCents > 100n && feeCents * 10n > cents,
+      // The second test needs no price, because a dishonest server could hide it.
+      high: (cents !== null && feeCents !== null && feeCents > 100n && feeCents * 10n > cents) || maxFee * 10n >= native.balance,
     }
   })
 </script>
