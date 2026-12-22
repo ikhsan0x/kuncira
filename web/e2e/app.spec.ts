@@ -177,6 +177,20 @@ test('sends everything, tokens, and explains missing gas', async ({ page }) => {
   expect(left).toBeLessThan(ETH / 10000n)
 })
 
+test('keeps the chosen coin when another one becomes worth more', async ({ page }) => {
+  const { address } = await importWallet(page)
+  await setToken('base', usdc, address, 25_000_000n)
+  await reopen(page)
+  await go(page, '#/send')
+  await page.getByRole('button', { name: 'Kirim semua' }).click()
+  await setNative('base', address, ETH)
+  await page.evaluate(() => dispatchEvent(new Event('online'))) // reads the balances again
+  await expect(page.getByLabel('Koin').locator('option')).toHaveCount(2)
+  await expect(page.getByLabel('Koin').locator('option').first()).toHaveText('Ether (ETH), Base')
+  await expect(page.getByLabel('Koin')).toHaveValue(new RegExp(`^base/${usdc}$`, 'i'))
+  await expect(page.getByLabel('Jumlah')).toHaveValue('25')
+})
+
 test('reports a transfer that the network reverts', async ({ page }) => {
   const { address } = await importWallet(page)
   await setNative('ethereum', address, ETH)

@@ -6,9 +6,9 @@ The name comes from *kunci*, the Indonesian word for "key".
 
 ## Status
 
-Kuncira is in development. The web app works, but it has not been audited and there is no release yet, so any download that claims to be Kuncira is not ours. Use it only with test coins for now.
+Kuncira is in development. The web app and the Android app work, but they have not been audited and there is no release yet, so any download that claims to be Kuncira is not ours. Use them only with test coins for now.
 
-The web app installs, opens offline and can be self-hosted. A native Android app comes next. Both support Ethereum, Base, Arbitrum, Optimism, Polygon and BNB Chain, in Indonesian and English.
+The web app installs, opens offline and can be self-hosted. The Android app is native, needs Android 11 or newer, and keeps the wallet behind the phone's fingerprint or screen lock. Both support Ethereum, Base, Arbitrum, Optimism, Polygon and BNB Chain, in Indonesian and English.
 
 ## Stay safe
 
@@ -27,6 +27,8 @@ The web app installs, opens offline and can be self-hosted. A native Android app
 | `docs/account-key.md` | How an address becomes the shape of a key |
 | `docs/self-host.md` | How to run the web app yourself |
 | `web/` | The web app: SvelteKit, built as static files |
+| `android/core/` | Keys, transactions and network access in Kotlin, without Android |
+| `android/app/` | The Android app: Android Keystore and Jetpack Compose |
 | `tools/`, `scripts/` | Checks and the release build |
 
 ## Run the checks
@@ -39,6 +41,8 @@ scripts/check.sh
 
 Add `--online` to compare the network list with the live chains, and `--e2e` to test the built web app in Chromium against local chains. The browser tests need Python 3 and a browser: install one with `pnpm exec playwright install chromium` in `web/`, or set `CHROMIUM_PATH`.
 
+For the Android app you also need JDK 25 and the Android SDK, with `ANDROID_HOME` set. `scripts/check.sh --android` then runs its tests and Android lint..
+
 ## Work on the web app
 
 ```bash
@@ -46,6 +50,14 @@ cd web && pnpm install && pnpm dev
 ```
 
 To try transfers without real money, turn on **Show test networks** in the settings and use Sepolia.
+
+## Work on the Android app
+
+```bash
+cd android && ./gradlew :app:installDebug
+```
+
+The first start asks for a wallet, so the phone or emulator needs a screen lock. [docs/release.md](docs/release.md) explains how to build and sign a release.
 
 ## Contributing and security
 

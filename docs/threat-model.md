@@ -29,12 +29,14 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 | Unlock | Password, at least 12 characters and not an obvious one | Fingerprint or screen lock, required for every use of the key |
 | Auto-lock | 5 minutes | 1 minute |
 | Extra | Decrypted only inside a Web Worker | Screenshots blocked on seed screens, backups disabled, StrongBox when available |
+| Between uses | The seed phrase stays in the worker until the wallet locks | The seed phrase is not kept in memory. Opening, sending and showing it each decrypt it again |
 
 - A new random salt and a new random nonce **must** be used for every encryption.
 - The receive address stays hidden until the user has verified the written seed phrase. Phones break, and Safari can delete site data.
 - Decrypted secrets are kept for the shortest time possible and overwritten where the platform allows it. JavaScript strings cannot be reliably erased, so a running, unlocked web app has to be treated as exposed to anything that can read its memory.
 
-- Accounts, tokens, history and API keys are encrypted together with the seed phrase. Only the language, the theme and the auto-lock time are stored in the open.
+- On the web, accounts, tokens, history and API keys are encrypted together with the seed phrase. Only the language, the theme and the auto-lock time are stored in the open. On Android they have their own Keystore key that does not ask for the user, because they hold no secret that can move coins.
+- Removing the screen lock of an Android phone destroys the key, so the wallet has to be restored with the seed phrase. The app explains this when the wallet is created.
 - Only one browser tab can have the wallet open, so that two tabs never overwrite each other's data.
 
 ## Signing
@@ -56,6 +58,7 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 | A malicious or broken RPC server | Fallback servers, chain ID check, and signing that never depends on server data being honest about the recipient or amount. A warning when the fee is high compared to the amount | A server can lie about balances and fees, and it sees the user's address and IP address |
 | Address poisoning, where look-alike addresses appear in the history | Full address on confirmation, a warning for first-time recipients | The user still has to compare |
 | Fake tokens | Built-in tokens checked against the issuer's list, contract address shown for the rest | Anyone can create a token with any name |
+| Another app on the phone draws over the wallet or passes on touches | Such windows are hidden on Android 12 and newer, and touches through them are ignored | Apps with accessibility rights can still read the screen |
 | Malware on an unlocked device | None | Software wallets cannot defend against this. Large amounts belong on a hardware wallet |
 
 ## Privacy

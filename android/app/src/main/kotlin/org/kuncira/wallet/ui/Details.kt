@@ -5,7 +5,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -36,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.encoder.Encoder
 import java.math.BigInteger
@@ -51,7 +51,7 @@ import org.kuncira.wallet.WalletModel
 
 /** Does nothing on a phone without an app for it. */
 fun open(context: Context, intent: Intent) { try { context.startActivity(intent) } catch (_: ActivityNotFoundException) { } }
-fun openLink(context: Context, url: String) = open(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+fun openLink(context: Context, url: String) = open(context, Intent(Intent.ACTION_VIEW, url.toUri()))
 
 /** The dark squares of a QR code, without its margin. */
 fun qrRows(text: String): List<BooleanArray> = Encoder.encode(text, ErrorCorrectionLevel.M).matrix.let { m -> List(m.height) { y -> BooleanArray(m.width) { x -> m.get(x, y) == 1.toByte() } } }
@@ -60,6 +60,7 @@ fun qrRows(text: String): List<BooleanArray> = Encoder.encode(text, ErrorCorrect
 fun Receive(model: WalletModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val address = model.address
+    val shareTitle = say(R.string.share_address)
     var copied by remember { mutableStateOf(false) }
     Page(say(R.string.receive), onBack) {
         // Always dark on white, because many cameras cannot read the reverse.
@@ -75,7 +76,7 @@ fun Receive(model: WalletModel, onBack: () -> Unit) {
         }
         Pair(
             { Action(say(if (copied) R.string.copied else R.string.copy), { context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("address", address.text)); copied = true }, it, icon = if (copied) Icon.CHECK else Icon.COPY) },
-            { Action(say(R.string.share), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address.text), context.getString(R.string.share_address))) }, it, Look.LINE, Icon.SHARE) },
+            { Action(say(R.string.share), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address.text), shareTitle)) }, it, Look.LINE, Icon.SHARE) },
         )
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Say(say(R.string.one_address), Modifier.semantics { heading() }, Type.strong)

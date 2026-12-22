@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds release/kuncira-web-<version>.zip and its SHA-256. The same commit always gives the same file.
+# Builds the web app as release/kuncira-web-<version>.zip and, when ANDROID_HOME is set, the Android app as an APK.
+# The same commit always gives the same files. docs/release.md explains the signing key.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -7,9 +8,15 @@ if [ -n "$(git status --porcelain)" ]; then
   echo "Commit or stash your changes first: a release must match a commit." >&2
   exit 1
 fi
-scripts/check.sh
-
+android=false
+if [ -n "${ANDROID_HOME:-}" ]; then android=true; fi
 version="$(node -p "require('./web/package.json').version")"
+if $android && ! grep -q "versionName = \"$version\"" android/app/build.gradle.kts; then
+  echo "The versions in web/package.json and android/app/build.gradle.kts differ." >&2
+  exit 1
+fi
+if $android; then scripts/check.sh --android; else scripts/check.sh; fi
+
 commit="$(git rev-parse --short=12 HEAD)"
 (cd web && KUNCIRA_COMMIT="$commit" pnpm exec vite build --logLevel error)
 mkdir -p release
@@ -26,5 +33,18 @@ with zipfile.ZipFile(os.path.join('release', sys.argv[1]), 'w', zipfile.ZIP_DEFL
         info.compress_type = zipfile.ZIP_DEFLATED
         z.writestr(info, open(path, 'rb').read())
 PY
-(cd release && python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest() + '  ' + sys.argv[1])" "$name" | tee "$name.sha256")
-echo "Built release/$name from commit $commit."
+checksum() { (cd release && python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest() + '  ' + sys.argv[1])" "$1" | tee "$1.sha256"); }
+checksum "$name"
+if $android; then
+  (cd android && KUNCIRA_COMMIT="$commit" ./gradlew --console=plain -q :app:clean :app:assembleRelease)
+  apk="kuncira-android-$version.apk"
+  built=android/app/build/outputs/apk/release/app-release.apk
+  if [ ! -f "$built" ]; then
+    apk="kuncira-android-$version-unsigned.apk"
+    built=android/app/build/outputs/apk/release/app-release-unsigned.apk
+    echo "No signing key: set KUNCIRA_KEYSTORE to build an APK that phones accept."
+  fi
+  cp "$built" "release/$apk"
+  checksum "$apk"
+fi
+echo "Built from commit $commit."

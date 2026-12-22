@@ -71,9 +71,9 @@ fun Say(text: String, modifier: Modifier = Modifier, style: TextStyle = Type.bod
     Text(text, modifier, color, style = style, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
 
 @Composable
-fun Glyph(icon: Icon, color: Color = colors.text, size: Dp = 22.dp, weight: Float = 1.8f, modifier: Modifier = Modifier) {
+fun Glyph(icon: Icon, color: Color = colors.text, size: Dp = 22.dp, weight: Float = 1.8f) {
     val path = remember(icon) { PathParser().parsePathString(icon.path).toPath() }
-    Canvas(modifier.size(size)) { scale(this.size.width / 24f, Offset.Zero) { drawPath(path, color, style = Stroke(weight, cap = StrokeCap.Round, join = StrokeJoin.Round)) } }
+    Canvas(Modifier.size(size)) { scale(this.size.width / 24f, Offset.Zero) { drawPath(path, color, style = Stroke(weight, cap = StrokeCap.Round, join = StrokeJoin.Round)) } }
 }
 
 /** The key drawing described in docs/account-key.md. Without an address the key is blank. */

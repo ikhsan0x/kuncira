@@ -21,6 +21,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         // A build is named after its commit, never after the time, so that it can be reproduced.
+        ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         buildConfigField("String", "COMMIT", "\"${environment("KUNCIRA_COMMIT") ?: "development"}\"")
     }
     signingConfigs {
@@ -55,6 +56,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    androidResources {
+        localeFilters += setOf("en", "in")
+        generateLocaleConfig = true // lets people choose the language of this app in the phone settings
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -63,7 +68,8 @@ android {
         includeInApk = false
         includeInBundle = false
     }
-    packaging { resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/**", "META-INF/*.version", "DebugProbesKt.bin", "kotlin-tooling-metadata.json") }
+    // The license texts are in assets/licenses.txt, once.
+    packaging { resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/**", "META-INF/*.version", "META-INF/**/LICENSE.txt", "org/bouncycastle/**", "DebugProbesKt.bin", "kotlin-tooling-metadata.json") }
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all {
