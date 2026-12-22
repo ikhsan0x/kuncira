@@ -47,10 +47,10 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 | Threat | Answer | What remains |
 |---|---|---|
 | Stolen phone or laptop | Encrypted seed, auto-lock | A weak web password can be guessed offline. Argon2id slows this down but does not stop it |
-| The official website is hacked and serves altered code | No third-party scripts, strict content security policy, self-hosted builds with published checksums | A hacked host can still serve malicious code to visitors. Self-hosting or the Android app avoids this |
+| The official website is hacked and serves altered code | No third-party scripts, a strict content security policy with Trusted Types, self-hosted builds with published checksums | A hacked host can still serve malicious code to visitors. Self-hosting or the Android app avoids this |
 | A compromised dependency | Few dependencies, exact versions, lockfiles with checksums, install scripts disabled | A malicious release adopted before anyone notices. We use recent versions, so updates need a careful look |
 | A fake app or website | One official source, listed in the README | People can still be tricked. Kuncira never asks for a seed phrase outside the import screen |
-| A malicious or broken RPC server | Fallback servers, chain ID check, and signing that never depends on server data being honest about the recipient or amount | A server can lie about balances and fees, and it sees the user's address and IP address |
+| A malicious or broken RPC server | Fallback servers, chain ID check, and signing that never depends on server data being honest about the recipient or amount. A warning when the fee is high compared to the amount | A server can lie about balances and fees, and it sees the user's address and IP address |
 | Address poisoning, where look-alike addresses appear in the history | Full address on confirmation, a warning for first-time recipients | The user still has to compare |
 | Fake tokens | Built-in tokens checked against the issuer's list, contract address shown for the rest | Anyone can create a token with any name |
 | Malware on an unlocked device | None | Software wallets cannot defend against this. Large amounts belong on a hardware wallet |
@@ -59,7 +59,7 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 
 - No analytics, no crash reporting service, no account.
 - Balance requests go to the RPC server chosen in settings.
-- Full history uses Blockscout. It is off by default and needs the user's own API key.
+- Full history uses Etherscan. It is off by default and needs the user's own API key, because a key inside an open-source app is public. Etherscan's free plan covers Ethereum, Arbitrum and Polygon, not Base, Optimism or BNB Chain.
 
 ## Not covered in the first version
 

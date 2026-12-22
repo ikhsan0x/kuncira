@@ -1,0 +1,74 @@
+import { test as base, expect, type Page } from '@playwright/test'
+import data from '../../shared/networks.json' with { type: 'json' }
+import { newMnemonic } from '../src/lib/vault/entropy.ts'
+import { portOf } from './chains.ts'
+
+export { expect }
+export const PASSWORD = 'kopi hujan sore 77'
+const HOSTS = new Map(data.networks.flatMap((n) => n.rpc.map((url) => [new URL(url).host, n.id])))
+export type Traffic = { down: Set<string>; hosts: Set<string>; problems: string[]; hideReceipts?: boolean; etherscan?: (query: URLSearchParams) => unknown }
+
+/** Sends the app's requests to the local chains and records anything it should not do. */
+export const test = base.extend<{ traffic: Traffic }>({
+  traffic: [async ({ context }, use) => {
+    const traffic: Traffic = { down: new Set(), hosts: new Set(), problems: [] }
+    await context.route((url) => url.host !== '127.0.0.1:8420' && url.protocol.startsWith('http'), async (route) => {
+      const url = new URL(route.request().url())
+      traffic.hosts.add(url.host)
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+      if (url.host === 'api.etherscan.io' && traffic.etherscan) return route.fulfill({ json: traffic.etherscan(url.searchParams), headers })
+      const id = HOSTS.get(url.host)
+      if (!id || traffic.down.has(id)) return route.abort()
+      const post = route.request().postData() ?? ''
+      if (traffic.hideReceipts && post.includes('eth_getTransactionReceipt')) return route.fulfill({ json: { jsonrpc: '2.0', id: JSON.parse(post).id, result: null }, headers })
+      const res = await fetch(`http://127.0.0.1:${portOf(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: post })
+      return route.fulfill({ status: 200, body: await res.text(), contentType: 'application/json', headers })
+    })
+    context.on('page', (page) => {
+      page.on('pageerror', (e) => traffic.problems.push(`error: ${e.message}`))
+      page.on('console', (m) => { if (m.type() === 'error' && !/net::ERR|Failed to load resource/.test(m.text())) traffic.problems.push(m.text()) })
+    })
+    await context.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP ${e.violatedDirective} ${e.blockedURI} ${e.sample}`)))
+    await use(traffic)
+    expect(traffic.problems).toEqual([])
+  }, { auto: true }],
+})
+
+export async function choosePassword(page: Page, password = PASSWORD) {
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByLabel('Ulangi password').fill(password)
+}
+/** Imports a phrase made just now, and returns it with the address the app shows. */
+export async function importWallet(page: Page, phrase = newMnemonic(12)) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Pakai seed phrase yang ada' }).click()
+  await page.getByLabel('Seed phrase').fill(phrase)
+  await page.getByRole('button', { name: 'Lanjut buat password' }).click()
+  await choosePassword(page)
+  await page.getByRole('button', { name: 'Pulihkan wallet' }).click()
+  await expect(page.getByRole('heading', { name: 'Saldo total' })).toBeVisible()
+  return { phrase, address: await readAddress(page) }
+}
+/** Follows a link, like a user does. Typing an address reloads the page, which locks the wallet. */
+export async function go(page: Page, hash: string) {
+  await page.evaluate((href) => { const a = document.createElement('a'); a.href = href; document.body.append(a); a.click(); a.remove() }, hash)
+  await page.waitForURL((url) => url.hash === hash)
+}
+export async function readAddress(page: Page) {
+  await go(page, '#/receive')
+  const address = (await page.locator('[data-address]').getAttribute('data-address'))!
+  await go(page, '#/')
+  return address as `0x${string}`
+}
+/** Reads new balances by locking and opening the wallet again. */
+export async function reopen(page: Page) {
+  await go(page, '#/')
+  await page.getByRole('button', { name: 'Kunci sekarang' }).filter({ visible: true }).click()
+  await unlock(page)
+}
+export async function unlock(page: Page, password = PASSWORD) {
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Buka wallet' }).click()
+  await expect(page.getByRole('heading', { name: 'Wallet terkunci' })).toBeHidden()
+}

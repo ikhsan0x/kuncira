@@ -1,0 +1,178 @@
+<script lang="ts">
+  import type { Address } from 'viem'
+  import { goto } from '$app/navigation'
+  import { page } from '$app/state'
+  import { amountOf, app, valueOf } from '#lib/app.svelte.ts'
+  import { checkAddress, shortAddress } from '#lib/address.ts'
+  import { parseAmount, showCents, showExact, toCents } from '#lib/amount.ts'
+  import { connect } from '#lib/chain/client.ts'
+  import { type Prepared, prepareTransfer, TransferError } from '#lib/chain/transfer.ts'
+  import type { Key } from '#lib/i18n.ts'
+  import { dollars, settings, t } from '#lib/settings.svelte.ts'
+  import Bar from '#lib/ui/Bar.svelte'
+  import Coin from '#lib/ui/Coin.svelte'
+  import FullAddress from '#lib/ui/FullAddress.svelte'
+  import Icon from '#lib/ui/Icon.svelte'
+  import KeyMark from '#lib/ui/KeyMark.svelte'
+  import Note from '#lib/ui/Note.svelte'
+  import Scanner from '#lib/ui/Scanner.svelte'
+
+  const id = (h: { network: { id: string }; asset: string }) => `${h.network.id}/${h.asset}`
+  const choices = $derived(app.visible.filter((h) => h.balance > 0n))
+  let picked = $state(page.url.hash.split('?')[1] ?? '')
+  const holding = $derived(choices.find((h) => id(h) === picked) ?? choices[0])
+  const native = $derived(holding && app.find(holding.network.id, 'native'))
+  let recipient = $state('')
+  let text = $state('')
+  let all = $state(false)
+  let tried = $state(false)
+  let scanning = $state(false)
+  let busy = $state(false)
+  let error = $state<{ field?: 'to' | 'amount'; text: string; gas?: boolean } | null>(null)
+  let prepared = $state.raw<Prepared | null>(null)
+
+  const to = $derived(checkAddress(recipient))
+  const amount = $derived(holding ? parseAmount(text.replace(settings.separators.decimal, '.'), holding.decimals) : null)
+  const toProblems: Record<string, Key> = { prefix: 'addrPrefix', short: 'addrShort', long: 'addrLong', character: 'addrCharacter', checksum: 'addrChecksum', zero: 'addrZero' }
+  const toError = $derived(!recipient.trim() ? '' : to.problem && (tried || recipient.length > 20 || to.problem !== 'short') ? t(toProblems[to.problem]!, { n: to.count ?? 0 }) : '')
+  const amountError = $derived.by(() => {
+    if (!holding || !text || all) return ''
+    if (amount === null) return (text.split(settings.separators.decimal)[1] ?? '').length > holding.decimals ? t('amountPrecise', { symbol: holding.symbol, n: holding.decimals }) : t('amountBad', { example: `0${settings.separators.decimal}05` })
+    if (amount === 0n) return tried ? t('amountZero') : ''
+    return amount > holding.balance ? t('amountOver', { amount: amountOf(holding), symbol: holding.symbol }) : ''
+  })
+  const value = $derived(holding && amount !== null && amount > 0n ? valueOf(holding, amount) : null)
+
+  function change() { prepared = null; error = null }
+  function typed(e: Event & { currentTarget: HTMLInputElement }) {
+    // Phones offer a dot or a comma. Show the one this language uses, so the number is never ambiguous.
+    text = e.currentTarget.value.replace(/[.,]/g, settings.separators.decimal)
+    e.currentTarget.value = text
+    all = false
+    change()
+  }
+  async function review(e: SubmitEvent) {
+    e.preventDefault()
+    tried = true
+    if (!holding || !native || !to.address || busy || (!all && (!amount || amountError))) return
+    busy = true
+    change()
+    const [h, target] = [holding, to.address]
+    try {
+      const client = await connect(h.network, app.data.rpc[h.network.id])
+      const result = await prepareTransfer({ client, network: h.network, from: app.address, to: target, holding: h, native, amount: all ? 'all' : amount! })
+      if (holding && id(holding) === id(h) && to.address === target) prepared = result
+    } catch (e) {
+      const values = { network: h.network.name, symbol: h.network.native.symbol, amount: amountOf(h) }
+      const problem = e instanceof TransferError ? e.problem : null
+      if (problem === 'gas') error = { field: 'amount', text: t('gasNone', values), gas: true }
+      else if (problem === 'token-contract') error = { field: 'to', text: t('tokenContract') }
+      else if (problem === 'balance') error = { field: 'amount', text: t('amountOver', { ...values, symbol: h.symbol }) }
+      else if (problem === 'amount') error = { field: 'amount', text: t('amountZero') }
+      else error = { text: t(problem === 'rejected' ? 'rejected' : 'prepareFailed', values) }
+    }
+    busy = false
+  }
+  async function send() {
+    if (!prepared || !holding || busy) return
+    busy = true
+    error = null
+    try {
+      const { network } = holding
+      const hash = await app.send(network, holding, prepared)
+      await goto(`#/tx/${network.id}/${hash}`, { replaceState: true })
+    } catch (e) { error = { text: t('sendFailed', { reason: (e as Error).message }) }; prepared = null }
+    busy = false
+  }
+  // Everything below comes from the signed bytes, not from the form.
+  const view = $derived.by(() => {
+    if (!prepared || !holding || !native) return null
+    const { transfer: x, maxFee } = prepared
+    const [s, symbol] = [settings.separators, native.symbol]
+    const isNative = x.asset === 'native'
+    const cents = holding.price ? toCents(x.amount, holding.decimals, holding.price) : null
+    const feeCents = native.price ? toCents(maxFee, 18, native.price) : null
+    const own = app.ownAccount(x.to as Address)
+    return {
+      to: x.to, amount: `${showExact(x.amount, holding.decimals, s)}`, value: cents !== null && !holding.network.testnet ? showCents(cents, s) : null,
+      fee: `${showExact(maxFee, 18, s)} ${symbol}`,
+      total: isNative ? `${showExact(x.amount + maxFee, 18, s)} ${symbol}` : `${showExact(x.amount, holding.decimals, s)} ${holding.symbol}`,
+      relation: own ? t('ownRecipient', { name: own }) : app.hasSentTo(x.to as Address) ? t('knownRecipient') : t('newRecipient'), familiar: !!own || app.hasSentTo(x.to as Address),
+      high: !holding.network.testnet && cents !== null && feeCents !== null && feeCents > 100n && feeCents * 10n > cents,
+    }
+  })
+</script>
+
+{#if scanning}<Scanner onaddress={(a) => { recipient = a; scanning = false; change() }} onclose={() => (scanning = false)} />{/if}
+<Bar title={t(view ? 'review' : 'send')} onback={view ? () => (prepared = null) : () => history.back()} />
+<main class={['page', { roomy: true, reviewing: view }]}>
+  {#if !holding || !native}<p class="muted">{t('nothingToSend')}</p><a class="btn" href="#/receive">{t('receive')}</a>
+  {:else}
+    <form class="stack form" onsubmit={review} inert={!!view}>
+      <div>
+        <label class="label" for="coin">{t('coin')}</label>
+        <div class="field coin"><Coin symbol={holding.symbol} size={36} />
+          <select id="coin" value={id(holding)} onchange={(e) => { picked = e.currentTarget.value; text = ''; all = false; change() }}>{#each choices as h (id(h))}<option value={id(h)}>{h.name} ({h.symbol}), {h.network.name}</option>{/each}</select><Icon name="down" size={20} /></div>
+        <p class="hint">{t('have', { network: holding.network.name, amount: amountOf(holding), symbol: holding.symbol })}</p>
+      </div>
+      <div>
+        <label class="label" for="to">{t('recipient')}</label>
+        <div class={['field', { bad: toError || error?.field === 'to' }]}><input id="to" class="mono" bind:value={recipient} oninput={change} placeholder="0x…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={!!toError} aria-describedby="to-hint" />
+          <button type="button" class="icon link-color" aria-label={t('scan')} onclick={() => (scanning = true)}><Icon name="scan" /></button></div>
+        <div id="to-hint" aria-live="polite">{#if toError || error?.field === 'to'}<p class="hint bad"><Icon name="alert" size={18} width={2} /><span>{toError || error?.text}</span></p>{/if}</div>
+      </div>
+      <div>
+        <div class="label"><label for="amount">{t('amount')}</label><button type="button" class="link all" aria-pressed={all} onclick={() => { all = true; text = showExact(holding.balance, holding.decimals, { group: '', decimal: settings.separators.decimal }); change() }}>{t('sendAll')}</button></div>
+        <div class={['field amount', { bad: amountError || error?.field === 'amount' }]}><input id="amount" inputmode="decimal" value={text} oninput={typed} placeholder="0" autocomplete="off" aria-invalid={!!amountError} aria-describedby="amount-hint" /><b class="muted">{holding.symbol}</b></div>
+        <div id="amount-hint" aria-live="polite">
+          {#if amountError || error?.field === 'amount'}<p class="hint bad"><Icon name="alert" size={18} width={2} /><span>{amountError || error?.text}</span></p>
+          {:else if value}<p class="hint">{t('about', { value: dollars(value) })}</p>{/if}
+        </div>
+      </div>
+      {#if error && !error.field}<Note bad>{error.text}</Note>{/if}
+      <div class="bottom stack tight go">
+        <button class="btn" disabled={busy || !recipient || !text || !!toError || !!amountError || !app.online}>{t(busy && !view ? 'preparing' : 'next')}</button>
+        {#if error?.gas}<a class="btn line" href="#/receive"><Icon name="recv" size={20} width={2} />{t('gasReceive', { symbol: native.symbol })}</a>{/if}
+      </div>
+    </form>
+    {#if view}
+      <section class="stack review" aria-label={t('review')}>
+        <div><p class="big" data-testid="review-amount">{view.amount} {holding.symbol}</p>{#if view.value}<p class="muted">{t('about', { value: dollars(view.value) })}</p>{/if}</div>
+        <div class="card stack tight"><div class="row between"><h2>{t('toLabel')}</h2><KeyMark address={view.to} width={66} /></div><FullAddress address={view.to} large /></div>
+        <Note icon={view.familiar ? 'check' : 'alert'}>{view.relation}</Note>
+        {#if holding.network.testnet}<Note icon="alert">{t('testCoins')}</Note>{/if}
+        {#if view.high}<Note bad>{t('highFee')}</Note>{/if}
+        <dl class="facts">
+          <div><dt>{t('from')}</dt><dd>{app.accountName}, <span class="nowrap">{shortAddress(app.address)}</span></dd></div>
+          <div><dt>{t('network')}</dt><dd>{holding.network.name}</dd></div>
+          <div><dt>{t('maxFee')}</dt><dd>{view.fee}</dd></div>
+          <div><dt>{t('totalOut')}</dt><dd class="strong">{view.total}</dd></div>
+        </dl>
+        <div class="bottom stack tight"><p class="small muted center">{t('final')}</p>
+          <button type="button" class="btn" disabled={busy || !app.online} onclick={send}><Icon name="send" size={20} width={2} />{busy ? t('sending') : t('sendNow', { amount: view.amount, symbol: holding.symbol })}</button>
+          <button type="button" class="btn plain" disabled={busy} onclick={() => (prepared = null)}>{t('edit')}</button></div>
+      </section>
+    {/if}
+  {/if}
+</main>
+
+<style>
+  .form, .review { flex: 1; }
+  .coin { min-height: 62px; padding-right: 14px; gap: 14px; }
+  .coin select { font-weight: 700; }
+  .link-color { color: var(--link); }
+  .all { min-height: 32px; font-weight: 700; }
+  .amount input { font-size: clamp(24px, 8vw, 34px); font-weight: 700; letter-spacing: -0.02em; padding: 6px 0; }
+  .amount { padding-right: 16px; }
+  .amount b { font-size: 18px; }
+  .big { font-size: clamp(26px, 9vw, 40px); line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+  .review h2 { font-size: 15px; font-weight: 600; color: var(--text-muted); }
+  .review { gap: 18px; }
+  @media (max-width: 899px) { .reviewing .form { display: none; } }
+  @media (min-width: 900px) {
+    .page { display: grid; grid-template-columns: repeat(2, minmax(0, 480px)); gap: 20px 56px; align-items: start; align-content: start; }
+    .review { padding: 26px; border-radius: var(--radius-panel); background: var(--background); }
+    .review .card { background: var(--surface) !important; }
+    .reviewing .go { display: none; }
+  }
+</style>

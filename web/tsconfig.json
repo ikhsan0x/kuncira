@@ -1,0 +1,7 @@
+{
+  "extends": "$app/tsconfig",
+  "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": true, "resolveJsonModule": true, "types": ["$app/types", "node"] },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
+  "include": ["src", "tests", "e2e", "*.ts"],
+  "exclude": ["src/service-worker"]
+}

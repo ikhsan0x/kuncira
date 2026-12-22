@@ -1,0 +1,43 @@
+/// <reference lib="webworker" />
+import { type IDBPDatabase, openDB } from 'idb'
+import type { WordCount } from './entropy'
+import type { VaultRecord } from './seal'
+import { Vault, type VaultStore } from './vault'
+
+declare const self: DedicatedWorkerGlobalScope
+let database: Promise<IDBPDatabase> | undefined
+const db = () => (database ??= openDB('kuncira', 1, { upgrade: (d) => void d.createObjectStore('vault') }))
+const store: VaultStore = {
+  read: async () => (await db()).get('vault', 'record') as Promise<VaultRecord | undefined>,
+  write: async (record) => void (await (await db()).put('vault', record, 'record')),
+  clear: async () => (await db()).clear('vault'),
+}
+const vault = new Vault(store, () => self.postMessage({ event: 'locked' }))
+
+const api = {
+  exists: () => vault.exists(),
+  newPhrase: (words: WordCount) => vault.newPhrase(words),
+  create: (phrase: string, password: string, state: unknown) => vault.create(phrase, password, state),
+  unlock: (password: string) => vault.unlock(password),
+  reveal: (password: string) => vault.reveal(password),
+  changePassword: (current: string, next: string) => vault.changePassword(current, next),
+  saveState: (state: unknown) => vault.saveState(state),
+  addresses: (count: number) => vault.addresses(count),
+  sign: (unsigned: `0x${string}`, account: number) => vault.sign(unsigned, account),
+  setIdle: (minutes: number) => vault.setIdle(minutes),
+  touch: () => vault.touch(),
+  lock: () => vault.lock(),
+  erase: () => vault.erase(),
+}
+export type VaultApi = typeof api
+
+self.onmessage = async ({ data }: MessageEvent<{ id: number; method: keyof VaultApi; args: unknown[] }>) => {
+  const { id, method, args } = data
+  try {
+    if (!Object.hasOwn(api, method)) throw new Error('Unknown request')
+    self.postMessage({ id, value: await (api[method] as (...a: unknown[]) => unknown)(...args) })
+  } catch (e) {
+    const { name, message } = e instanceof Error ? e : new Error('Unknown error')
+    self.postMessage({ id, error: { name, message } })
+  }
+}

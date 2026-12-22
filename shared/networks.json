@@ -54,7 +54,8 @@
             "maxAgeSeconds": 90000
           }
         }
-      ]
+      ],
+      "etherscanFree": true
     },
     {
       "id": "base",
@@ -95,7 +96,8 @@
             "maxAgeSeconds": 90000
           }
         }
-      ]
+      ],
+      "etherscanFree": false
     },
     {
       "id": "arbitrum",
@@ -149,7 +151,8 @@
             "maxAgeSeconds": 90000
           }
         }
-      ]
+      ],
+      "etherscanFree": true
     },
     {
       "id": "optimism",
@@ -203,7 +206,8 @@
             "maxAgeSeconds": 90000
           }
         }
-      ]
+      ],
+      "etherscanFree": false
     },
     {
       "id": "polygon",
@@ -257,7 +261,8 @@
             "maxAgeSeconds": 90000
           }
         }
-      ]
+      ],
+      "etherscanFree": true
     },
     {
       "id": "bnb",
@@ -311,7 +316,8 @@
             "maxAgeSeconds": 90000
           }
         }
-      ]
+      ],
+      "etherscanFree": false
     },
     {
       "id": "sepolia",
@@ -344,7 +350,8 @@
           "issuer": "Circle",
           "usdFeed": null
         }
-      ]
+      ],
+      "etherscanFree": true
     }
   ]
 }

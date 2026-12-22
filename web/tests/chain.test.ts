@@ -1,0 +1,79 @@
+import { encodeFunctionData, erc20Abi, type Hex, serializeTransaction } from 'viem'
+import { describe, expect, it, vi } from 'vitest'
+import { checkRpcUrl } from '../src/lib/chain/client'
+import { fetchHistory, mergeHistory } from '../src/lib/chain/history'
+import { networkById } from '../src/lib/chain/networks'
+import { readTransfer, verifySigned } from '../src/lib/chain/transfer'
+import txs from '../../shared/test-vectors/transactions.json'
+
+const eth = networkById('ethereum')!
+const me = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266'
+const other = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8'
+const hash = (n: number) => `0x${n.toString(16).padStart(64, '0')}` as Hex
+const reply = (bodies: unknown[]) => { const q = [...bodies]; return vi.fn(async () => new Response(JSON.stringify(q.shift()))) as unknown as typeof fetch }
+
+describe('transfer', () => {
+  it('reads every shared vector back from its bytes', async () => {
+    for (const v of txs.vectors) {
+      const t = readTransfer(v.unsigned as Hex)
+      const isToken = v.transaction.data !== '0x'
+      expect(t.chainId).toBe(v.transaction.chainId)
+      expect(t.asset === 'native').toBe(!isToken)
+      if (!isToken) { expect(t.to).toBe(v.transaction.to); expect(t.amount).toBe(BigInt(v.transaction.value)) }
+      expect(await verifySigned(v.unsigned as Hex, v.signed as Hex, txs.from as Hex)).toBe(v.hash)
+    }
+  })
+  it('refuses a signature for other bytes or by another account', async () => {
+    const [a, b] = txs.vectors
+    await expect(verifySigned(a!.unsigned as Hex, b!.signed as Hex, txs.from as Hex)).rejects.toThrow('differs')
+    await expect(verifySigned(a!.unsigned as Hex, a!.signed as Hex, other)).rejects.toThrow('wrong account')
+  })
+  it('refuses anything that is not a plain transfer', () => {
+    const base = { type: 'eip1559', chainId: 1, nonce: 0, to: other, gas: 50000n, maxFeePerGas: 1n, maxPriorityFeePerGas: 1n } as const
+    const transfer = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [other, 5n] })
+    const bad = [
+      { ...base, data: encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [other, 2n ** 256n - 1n] }) },
+      { ...base, data: '0x12345678' as Hex },
+      { ...base, data: transfer, value: 1n },
+      { ...base, data: `${transfer}00` as Hex },
+    ]
+    for (const tx of bad) expect(() => readTransfer(serializeTransaction(tx))).toThrow()
+    expect(readTransfer(serializeTransaction({ ...base, data: transfer }))).toMatchObject({ to: other, amount: 5n })
+  })
+})
+
+describe('history', () => {
+  const row = { hash: hash(1), from: other, to: me.toLowerCase(), value: '200000000000000000', timeStamp: '1766000000', isError: '0', input: '0x' }
+  const usdc = eth.tokens[0]!
+  it('keeps known coins and hides scams', async () => {
+    const page = await fetchHistory(eth, me, 'K', [], reply([
+      { status: '1', message: 'OK', result: [row, { ...row, hash: hash(2), from: me, to: other, isError: '1' }, { ...row, hash: hash(3), value: '0', input: '0xa9059cbb' }, { ...row, hash: 'nonsense' }, { ...row, value: '-5' }] },
+      { status: '1', message: 'OK', result: [
+        { ...row, hash: hash(4), contractAddress: usdc.address.toLowerCase(), value: '412500000', tokenSymbol: 'FAKE', tokenDecimal: '2' },
+        { ...row, hash: hash(5), contractAddress: other, tokenSymbol: 'visit-scam.example' },
+        { ...row, hash: hash(6), contractAddress: usdc.address, value: '0' },
+      ] },
+    ]))
+    expect(page.items.map((i) => [i.direction, i.symbol, i.decimals, i.status])).toEqual([['in', 'ETH', 18, 'success'], ['out', 'ETH', 18, 'failed'], ['in', 'USDC', 6, 'success']])
+    expect(page.hidden).toBe(2)
+    expect(page.problem).toBeUndefined()
+  })
+  it('explains why nothing came back', async () => {
+    const no = (result: string) => reply([{ status: '0', message: 'NOTOK', result }])
+    expect((await fetchHistory(eth, me, 'K', [], no('Free API access is not supported for this chain. Please upgrade your api plan'))).problem).toBe('plan')
+    expect((await fetchHistory(eth, me, 'K', [], no('Invalid API Key (#err2)'))).problem).toBe('key')
+    expect((await fetchHistory(eth, me, 'K', [], no('Max calls per sec rate limit reached (3/sec)'))).problem).toBe('limit')
+    expect((await fetchHistory(eth, me, 'K', [], (async () => { throw new TypeError('offline') }) as typeof fetch)).problem).toBe('offline')
+    expect(await fetchHistory(eth, me, 'K', [], reply([{ status: '0', message: 'No transactions found', result: [] }, { status: '0', message: 'No transactions found', result: [] }]))).toEqual({ items: [], hidden: 0 })
+  })
+  it('merges local and fetched entries once', () => {
+    const local = { hash: hash(9), networkId: 'ethereum', direction: 'out', other, asset: 'native', symbol: 'ETH', decimals: 18, amount: '1', time: 5, status: 'pending' } as const
+    expect(mergeHistory([local], [{ ...local, status: 'success', time: 6 }, { ...local, hash: hash(8), time: 9 }]).map((i) => [i.hash, i.status])).toEqual([[hash(8), 'pending'], [hash(9), 'success']])
+  })
+})
+
+it('accepts only safe RPC addresses', () => {
+  expect(checkRpcUrl('https://rpc.example.org/key')).toBe('https://rpc.example.org/key')
+  expect(checkRpcUrl('http://localhost:8545')).toBe('http://localhost:8545/')
+  for (const bad of ['http://rpc.example.org', 'ws://localhost:1', 'javascript:alert(1)', 'rpc.example.org', '']) expect(checkRpcUrl(bad)).toBeNull()
+})
