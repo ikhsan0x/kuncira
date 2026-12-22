@@ -48,4 +48,4 @@ The files appear in `release/`. Without a key the APK is called `kuncira-android
 
 1. Raise `version` in `web/package.json`, and `versionName` and `versionCode` in `android/app/build.gradle.kts`.
 2. Try the signed APK on a real phone: create a wallet, lock, unlock, scan a code, and send on Sepolia. Fingerprint sensors, StrongBox and cameras cannot be tested automatically.
-3. Since 30 September 2026, certified Android phones in Indonesia, Brazil, Singapore and Thailand install apps normally only from developers that Google has verified, also outside the Play Store. Register the package name `org.kuncira.wallet` and the signing key in the Android Developer Console first.
+3. Plan for Google's [developer verification](https://developer.android.com/developer-verification). Since 30 September 2026 it covers apps from some app stores in Brazil, Indonesia, Singapore and Thailand. APKs that people download directly are not covered yet, but Google plans to extend it to all apps worldwide in 2027. Register the package name `org.kuncira.wallet` and the signing key in the Android Developer Console before then.
