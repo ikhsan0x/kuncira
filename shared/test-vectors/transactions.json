@@ -1,0 +1,287 @@
+{
+  "about": "EIP-1559 transactions signed with RFC 6979 nonces and low s. Every byte must match on web and Android. Amounts are decimal strings in base units.",
+  "privateKey": "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80",
+  "from": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "vectors": [
+    {
+      "name": "native transfer",
+      "transaction": {
+        "chainId": 8453,
+        "nonce": 7,
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "value": "50000000000000000",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "1000000"
+      },
+      "unsigned": "0x02ef82210507830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c0",
+      "signingHash": "0x63e15909ed342200d268a6b367d29404851a039876415c0713fd5f9031ad7d4c",
+      "r": "0xa04817960cc191a2cc3620acc781617c81cf2cc3e7636ebcc9228b60eb4a98f5",
+      "s": "0x41310f82caaf337039a2c4b10dcb8d16f30ab69289896f684ce469fd2a19569b",
+      "yParity": 0,
+      "signed": "0x02f87282210507830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c080a0a04817960cc191a2cc3620acc781617c81cf2cc3e7636ebcc9228b60eb4a98f5a041310f82caaf337039a2c4b10dcb8d16f30ab69289896f684ce469fd2a19569b",
+      "hash": "0xad0cd1c31f697f4be00a1ca9171c383886aeb792ba9d5ee0498dcb930e4b7dcc"
+    },
+    {
+      "name": "first transaction: nonce 0",
+      "transaction": {
+        "chainId": 8453,
+        "nonce": 0,
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "value": "50000000000000000",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "1000000"
+      },
+      "unsigned": "0x02ef82210580830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c0",
+      "signingHash": "0x6a07cb97af3c5f2565f7e63e0c72288a3d9148970f09bce326699e908c804014",
+      "r": "0x0e15aeacff084072c1d24950b71ca83c1f9258a9723cf5594edfec88a5ceebb1",
+      "s": "0x7c3ff54a9a149061cd72c5e4bc92ec72ced4d6b6c1fb5366bb6d832ded50e674",
+      "yParity": 1,
+      "signed": "0x02f87282210580830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c001a00e15aeacff084072c1d24950b71ca83c1f9258a9723cf5594edfec88a5ceebb1a07c3ff54a9a149061cd72c5e4bc92ec72ced4d6b6c1fb5366bb6d832ded50e674",
+      "hash": "0x45f1f487faaa99ef379080e9c3b8d7af627ca1086b2ea12e63ef05ebc82d6d46"
+    },
+    {
+      "name": "nonce 127, one byte in RLP",
+      "transaction": {
+        "chainId": 8453,
+        "nonce": 127,
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "value": "50000000000000000",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "1000000"
+      },
+      "unsigned": "0x02ef8221057f830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c0",
+      "signingHash": "0x3fcaf8317bd5da5190ae2e0930e5dc1aba241bc59822265ae470e01f25004cdc",
+      "r": "0xb09e5ed464e620df4c53226022859ae25452d6bb02b2aac86cef41264fe29bcb",
+      "s": "0x30bec6d0994e0a997a1a2b5288558bf744a3c0f13629d1b4b9eb7e2a32dd57e8",
+      "yParity": 1,
+      "signed": "0x02f8728221057f830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c001a0b09e5ed464e620df4c53226022859ae25452d6bb02b2aac86cef41264fe29bcba030bec6d0994e0a997a1a2b5288558bf744a3c0f13629d1b4b9eb7e2a32dd57e8",
+      "hash": "0x5395e5432d12bc6cb12ef667a2e7fff01b5ea7daf056412f2de27c5750e3a6e4"
+    },
+    {
+      "name": "nonce 128, needs a length prefix",
+      "transaction": {
+        "chainId": 8453,
+        "nonce": 128,
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "value": "50000000000000000",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "1000000"
+      },
+      "unsigned": "0x02f08221058180830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c0",
+      "signingHash": "0x78073dbc65e348781301d279403e07bbe2436529067faa947a04e451909aafe5",
+      "r": "0x5071ba15b7629b2aa354a41755cf3588fedbeab294b2b4ab41754487db7bcfb8",
+      "s": "0x703073944816b9d9a6dd738525da2df9797759acb4f86ad4930c34c93514a1bd",
+      "yParity": 0,
+      "signed": "0x02f8738221058180830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c080a05071ba15b7629b2aa354a41755cf3588fedbeab294b2b4ab41754487db7bcfb8a0703073944816b9d9a6dd738525da2df9797759acb4f86ad4930c34c93514a1bd",
+      "hash": "0xb41b76e31da07d6fa83e284f4039c4dc79e767f251d7e77a81d7a558535bcf72"
+    },
+    {
+      "name": "zero priority fee",
+      "transaction": {
+        "chainId": 8453,
+        "nonce": 7,
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "value": "50000000000000000",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "0"
+      },
+      "unsigned": "0x02ec82210507808459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c0",
+      "signingHash": "0x96a82a6ac067df1d11b72a869a6f8b9f2380b06442b953a805bf5de873b29ece",
+      "r": "0x12c6cf82d1fb841f5ad9a96beca16032fded93774e8d763868205dd7c228c5dc",
+      "s": "0x092d764fa488395086aaba2d28c7ee361974edd65724a84c881b886fdbff6db6",
+      "yParity": 0,
+      "signed": "0x02f86f82210507808459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c080a012c6cf82d1fb841f5ad9a96beca16032fded93774e8d763868205dd7c228c5dca0092d764fa488395086aaba2d28c7ee361974edd65724a84c881b886fdbff6db6",
+      "hash": "0xa06b56106d4c08ef91f544a83e01264d3a355da6df5a6510a799e1726528acc8"
+    },
+    {
+      "name": "one wei",
+      "transaction": {
+        "chainId": 8453,
+        "nonce": 7,
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "value": "1",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "1000000"
+      },
+      "unsigned": "0x02e882210507830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c80180c0",
+      "signingHash": "0x864a1e93986c223dbcaba27101da99410daabee435dca20c537ee4a442d6f10d",
+      "r": "0xc0f8c6a876eef72b649b261cd0554107a332b174f8a9dd2b1dc4d6f6ee6d6fa0",
+      "s": "0x54026a53a4551bd5fd846c43b530334047fbf0ba19e1fcdb959233ef6c35b2d2",
+      "yParity": 1,
+      "signed": "0x02f86b82210507830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c80180c001a0c0f8c6a876eef72b649b261cd0554107a332b174f8a9dd2b1dc4d6f6ee6d6fa0a054026a53a4551bd5fd846c43b530334047fbf0ba19e1fcdb959233ef6c35b2d2",
+      "hash": "0x5a737c9ac87c4a01f6ece842636d475e8d55ef746e81a8f08dc7eeed89fb75bf"
+    },
+    {
+      "name": "value above 64 bits",
+      "transaction": {
+        "chainId": 1,
+        "nonce": 7,
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "value": "123456789012345678901234567890",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "250000000000",
+        "maxPriorityFeePerGas": "3000000000"
+      },
+      "unsigned": "0x02f5010784b2d05e00853a352944008252089470997970c51812dc3a010c7d01b50e0d17dc79c88d018ee90ff6c373e0ee4e3f0ad280c0",
+      "signingHash": "0x5b236649e82b4a38d8fc53bde0cd9db24426c8835b1f59435e6e2c2ee9ffb2e3",
+      "r": "0x341a4fc3f95409edbdce8b2b73d88f9061d9037e00bd09e854530542eae05e98",
+      "s": "0x130a8b6692a7a18676a0ca89aa1e1587f82264f3170f2a1c85d6b92cf544e65a",
+      "yParity": 1,
+      "signed": "0x02f878010784b2d05e00853a352944008252089470997970c51812dc3a010c7d01b50e0d17dc79c88d018ee90ff6c373e0ee4e3f0ad280c001a0341a4fc3f95409edbdce8b2b73d88f9061d9037e00bd09e854530542eae05e98a0130a8b6692a7a18676a0ca89aa1e1587f82264f3170f2a1c85d6b92cf544e65a",
+      "hash": "0x0cf24e885b7028cf4b38d74f668e8dbde12079684930dfc8fa1f11c071c97b7e"
+    },
+    {
+      "name": "recipient with leading zero bytes",
+      "transaction": {
+        "chainId": 8453,
+        "nonce": 7,
+        "to": "0x0000000000000000000000000000000000000001",
+        "value": "50000000000000000",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "1000000"
+      },
+      "unsigned": "0x02ef82210507830f42408459682f0082520894000000000000000000000000000000000000000187b1a2bc2ec5000080c0",
+      "signingHash": "0xb0b7479763a1dfeb4216c2fc41267cffd6eeefbe4663e6499ccc0000dfdfc3b8",
+      "r": "0xc473838e9ff03db3f0e2e437b11196305b0e168dcc653b0bc26e896c24f3e117",
+      "s": "0x1f596b14c1b803cc6f967a13ecc6139a284f97aafb312036fe412b959f7490f0",
+      "yParity": 0,
+      "signed": "0x02f87282210507830f42408459682f0082520894000000000000000000000000000000000000000187b1a2bc2ec5000080c080a0c473838e9ff03db3f0e2e437b11196305b0e168dcc653b0bc26e896c24f3e117a01f596b14c1b803cc6f967a13ecc6139a284f97aafb312036fe412b959f7490f0",
+      "hash": "0xa4f9d547022f9d834a7e79168ee29aba427bc8c2471f0dc0f4ed0b01d19a317c"
+    },
+    {
+      "name": "ERC-20 transfer",
+      "transaction": {
+        "chainId": 8453,
+        "nonce": 7,
+        "to": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "value": "0",
+        "data": "0xa9059cbb00000000000000000000000070997970c51812dc3a010c7d01b50e0d17dc79c80000000000000000000000000000000000000000000000000000000018964020",
+        "gas": "65000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "1000000"
+      },
+      "unsigned": "0x02f86d82210507830f42408459682f0082fde894833589fcd6edb6e08f4c7c32d4f71b54bda0291380b844a9059cbb00000000000000000000000070997970c51812dc3a010c7d01b50e0d17dc79c80000000000000000000000000000000000000000000000000000000018964020c0",
+      "signingHash": "0x208d0db63592782effed1be97ce9f35a07e7c844cf283cc34a8696c3cdcc3d73",
+      "r": "0x100fbfb2fa2455c6ac135d7cfdb516326cb40baf369b8905768c30a21eabaab0",
+      "s": "0x2e6c492ce7838f20b399f8a657ebc4c7f8b567a0b817d4b580bcb7f6f942bbb6",
+      "yParity": 0,
+      "signed": "0x02f8b082210507830f42408459682f0082fde894833589fcd6edb6e08f4c7c32d4f71b54bda0291380b844a9059cbb00000000000000000000000070997970c51812dc3a010c7d01b50e0d17dc79c80000000000000000000000000000000000000000000000000000000018964020c080a0100fbfb2fa2455c6ac135d7cfdb516326cb40baf369b8905768c30a21eabaab0a02e6c492ce7838f20b399f8a657ebc4c7f8b567a0b817d4b580bcb7f6f942bbb6",
+      "hash": "0xf0842f29692c910364e4998deeabc74e71db9025ceee2dfa741317875ba28144"
+    },
+    {
+      "name": "ERC-20 transfer of the largest amount",
+      "transaction": {
+        "chainId": 8453,
+        "nonce": 7,
+        "to": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "value": "0",
+        "data": "0xa9059cbb0000000000000000000000000000000000000000000000000000000000000001ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "gas": "65000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "1000000"
+      },
+      "unsigned": "0x02f86d82210507830f42408459682f0082fde894833589fcd6edb6e08f4c7c32d4f71b54bda0291380b844a9059cbb0000000000000000000000000000000000000000000000000000000000000001ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc0",
+      "signingHash": "0x72040d59363ffc324391edb3887a0a31e652dc1d68acad5bbe53dc93ff217b18",
+      "r": "0x12efd2d62ee7be3dabcb5053b79446d2ba8e0fdf0d94bff992684fd985bac2c5",
+      "s": "0x250844bf33ebaf747b26dc6283928ad97451263a7c8bc69892c66d23725722cb",
+      "yParity": 1,
+      "signed": "0x02f8b082210507830f42408459682f0082fde894833589fcd6edb6e08f4c7c32d4f71b54bda0291380b844a9059cbb0000000000000000000000000000000000000000000000000000000000000001ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc001a012efd2d62ee7be3dabcb5053b79446d2ba8e0fdf0d94bff992684fd985bac2c5a0250844bf33ebaf747b26dc6283928ad97451263a7c8bc69892c66d23725722cb",
+      "hash": "0xcf6d0e9a9700bf772ea4bc263fb9d8fce305a8b9f27fc410c3c4bbeeffc676c2"
+    },
+    {
+      "name": "Sepolia, chain ID above 16 bits",
+      "transaction": {
+        "chainId": 11155111,
+        "nonce": 7,
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "value": "50000000000000000",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "1000000"
+      },
+      "unsigned": "0x02f083aa36a707830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c0",
+      "signingHash": "0x04ce6e62a04bac56c99838dabb82c993bed3b4fb38bf1f2dd78859e4d4739f54",
+      "r": "0xf4fc624b56d64a39f08b3f3e57ecf4763c4af68b616a222de2944c70c9a1ae5a",
+      "s": "0x4e633fddd0ec70ce74c0dc715276e7bf4570071b1b8f9a6395029c14b45ae70d",
+      "yParity": 0,
+      "signed": "0x02f87383aa36a707830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c080a0f4fc624b56d64a39f08b3f3e57ecf4763c4af68b616a222de2944c70c9a1ae5aa04e633fddd0ec70ce74c0dc715276e7bf4570071b1b8f9a6395029c14b45ae70d",
+      "hash": "0x68cc7d6ce173ca7dfe956fc715890a7e7b1ee80834f8346645e3b537c5c69974"
+    },
+    {
+      "name": "BNB Chain",
+      "transaction": {
+        "chainId": 56,
+        "nonce": 7,
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "value": "50000000000000000",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "1000000000",
+        "maxPriorityFeePerGas": "1000000000"
+      },
+      "unsigned": "0x02ee3807843b9aca00843b9aca008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c0",
+      "signingHash": "0xce0bc61279dc5f9745ce4565c9665672d6488df01c8f58daea6c19e8b5d9df0f",
+      "r": "0xce2d90be9f4c8a6f1cf834bb5ff0844926b47866d37f9a5404f101199870a82e",
+      "s": "0x26b7a1d2515dd83b108f4b0955cad97fd2e74a50f901c553b27dc3921dfdf4f3",
+      "yParity": 0,
+      "signed": "0x02f8713807843b9aca00843b9aca008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c080a0ce2d90be9f4c8a6f1cf834bb5ff0844926b47866d37f9a5404f101199870a82ea026b7a1d2515dd83b108f4b0955cad97fd2e74a50f901c553b27dc3921dfdf4f3",
+      "hash": "0xcf0f98424bade0a4e170a58a0bdfcaa53a0def0a383562c259b7637ed86b9e4b"
+    },
+    {
+      "name": "signature r starts with a zero byte",
+      "transaction": {
+        "chainId": 8453,
+        "nonce": 109,
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "value": "50000000000000000",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "1000000"
+      },
+      "unsigned": "0x02ef8221056d830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c0",
+      "signingHash": "0x8ede3f9e3309421d9c576218143c8b54e3a9ea6f0e055600cbddfed8370643ff",
+      "r": "0x007929c8ba128f005543189904c647235939dcbaa555815bfbfd8988beb4c47b",
+      "s": "0x50197104df20378b66db50de3a0e373b18a19b2e94e7c2f3ce0d66114da3681a",
+      "yParity": 0,
+      "signed": "0x02f8718221056d830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c0809f7929c8ba128f005543189904c647235939dcbaa555815bfbfd8988beb4c47ba050197104df20378b66db50de3a0e373b18a19b2e94e7c2f3ce0d66114da3681a",
+      "hash": "0x5489c8a1211b7590cbab527f3c49e96c2d180d8439c2308fac6c9b6864e9144c"
+    },
+    {
+      "name": "signature s starts with a zero byte",
+      "transaction": {
+        "chainId": 8453,
+        "nonce": 257,
+        "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "value": "50000000000000000",
+        "data": "0x",
+        "gas": "21000",
+        "maxFeePerGas": "1500000000",
+        "maxPriorityFeePerGas": "1000000"
+      },
+      "unsigned": "0x02f1822105820101830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c0",
+      "signingHash": "0xb94118a35edd77dc46c157a4c0765b8db649826d1870245dc454c249c8daf69e",
+      "r": "0xd456127c6a67aeb80fe4940778b2c144d727e516e9dd51ccf696ce734defdd0b",
+      "s": "0x001d9fdef1098c3f1852ac5a4d5a70e380bf3b00001ca9f228316b2ce958e5f2",
+      "yParity": 1,
+      "signed": "0x02f873822105820101830f42408459682f008252089470997970c51812dc3a010c7d01b50e0d17dc79c887b1a2bc2ec5000080c001a0d456127c6a67aeb80fe4940778b2c144d727e516e9dd51ccf696ce734defdd0b9f1d9fdef1098c3f1852ac5a4d5a70e380bf3b00001ca9f228316b2ce958e5f2",
+      "hash": "0x8c36450faccc254fb2b571f276ebdeffb03718bd6cd97c31c378ce61e93441f9"
+    }
+  ]
+}

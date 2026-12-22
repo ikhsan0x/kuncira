@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+.svelte-kit/
+.gradle/
+.kotlin/
+local.properties
+*.jks
+*.keystore
+.env*
+.DS_Store
+.idea/

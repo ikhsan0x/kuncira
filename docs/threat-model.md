@@ -1,0 +1,68 @@
+# Threat model
+
+This document says what Kuncira protects, what it cannot protect, and the rules the code must follow. It is written before the wallet code, so the rules marked **must** are requirements. Changing one needs a reason in the pull request.
+
+## What we protect
+
+1. The seed phrase and every key derived from it.
+2. The user's intent: what is signed is exactly what the confirmation screen showed.
+3. The user's privacy, as far as a public blockchain allows.
+
+## Creating a wallet
+
+The whole wallet is only as strong as the random number behind the seed phrase. A weak generator loses funds silently, sometimes years later, so these rules have no exceptions.
+
+- Entropy **must** come from the system's cryptographic generator and nothing else: `crypto.getRandomValues` on the web, and `SecureRandom()` with no arguments on Android.
+- The default is 128 bits (12 words). Users can choose 256 bits (24 words). Less than 128 bits **must not** be possible.
+- If the generator is missing, throws, or returns an all-zero buffer or the same buffer twice, wallet creation **must** stop with an error. There is no fallback.
+- `Math.random`, `kotlin.random`, `java.util.Random`, a seeded `SecureRandom` and similar sources are banned in the whole codebase, tests included. `scripts/check.sh` fails if one appears.
+- Entropy **must not** be mixed with home-made sources such as touch movement, time or device data, and a phrase invented by a person **must not** be accepted as a way to create a wallet. They add code to audit, not security.
+- Entropy is generated on the user's device, at the moment the wallet is created. It is never sent, logged, or placed in a crash report.
+- Publicly known phrases, such as those in `shared/test-vectors`, **must** be refused on import in release builds, because bots empty those addresses within seconds.
+- Mnemonic encoding follows BIP-39 and is tested against the official vectors.
+
+## Keeping the seed phrase
+
+| | Web app | Android |
+|---|---|---|
+| Encryption | AES-256-GCM, with a key derived from the password by Argon2id | AES-256-GCM, with a key that cannot leave Android Keystore |
+| Unlock | Password, at least 12 characters | Fingerprint or screen lock, required for every use of the key |
+| Auto-lock | 5 minutes | 1 minute |
+| Extra | Decrypted only inside a Web Worker | Screenshots blocked on seed screens, backups disabled, StrongBox when available |
+
+- A new random salt and a new random nonce **must** be used for every encryption.
+- The receive address stays hidden until the user has verified the written seed phrase. Phones break, and Safari can delete site data.
+- Decrypted secrets are kept for the shortest time possible and overwritten where the platform allows it. JavaScript strings cannot be reliably erased, so a running, unlocked web app has to be treated as exposed to anything that can read its memory.
+
+## Signing
+
+- The confirmation screen **must** show the full recipient address, the network, the amount, the fee and the total, all taken from the bytes that will be signed.
+- Transactions **must** match `shared/test-vectors/transactions.json` byte for byte on both platforms.
+- Addresses with a wrong checksum, a wrong length, or the zero address **must** be refused.
+- Amounts are integers in base units. Input with too many decimals is refused, never rounded.
+- The account key drawing helps people recognise an account. It carries very little information and **must not** be presented as proof that two addresses are equal.
+
+## Threats and answers
+
+| Threat | Answer | What remains |
+|---|---|---|
+| Stolen phone or laptop | Encrypted seed, auto-lock | A weak web password can be guessed offline. Argon2id slows this down but does not stop it |
+| The official website is hacked and serves altered code | No third-party scripts, strict content security policy, self-hosted builds with published checksums | A hacked host can still serve malicious code to visitors. Self-hosting or the Android app avoids this |
+| A compromised dependency | Few dependencies, exact versions, lockfiles with checksums, install scripts disabled | A malicious release adopted before anyone notices. We use recent versions, so updates need a careful look |
+| A fake app or website | One official source, listed in the README | People can still be tricked. Kuncira never asks for a seed phrase outside the import screen |
+| A malicious or broken RPC server | Fallback servers, chain ID check, and signing that never depends on server data being honest about the recipient or amount | A server can lie about balances and fees, and it sees the user's address and IP address |
+| Address poisoning, where look-alike addresses appear in the history | Full address on confirmation, a warning for first-time recipients | The user still has to compare |
+| Fake tokens | Built-in tokens checked against the issuer's list, contract address shown for the rest | Anyone can create a token with any name |
+| Malware on an unlocked device | None | Software wallets cannot defend against this. Large amounts belong on a hardware wallet |
+
+## Privacy
+
+- No analytics, no crash reporting service, no account.
+- Balance requests go to the RPC server chosen in settings.
+- Full history uses Blockscout. It is off by default and needs the user's own API key.
+
+## Not covered in the first version
+
+Hardware wallets, connecting to dApps, Bitcoin, Solana, multisig, and recovery without the seed phrase.
+
+Kuncira has not been audited. Releases stay labelled as beta until an independent audit is done.

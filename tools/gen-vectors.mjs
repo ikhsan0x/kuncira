@@ -1,0 +1,116 @@
+// Generates the shared test vectors with viem. With --check it only confirms that the committed files are up to date.
+import { readFileSync, writeFileSync } from 'node:fs'
+import { encodeFunctionData, erc20Abi, getAddress, keccak256, parseTransaction, serializeTransaction } from 'viem'
+import { mnemonicToAccount } from 'viem/accounts'
+
+const dir = new URL('../shared/test-vectors/', import.meta.url)
+const check = process.argv.includes('--check')
+let stale = 0
+
+function save(name, value) {
+  const text = JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? v.toString() : v), 2) + '\n'
+  const file = new URL(name, dir)
+  if (!check) return writeFileSync(file, text)
+  if (readFileSync(file, 'utf8') !== text) { stale++; console.error(`stale: ${name}`) }
+}
+
+const hex = (bytes) => '0x' + Buffer.from(bytes).toString('hex')
+const PHRASES = [
+  'test test test test test test test test test test test junk',
+  'legal winner thank year wave sausage worth useful legal winner thank yellow',
+  'letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic bless',
+]
+const account = (phrase, addressIndex) => mnemonicToAccount(phrase, { addressIndex })
+
+save('accounts.json', {
+  about: "Accounts derived at m/44'/60'/0'/0/index without a BIP-39 passphrase. These phrases are public: never send funds to them.",
+  vectors: PHRASES.map((mnemonic) => ({
+    mnemonic,
+    accounts: [0, 1, 2, 9].map((index) => {
+      const a = account(mnemonic, index)
+      return { index, path: `m/44'/60'/0'/0/${index}`, privateKey: hex(a.getHdKey().privateKey), address: a.address }
+    }),
+  })),
+})
+
+const mixed = ['0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed', '0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359', '0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB', '0xD1220A0cf47c7B9Be7A2E6BA89F429762e7b9aDb']
+save('addresses.json', {
+  about: 'EIP-55 checksum rules. "accept" lists what a user may paste and the form the app must show. "reject" must never reach the confirmation screen.',
+  source: 'https://eips.ethereum.org/EIPS/eip-55 (CC0)',
+  accept: [
+    ...mixed.map((a) => ({ input: a, address: a })),
+    ...mixed.slice(0, 2).map((a) => ({ input: a.toLowerCase(), address: a })),
+    { input: '0x52908400098527886E0F7030069857D2E4169EE7', address: getAddress('0x52908400098527886e0f7030069857d2e4169ee7') },
+    { input: '0x0000000000000000000000000000000000000001', address: '0x0000000000000000000000000000000000000001' },
+  ],
+  reject: [
+    { input: mixed[0].replace('5aA', '5AA'), reason: 'checksum' },
+    { input: mixed[1].slice(0, -1), reason: 'length' },
+    { input: mixed[1] + '0', reason: 'length' },
+    { input: mixed[1].slice(2), reason: 'prefix' },
+    { input: mixed[1].slice(0, -1) + 'g', reason: 'character' },
+    { input: '0x0000000000000000000000000000000000000000', reason: 'zero address' },
+    { input: '', reason: 'length' },
+  ],
+})
+
+const from = account(PHRASES[0], 0)
+const TO = getAddress('0x70997970c51812dc3a010c7d01b50e0d17dc79c8')
+const LOW = '0x0000000000000000000000000000000000000001' // leading zero bytes must survive RLP
+const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+const transfer = (to, amount) => encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [to, amount] })
+const base = { type: 'eip1559', chainId: 8453, nonce: 7, to: TO, value: 50000000000000000n, data: '0x', gas: 21000n, maxFeePerGas: 1500000000n, maxPriorityFeePerGas: 1000000n }
+
+// RLP drops leading zeros in r and s. Find nonces that produce them, because naive encoders fail only then.
+async function nonceWhere(test) {
+  for (let nonce = 0; nonce < 20000; nonce++) {
+    const tx = parseTransaction(await from.signTransaction({ ...base, nonce }))
+    if (test(tx)) return nonce
+  }
+  throw new Error('no nonce found')
+}
+const CASES = [
+  ['native transfer', {}],
+  ['first transaction: nonce 0', { nonce: 0 }],
+  ['nonce 127, one byte in RLP', { nonce: 127 }],
+  ['nonce 128, needs a length prefix', { nonce: 128 }],
+  ['zero priority fee', { maxPriorityFeePerGas: 0n }],
+  ['one wei', { value: 1n }],
+  ['value above 64 bits', { chainId: 1, value: 123456789012345678901234567890n, maxFeePerGas: 250000000000n, maxPriorityFeePerGas: 3000000000n }],
+  ['recipient with leading zero bytes', { to: LOW }],
+  ['ERC-20 transfer', { to: USDC, value: 0n, gas: 65000n, data: transfer(TO, 412500000n) }],
+  ['ERC-20 transfer of the largest amount', { to: USDC, value: 0n, gas: 65000n, data: transfer(LOW, 2n ** 256n - 1n) }],
+  ['Sepolia, chain ID above 16 bits', { chainId: 11155111 }],
+  ['BNB Chain', { chainId: 56, maxFeePerGas: 1000000000n, maxPriorityFeePerGas: 1000000000n }],
+  ['signature r starts with a zero byte', { nonce: await nonceWhere((t) => t.r.length < 66 || t.r.startsWith('0x00')) }],
+  ['signature s starts with a zero byte', { nonce: await nonceWhere((t) => t.s.length < 66 || t.s.startsWith('0x00')) }],
+]
+save('transactions.json', {
+  about: 'EIP-1559 transactions signed with RFC 6979 nonces and low s. Every byte must match on web and Android. Amounts are decimal strings in base units.',
+  privateKey: hex(from.getHdKey().privateKey),
+  from: from.address,
+  vectors: await Promise.all(CASES.map(async ([name, change]) => {
+    const { type, ...tx } = { ...base, ...change }
+    const unsigned = serializeTransaction({ type, ...tx })
+    const signed = await from.signTransaction({ type, ...tx })
+    const { r, s, yParity } = parseTransaction(signed)
+    return { name, transaction: tx, unsigned, signingHash: keccak256(unsigned), r, s, yParity, signed, hash: keccak256(signed) }
+  })),
+})
+
+save('amounts.json', {
+  about: 'Text typed by a user to base units. The decimal separator is already normalised to a dot. Anything invalid is rejected, never rounded.',
+  accept: [
+    ['0.05', 18, '50000000000000000'], ['1', 18, '1000000000000000000'], ['412.5', 6, '412500000'], ['412.500000', 6, '412500000'], ['0.000001', 6, '1'], ['.5', 6, '500000'], ['5.', 6, '5000000'],
+    ['0', 18, '0'], ['007', 0, '7'], ['0.000000000000000001', 18, '1'], ['123456789012.345678901234567890', 18, '123456789012345678901234567890'],
+  ].map(([input, decimals, units]) => ({ input, decimals, units })),
+  reject: [['0.0000001', 6], ['1.5', 0], ['', 18], ['.', 18], ['-1', 18], ['+1', 18], ['1e3', 18], ['1,5', 18], ['1 000', 18], ['0x10', 18], ['1.2.3', 18], ['NaN', 18], ['١', 18]].map(([input, decimals]) => ({ input, decimals })),
+})
+
+const keyOwners = [...PHRASES.map((p) => account(p, 0).address), LOW, '0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF']
+save('account-key.json', {
+  about: 'Tooth depths of the account key drawing. Depth i is hex digit i of the address modulo 5. See docs/account-key.md.',
+  vectors: keyOwners.map((address) => ({ address, depths: [...address.slice(2, 9)].map((c) => parseInt(c, 16) % 5) })),
+})
+
+if (check) { console.log(stale ? `${stale} vector files are stale: run node tools/gen-vectors.mjs` : 'vectors: up to date'); process.exit(stale ? 1 : 0) }

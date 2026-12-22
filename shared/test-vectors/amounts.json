@@ -1,0 +1,114 @@
+{
+  "about": "Text typed by a user to base units. The decimal separator is already normalised to a dot. Anything invalid is rejected, never rounded.",
+  "accept": [
+    {
+      "input": "0.05",
+      "decimals": 18,
+      "units": "50000000000000000"
+    },
+    {
+      "input": "1",
+      "decimals": 18,
+      "units": "1000000000000000000"
+    },
+    {
+      "input": "412.5",
+      "decimals": 6,
+      "units": "412500000"
+    },
+    {
+      "input": "412.500000",
+      "decimals": 6,
+      "units": "412500000"
+    },
+    {
+      "input": "0.000001",
+      "decimals": 6,
+      "units": "1"
+    },
+    {
+      "input": ".5",
+      "decimals": 6,
+      "units": "500000"
+    },
+    {
+      "input": "5.",
+      "decimals": 6,
+      "units": "5000000"
+    },
+    {
+      "input": "0",
+      "decimals": 18,
+      "units": "0"
+    },
+    {
+      "input": "007",
+      "decimals": 0,
+      "units": "7"
+    },
+    {
+      "input": "0.000000000000000001",
+      "decimals": 18,
+      "units": "1"
+    },
+    {
+      "input": "123456789012.345678901234567890",
+      "decimals": 18,
+      "units": "123456789012345678901234567890"
+    }
+  ],
+  "reject": [
+    {
+      "input": "0.0000001",
+      "decimals": 6
+    },
+    {
+      "input": "1.5",
+      "decimals": 0
+    },
+    {
+      "input": "",
+      "decimals": 18
+    },
+    {
+      "input": ".",
+      "decimals": 18
+    },
+    {
+      "input": "-1",
+      "decimals": 18
+    },
+    {
+      "input": "+1",
+      "decimals": 18
+    },
+    {
+      "input": "1e3",
+      "decimals": 18
+    },
+    {
+      "input": "1,5",
+      "decimals": 18
+    },
+    {
+      "input": "1 000",
+      "decimals": 18
+    },
+    {
+      "input": "0x10",
+      "decimals": 18
+    },
+    {
+      "input": "1.2.3",
+      "decimals": 18
+    },
+    {
+      "input": "NaN",
+      "decimals": 18
+    },
+    {
+      "input": "١",
+      "decimals": 18
+    }
+  ]
+}

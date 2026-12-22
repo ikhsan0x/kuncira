@@ -1,0 +1,65 @@
+{
+  "about": "Tooth depths of the account key drawing. Depth i is hex digit i of the address modulo 5. See docs/account-key.md.",
+  "vectors": [
+    {
+      "address": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "depths": [
+        0,
+        3,
+        4,
+        0,
+        3,
+        1,
+        4
+      ]
+    },
+    {
+      "address": "0x58A57ed9d8d624cBD12e2C467D34787555bB1b25",
+      "depths": [
+        0,
+        3,
+        0,
+        0,
+        2,
+        4,
+        3
+      ]
+    },
+    {
+      "address": "0xc6e4A4f5A9743fAB9bC8D648499e63E083d2519A",
+      "depths": [
+        2,
+        1,
+        4,
+        4,
+        0,
+        4,
+        0
+      ]
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000001",
+      "depths": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "address": "0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF",
+      "depths": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}
