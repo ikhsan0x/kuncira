@@ -33,7 +33,7 @@ python3 -m http.server 8420 --bind 127.0.0.1 --directory kuncira-web
 Open <http://127.0.0.1:8420> and choose **Install** in the browser's menu or address bar. After the first visit the app is stored in the browser, so you can stop the server and Kuncira still opens.
 
 - Always use the same address and port. The browser keeps the wallet for that exact address, so `localhost:8420` or another port shows an empty app. Your wallet is not gone: go back to the old address.
-- Do not open `index.html` by double-clicking it. Browsers let every local file share the same storage, so other files on your computer could read the wallet data. Kuncira refuses to run that way.
+- Do not open `index.html` by double-clicking it. Browsers let every local file share the same storage, so other files on your computer could read the wallet data. Kuncira does not run that way: you only see an empty page.
 - Do not remove `--bind 127.0.0.1`, or others on your network can reach the server.
 
 ## On a web host
