@@ -1,6 +1,7 @@
 package org.kuncira.wallet
 
 import android.content.ClipboardManager
+import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -18,6 +19,7 @@ import org.kuncira.core.Keys
 import org.kuncira.core.Phrase
 import org.kuncira.core.Status
 import org.kuncira.wallet.ui.say
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 class SendTest : AppTest() {
@@ -53,9 +55,14 @@ class SendTest : AppTest() {
         assertEquals(BigInteger.ZERO, Chains.nativeBalance("base", friend))
         assertTrue(model.history.isEmpty())
         gates.answer = true
+        gates.before = { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(70)) }
         press(R.string.review_go)
+        gates.before = {}
         assertEquals(say(R.string.prompt_send, "amount" to "0,05", "symbol" to "ETH") to say(R.string.prompt_send_sub, "address" to friend.short, "network" to "Base"), gates.asked.last())
         until("the transfer screen") { shown(say(R.string.tx_pending, "amount" to "0,05", "symbol" to "ETH")) || shown(say(R.string.tx_sent, "amount" to "0,05", "symbol" to "ETH")) }
+        // Android's prompt can take a while. The result must stay visible after it.
+        compose.runOnUiThread { model.lockIfIdle() }
+        assertEquals(Stage.OPEN, model.stage)
         until("the receipt") { wait(Duration.ofSeconds(4)); model.history.single().status == Status.SUCCESS }
         see(R.string.tx_sent, "amount" to "0,05", "symbol" to "ETH")
         shot("AndStatus")

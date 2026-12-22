@@ -130,7 +130,7 @@ class WalletModel(
         store.read()?.let { JSON.decodeFromString<WalletData>(it.decodeToString()) }?.takeIf { it.current in it.accounts.indices }
     } catch (_: GeneralSecurityException) { null } catch (_: IllegalArgumentException) { null }
 
-    suspend fun reveal(gate: Gate): List<String>? = guarded { vault.open(gate) { it } }
+    suspend fun reveal(gate: Gate): List<String>? = guarded { vault.open(gate) { it } }?.also { touch() }
 
     private suspend fun <T> guarded(work: suspend () -> T): T = try { work() } catch (e: KeyDestroyedException) { lock(); stage = Stage.BROKEN; throw e }
 
@@ -267,7 +267,7 @@ class WalletModel(
         if (stage != Stage.OPEN || address != from) return@guarded null
         // From here on nothing may stop halfway, such as leaving the screen or the automatic lock.
         sending = true
-        try { withContext(NonCancellable) { broadcast(holding, prepared, from, signed) } } finally { sending = false }
+        try { withContext(NonCancellable) { broadcast(holding, prepared, from, signed) } } finally { sending = false; touch() /* leaves a minute to read the result */ }
     }
 
     private suspend fun broadcast(holding: Holding, prepared: Prepared, from: Address, signed: ByteArray): String {

@@ -48,6 +48,8 @@ for (const dir of ['tools', 'web']) {
   const licenses = JSON.parse(execFileSync('pnpm', ['licenses', 'list', '--json'], { cwd: join(root, dir), encoding: 'utf8' }))
   for (const [license, packages] of Object.entries(licenses)) need(licensed(license), `${dir}: ${packages.map((p) => p.name).join(', ')} uses "${license}", which is not on the allowed list`)
 }
+const catalog = 'android/gradle/libs.versions.toml'
+if (existsSync(join(root, catalog))) for (const [, name, version] of readFileSync(join(root, catalog), 'utf8').split('[libraries]')[0].matchAll(/^([\w-]+)\s*=\s*"(.*)"/gm)) need(/^[\d.]+$/.test(version), `${catalog}: pin ${name} to an exact, stable version, not ${version}`)
 
 // Keys may only come from the system's cryptographic generator. There is no way to silence this rule.
 const WEAK = [

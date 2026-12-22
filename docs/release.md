@@ -42,7 +42,7 @@ read -rs KUNCIRA_KEYSTORE_PASSWORD && export KUNCIRA_KEYSTORE_PASSWORD
 scripts/release.sh
 ```
 
-The files appear in `release/`. Without a key the APK is called `kuncira-android-<version>-unsigned.apk`, and it is the one to compare when you reproduce a build.
+The files appear in `release/`. Without a key the APK is called `kuncira-android-<version>-unsigned.apk`, and it is the one to compare when you reproduce a build. R8 only removes unused code. Its optimizer stays off, because it gives slightly different results from one run to the next.
 
 ## Before publishing
 

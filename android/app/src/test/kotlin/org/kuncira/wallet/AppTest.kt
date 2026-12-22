@@ -77,9 +77,10 @@ abstract class AppTest {
     protected class TestGates : Gates {
         var secure = true
         var answer = true
+        var before: () -> Unit = {}
         val asked = mutableListOf<Pair<String, String>>()
         override fun deviceIsSecure(context: Context) = secure
-        override fun make(context: Context, title: String, subtitle: String) = Gate { asked += title to subtitle; answer }
+        override fun make(context: Context, title: String, subtitle: String) = Gate { asked += title to subtitle; before(); answer }
     }
 
     protected val vault = MemoryVault()
