@@ -1,0 +1,61 @@
+package org.kuncira.core
+
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+
+class HistoryTest {
+    private val eth = Networks.byId("ethereum")!!
+    private val me = addressOrNull("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266")!!
+    private val other = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8"
+    private fun hash(n: Int) = "0x" + n.toString(16).padStart(64, '0')
+    private fun row(vararg change: Pair<String, String>) = JsonObject((mapOf("hash" to hash(1), "from" to other, "to" to me.text.lowercase(), "value" to "200000000000000000", "timeStamp" to "1766000000", "isError" to "0", "input" to "0x") + change).mapValues { JsonPrimitive(it.value) })
+
+    @Test fun keepsKnownCoinsAndHidesScams() {
+        val usdc = eth.tokens.first()
+        val page = Etherscan.read(eth, me,
+            listOf(row(), row("hash" to hash(2), "from" to me.text, "to" to other, "isError" to "1"), row("hash" to hash(3), "value" to "0", "input" to "0xa9059cbb"), row("hash" to "nonsense"), row("value" to "-5")),
+            listOf(row("hash" to hash(4), "contractAddress" to usdc.address.lowercase(), "value" to "412500000", "tokenDecimal" to "2"), row("contractAddress" to other), row("hash" to hash(6), "contractAddress" to usdc.address, "value" to "0")), emptyList())
+        assertEquals(listOf("IN ETH 18 SUCCESS", "OUT ETH 18 FAILED", "IN USDC 6 SUCCESS"), page.items.map { "${it.direction} ${it.symbol} ${it.decimals} ${it.status}" })
+        assertEquals(2, page.hidden)
+    }
+
+    @Test fun explainsWhyNothingCameBack() = runBlocking {
+        val server = MockWebServer().apply { start() }
+        val etherscan = Etherscan(url = server.url("/v2/api").toString())
+        for ((reason, problem) in listOf("Free API access is not supported for this chain." to HistoryProblem.PLAN, "Invalid API Key (#err2)" to HistoryProblem.KEY, "Max calls per sec rate limit reached (3/sec)" to HistoryProblem.LIMIT, "?" to HistoryProblem.OFFLINE)) {
+            server.enqueue(MockResponse(body = """{"status":"0","message":"NOTOK","result":"$reason"}"""))
+            assertEquals(problem, etherscan.page(eth, me, "K", emptyList()).problem)
+        }
+        repeat(2) { server.enqueue(MockResponse(body = """{"status":"0","message":"No transactions found","result":[]}""")) }
+        assertNull(etherscan.page(eth, me, "K", emptyList()).problem)
+        server.enqueue(MockResponse(code = 502, body = "bad gateway"))
+        assertEquals(HistoryProblem.OFFLINE, etherscan.page(eth, me, "K", emptyList()).problem)
+        server.close()
+    }
+
+    @Test fun mergesLocalAndFetchedOnce() {
+        val local = HistoryItem(hash(9), "ethereum", Direction.OUT, other, Holding.NATIVE, "ETH", 18, "1", 5, Status.PENDING)
+        assertEquals(listOf(hash(8) to Status.PENDING, hash(9) to Status.SUCCESS), Etherscan.merge(listOf(local), listOf(local.copy(status = Status.SUCCESS, time = 6), local.copy(hash = hash(8), time = 9))).map { it.hash to it.status })
+    }
+
+    /** Reads the real networks. Runs only with KUNCIRA_LIVE=1, as in scripts/check.sh --online. */
+    @Test fun liveNetworks() = runBlocking {
+        assumeTrue(System.getProperty("kuncira.live") == "1")
+        val owner = addressOrNull("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045")!!
+        for (network in Networks.all) {
+            val rpc = Rpc(network)
+            val holdings = Balances(rpc).read(owner, emptyList())
+            assertEquals(network.name, network.tokens.size + 1, holdings.size)
+            if (!network.testnet) for (h in holdings) assertEquals("${network.name} ${h.symbol} has a price", true, h.price != null)
+            assertEquals(Outcome.Pending, Transfers(rpc).outcome("0x" + "12".repeat(32)))
+            assertEquals(Balances.Warning.KNOWN, Balances(rpc).lookup(network.tokens.first().contract)!!.warning)
+        }
+    }
+}
