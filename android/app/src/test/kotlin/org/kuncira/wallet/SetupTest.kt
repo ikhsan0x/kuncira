@@ -59,7 +59,8 @@ class SetupTest : AppTest() {
         assertEquals(Keys.addresses(phrase, 1).single(), model.address)
         assertFalse(secret())
         // The record of accounts and history holds no word of the phrase.
-        val saved = store.saved!!.decodeToString()
+        // Field names do not count: "account" and "current" are also words that a phrase can have.
+        val saved = store.saved!!.decodeToString().replace(Regex("\"\\w+\":"), "")
         for (word in phrase.filter { it.length > 5 }) assertFalse(word, saved.contains(word))
     }
 

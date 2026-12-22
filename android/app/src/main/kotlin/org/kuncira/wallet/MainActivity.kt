@@ -1,5 +1,6 @@
 package org.kuncira.wallet
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -29,7 +30,7 @@ class MainActivity : ComponentActivity() {
     private class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T =
-            WalletModel(KeystoreSeedVault(context), KeystoreStateStore(context), { if (it == 0) context.getString(R.string.main_account) else context.say(R.string.account_n, "n" to it + 1) }) as T
+            WalletModel(KeystoreSeedVault(context), KeystoreStateStore(context), { if (it == 0) context.getString(R.string.main_account) else context.say(R.string.account_n, "n" to it + 1) }, opening = ValueAnimator.areAnimatorsEnabled()) as T
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

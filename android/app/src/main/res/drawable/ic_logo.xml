@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/gen-logo.mjs. Do not edit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.8" android:scaleY="0.8" android:translateX="28.4" android:translateY="28.4">
+        <path android:fillColor="#C79A3B" android:pathData="M36 16a12 12 0 0 1 24 0a12 12 0 0 1 -24 0zM44 16a4 4 0 0 0 8 0a4 4 0 0 0 -8 0zM4 4L16 4L16 40L40 16L48 24L36 36L60 60L44 60L28 44L16 56L16 60L4 60z" />
+    </group>
+</vector>

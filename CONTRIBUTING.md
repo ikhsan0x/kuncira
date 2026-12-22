@@ -13,7 +13,7 @@ Thank you for helping. Kuncira handles people's money, so changes are kept small
 - Write code comments in English.
 - Pin dependencies to an exact, stable version. A new dependency needs a reason, and its license must be compatible with GPL-3.0.
 - Every sentence lives in `web/src/lib/i18n.ts`, in Indonesian and English. Both apps use it: run `node tools/gen-strings.mjs` after a change. Sentences that only Android needs are in `strings_android.xml`.
-- After changing `design/tokens.json`, run `node tools/gen-tokens.mjs`. After changing a dependency of the web app, run `node scripts/licenses.mjs` in `web/`. After changing one of the Android app, run `./gradlew --write-verification-metadata sha256 :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease` in `android/` and check that only the expected files changed in `gradle/verification-metadata.xml`.
+- After changing `design/tokens.json`, run `node tools/gen-tokens.mjs` and `node tools/gen-logo.mjs`. After changing the logo, also run `node scripts/gen-icons.mjs` in `web/`. After changing a dependency of the web app, run `node scripts/licenses.mjs` in `web/`. After changing one of the Android app, run `./gradlew --write-verification-metadata sha256 :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease` in `android/` and check that only the expected files changed in `gradle/verification-metadata.xml`.
 - Do not edit the official BIP-39 and BIP-32 vectors. For the others, change `tools/gen-vectors.mjs` and run it.
 - Never commit a real seed phrase, private key, API key or signing key.
 

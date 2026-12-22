@@ -1,4 +1,7 @@
-# Kuncira
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/logo/kuncira-dark.svg">
+  <img src="design/logo/kuncira.svg" alt="Kuncira" height="64">
+</picture>
 
 Open-source, self-custodial crypto wallet. Your keys, your coins.
 
@@ -21,10 +24,12 @@ The web app installs, opens offline and can be self-hosted. The Android app is n
 | Path | Contents |
 |---|---|
 | `design/tokens.json` | Colors, type and sizes shared by web and Android |
+| `design/logo/` | The logo as SVG files, see [docs/logo.md](docs/logo.md) |
 | `shared/networks.json` | Built-in networks, tokens and price feeds |
 | `shared/test-vectors/` | Results that both apps must reproduce exactly |
 | `docs/threat-model.md` | What Kuncira protects, what it cannot, and the rules for the code |
 | `docs/account-key.md` | How an address becomes the shape of a key |
+| `docs/logo.md` | The geometry of the logo, and how to use it |
 | `docs/self-host.md` | How to run the web app yourself |
 | `web/` | The web app: SvelteKit, built as static files |
 | `android/core/` | Keys, transactions and network access in Kotlin, without Android |

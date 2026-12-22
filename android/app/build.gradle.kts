@@ -90,6 +90,7 @@ android {
             it.systemProperty("kuncira.shared", shared.asFile.path)
             it.systemProperty("kuncira.anvil", environment("KUNCIRA_ANVIL").orEmpty())
             it.systemProperty("roborazzi.test.record", "true") // pictures of the screens go to build/shots
+            it.systemProperty("kuncira.film", environment("KUNCIRA_FILM").orEmpty()) // "true" saves every frame of the opening in build/film
             it.jvmArgs("--enable-native-access=ALL-UNNAMED")
             it.maxHeapSize = "2g"
             it.maxParallelForks = 3

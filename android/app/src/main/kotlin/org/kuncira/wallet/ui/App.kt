@@ -1,5 +1,10 @@
 package org.kuncira.wallet.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,12 +50,15 @@ sealed interface Screen : NavKey {
 
 @Composable
 fun App(model: WalletModel, gates: Gates) = KunciraTheme {
-    when (model.stage) {
-        Stage.STARTING -> Box(Modifier.fillMaxSize().background(colors.band))
-        Stage.EMPTY -> Onboarding(model, gates)
-        Stage.LOCKED -> Locked(model, gates)
-        Stage.BROKEN -> Broken(model)
-        Stage.OPEN -> key(model.addresses.isEmpty()) { if (model.addresses.isNotEmpty()) Open(model, gates) }
+    // The opening stays below until the next screen has covered it, so the logo does not flicker.
+    AnimatedContent(model.opening, transitionSpec = { fadeIn(tween(220)) togetherWith ExitTransition.KeepUntilTransitionsFinished }) { opening ->
+        if (opening) Opening(model::opened) else when (model.stage) {
+            Stage.STARTING -> Box(Modifier.fillMaxSize().background(colors.band))
+            Stage.EMPTY -> Onboarding(model, gates)
+            Stage.LOCKED -> Locked(model, gates)
+            Stage.BROKEN -> Broken(model)
+            Stage.OPEN -> key(model.addresses.isEmpty()) { if (model.addresses.isNotEmpty()) Open(model, gates) }
+        }
     }
 }
 

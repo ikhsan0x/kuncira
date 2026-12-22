@@ -1,13 +1,7 @@
 package org.kuncira.wallet.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +15,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.kuncira.wallet.Gates
@@ -44,15 +37,12 @@ fun Locked(model: WalletModel, gates: Gates) {
     }
     StatusBar(onBand = true)
     LaunchedEffect(Unit) { if (!model.lockedByHand) open() }
-    Column(Modifier.fillMaxSize().background(colors.band).statusBarsPadding().navigationBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.weight(1f), Arrangement.spacedBy(26.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-            KeyMark(null, 236.dp) // the real account key stays hidden until the wallet is open
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Say(say(R.string.locked_title), Modifier.semantics { heading() }, Type.title, colors.onBand)
-                Say(error ?: say(R.string.locked_idle), color = colors.onBandMuted, align = TextAlign.Center)
-            }
+    LogoStage({ Logo(LogoWidth) }) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Say(say(R.string.locked_title), Modifier.semantics { heading() }, Type.bar, colors.onBand, TextAlign.Center)
+            Say(error ?: say(R.string.locked_idle), color = colors.onBandMuted, align = TextAlign.Center)
         }
-        Action(say(R.string.unlock_go), { scope.launch { open() } }, Modifier.fillMaxWidth(), Look.BAND, Icon.FINGER, !busy)
+        Action(say(R.string.unlock_go), { scope.launch { open() } }, Modifier.align(Alignment.BottomCenter).fillMaxWidth(), Look.BAND, Icon.FINGER, !busy)
     }
 }
 

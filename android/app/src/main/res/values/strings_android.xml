@@ -47,4 +47,5 @@
     <string name="scan_denied_android">The camera cannot be used. Allow it in the phone settings, or paste the address.</string>
     <string name="rpc_down_android">The server does not answer</string>
     <string name="rpc_bad_android">Use an https address, or http://localhost for a server on this phone</string>
+    <string name="skip">Skip</string>
 </resources>

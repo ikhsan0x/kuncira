@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes the two fonts of the Android app from Google Fonts, with only the characters the app needs.
+# Makes the two fonts of the Android app from Google Fonts, with only the characters the app needs, and the letters of the logo.
 # Other characters, such as those in a token's name, come from the phone's own font. Needs Python 3.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,4 +25,5 @@ fonts=android/app/src/main/res/font
 # Addresses, server names and API keys. No ligatures, so that every character is drawn as it is.
 "$work/venv/bin/pyftsubset" "$work/mono.ttf" --output-file="$fonts/jetbrains_mono.ttf" --no-hinting \
   --layout-features= --unicodes=U+0020-007E,U+00A0,U+2026
-sha256sum "$fonts"/*.ttf
+"$work/venv/bin/python" tools/gen-letters.py "$work/sans.ttf" design/logo/letters.json
+sha256sum "$fonts"/*.ttf design/logo/letters.json

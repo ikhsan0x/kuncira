@@ -67,8 +67,10 @@ data class Fetched(val items: List<HistoryItem> = emptyList(), val hidden: Int =
 class WalletModel(
     private val vault: SeedVault, private val store: StateStore, private val names: (Int) -> String,
     private val connect: (Network, String?) -> Rpc = { network, url -> Rpc(network, url) }, private val etherscan: Etherscan = Etherscan(),
-    private val clock: () -> Long = SystemClock::elapsedRealtime,
+    private val clock: () -> Long = SystemClock::elapsedRealtime, opening: Boolean = false,
 ) : ViewModel() {
+    /** The opening animation plays when the app starts, not when somebody comes back to it. */
+    var opening by mutableStateOf(opening); private set
     var stage by mutableStateOf(Stage.STARTING); private set
     var data by mutableStateOf(fresh()); private set
     var addresses by mutableStateOf(emptyList<Address>()); private set
@@ -105,6 +107,7 @@ class WalletModel(
 
     private fun fresh() = WalletData(listOf(names(0)))
 
+    fun opened() { opening = false }
     fun start() { if (stage == Stage.STARTING) stage = if (vault.exists()) Stage.LOCKED else Stage.EMPTY }
 
     // --- opening and closing ---

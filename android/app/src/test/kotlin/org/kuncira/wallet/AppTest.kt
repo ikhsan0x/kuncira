@@ -60,7 +60,7 @@ import org.robolectric.annotation.GraphicsMode
 abstract class AppTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    protected class MemoryVault : SeedVault {
+    open class MemoryVault : SeedVault {
         var phrase: List<String>? = null
         var destroyed = false
         override fun exists() = phrase != null
@@ -68,7 +68,7 @@ abstract class AppTest {
         override suspend fun <T : Any> open(gate: Gate, use: (List<String>) -> T): T? = if (destroyed) throw KeyDestroyedException(null) else if (gate.pass(Cipher.getInstance("AES/GCM/NoPadding"))) use(phrase!!) else null
         override fun erase() { phrase = null; destroyed = false }
     }
-    protected class MemoryStore : StateStore {
+    class MemoryStore : StateStore {
         var saved: ByteArray? = null
         override suspend fun read() = saved
         override suspend fun write(plain: ByteArray) { saved = plain }

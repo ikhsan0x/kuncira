@@ -2,6 +2,7 @@
   import { app } from '../app.svelte'
   import { settings, t } from '../settings.svelte'
   import KeyMark from '../ui/KeyMark.svelte'
+  import Logo from '../ui/Logo.svelte'
   import Import from './Import.svelte'
   import NewWallet from './NewWallet.svelte'
   let step = $state<'start' | 'new' | 'import'>('start')
@@ -14,7 +15,7 @@
 {:else if step === 'import'}<Import {back} />
 {:else}
   <main class="gate">
-    <div class="row between top"><span class="name">Kuncira</span>
+    <div class="row between top"><Logo height={26} band />
       <button type="button" class="link lang" lang={settings.language === 'id' ? 'en' : 'id'} onclick={() => settings.setLanguage(settings.language === 'id' ? 'en' : 'id')}>{settings.language === 'id' ? 'English' : 'Bahasa Indonesia'}</button></div>
     <div class="art"><KeyMark address={SAMPLE} width={520} /></div>
     <div class="stack words">
@@ -30,7 +31,6 @@
 <style>
   .gate { overflow: hidden; }
   .top { padding: 20px 24px 0; }
-  .name { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
   .lang { color: var(--on-band); }
   .art { flex: 1; display: flex; align-items: center; min-height: 190px; padding-left: 28px; }
   .words { gap: 14px; width: 100%; max-width: 520px; padding: 0 24px 30px; }

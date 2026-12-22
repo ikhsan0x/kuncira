@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Written by tools/gen-logo.mjs. Do not edit. -->
+  <rect width="512" height="512" rx="116" fill="#0E4B3A"/>
+  <path fill="#C79A3B" transform="translate(64 64) scale(6)" d="M36 16a12 12 0 0 1 24 0a12 12 0 0 1 -24 0zM44 16a4 4 0 0 0 8 0a4 4 0 0 0 -8 0zM4 4L16 4L16 40L40 16L48 24L36 36L60 60L44 60L28 44L16 56L16 60L4 60z"/>
+</svg>

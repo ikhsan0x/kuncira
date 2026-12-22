@@ -29,6 +29,7 @@ command -v pnpm >/dev/null || { echo "pnpm is required: https://pnpm.io/installa
 node tools/check-static.mjs
 node tools/gen-tokens.mjs --check
 node tools/gen-strings.mjs --check
+node tools/gen-logo.mjs --check
 node tools/gen-vectors.mjs --check
 node tools/verify-vectors.mjs
 (

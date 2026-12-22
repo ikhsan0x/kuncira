@@ -9,7 +9,7 @@
   import { t } from '#lib/settings.svelte.ts'
   import Icon from '#lib/ui/Icon.svelte'
   import type { IconName } from '#lib/ui/icons.ts'
-  import KeyMark from '#lib/ui/KeyMark.svelte'
+  import Logo from '#lib/ui/Logo.svelte'
   import type { Key } from '#lib/i18n.ts'
   let { children } = $props()
 
@@ -33,7 +33,7 @@
   <div class={['app', { focused: !tabs }]}>
     <div class="view">{#key app.address}{@render children()}{/key}</div>
     <nav class="nav" aria-label={t('mainMenu')}>
-      <span class="brand"><KeyMark address={app.address} width={44} />Kuncira</span>
+      <span class="brand"><Logo height={30} /></span>
       {#each links as l (l.href)}<a href={l.href} class={{ wide: l.wide }} aria-current={l.match.test(route) ? 'page' : undefined}><Icon name={l.icon} /><span>{t(l.key)}</span></a>{/each}
       <button type="button" class="wide" onclick={() => app.lock()}><Icon name="lock" /><span>{t('lockNow')}</span></button>
     </nav>

@@ -46,4 +46,5 @@
     <string name="scan_denied_android">Kamera tidak bisa dipakai. Izinkan kamera di pengaturan HP, atau tempel alamatnya.</string>
     <string name="rpc_down_android">Server tidak menjawab</string>
     <string name="rpc_bad_android">Pakai alamat https, atau http://localhost untuk server di HP ini</string>
+    <string name="skip">Lewati</string>
 </resources>

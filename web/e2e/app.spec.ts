@@ -57,7 +57,9 @@ test('creates a wallet only after the phrase was checked @both', async ({ page }
     return JSON.stringify([all, { ...localStorage }, { ...sessionStorage }])
   })
   expect(stored).toContain('argon2id')
-  for (const secret of [...phrase.filter((w) => w.length > 5), PASSWORD, address, address.toLowerCase()]) expect(stored).not.toContain(secret)
+  // Field names do not count: "version" and "memory" are also words that a phrase can have.
+  const values = stored.replace(/\\?"\w+\\?":/g, '')
+  for (const secret of [...phrase.filter((w) => w.length > 5), PASSWORD, address, address.toLowerCase()]) expect(values).not.toContain(secret)
 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Wallet terkunci' })).toBeVisible()
