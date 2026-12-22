@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the web app as release/kuncira-web-<version>.zip and, when ANDROID_HOME is set, the Android app as an APK.
+# Builds the web app as release/kuncira-web-<version>.zip and, when ANDROID_HOME is set, the Android app as three APKs.
 # The same commit always gives the same files. docs/release.md explains the signing key.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -37,14 +37,15 @@ checksum() { (cd release && python3 -c "import hashlib,sys; print(hashlib.sha256
 checksum "$name"
 if $android; then
   (cd android && KUNCIRA_COMMIT="$commit" ./gradlew --console=plain -q :app:clean :app:assembleRelease)
-  apk="kuncira-android-$version.apk"
-  built=android/app/build/outputs/apk/release/app-release.apk
-  if [ ! -f "$built" ]; then
-    apk="kuncira-android-$version-unsigned.apk"
-    built=android/app/build/outputs/apk/release/app-release-unsigned.apk
-    echo "No signing key: set KUNCIRA_KEYSTORE to build an APK that phones accept."
+  unsigned=""
+  if [ -z "${KUNCIRA_KEYSTORE:-}" ]; then
+    unsigned="-unsigned"
+    echo "No signing key: set KUNCIRA_KEYSTORE to build APKs that phones accept."
   fi
-  cp "$built" "release/$apk"
-  checksum "$apk"
+  for kind in arm64-v8a armeabi-v7a universal; do
+    apk="kuncira-android-$version-$kind$unsigned.apk"
+    cp "android/app/build/outputs/apk/release/app-$kind-release$unsigned.apk" "release/$apk"
+    checksum "$apk"
+  done
 fi
 echo "Built from commit $commit."

@@ -5,7 +5,9 @@
 | File | Contents |
 |---|---|
 | `kuncira-web-<version>.zip` | The web app, see [self-host.md](self-host.md) |
-| `kuncira-android-<version>.apk` | The Android app, signed with the release key |
+| `kuncira-android-<version>-arm64-v8a.apk` | The Android app for nearly every phone, signed with the release key |
+| `kuncira-android-<version>-armeabi-v7a.apk` | The same for phones that run a 32-bit Android |
+| `kuncira-android-<version>-universal.apk` | The same for every device, emulators included. Bigger, for people who are not sure |
 | `*.sha256` | Checksums |
 
 ## What you need
@@ -42,7 +44,9 @@ read -rs KUNCIRA_KEYSTORE_PASSWORD && export KUNCIRA_KEYSTORE_PASSWORD
 scripts/release.sh
 ```
 
-The files appear in `release/`. Without a key the APK is called `kuncira-android-<version>-unsigned.apk`, and it is the one to compare when you reproduce a build. R8 only removes unused code. Its optimizer stays off, because it gives slightly different results from one run to the next.
+The files appear in `release/`. Without a key the names of the APKs end in `-unsigned.apk`, and those are the ones to compare when you reproduce a build. All three have the same version code, so people can change from one to another without losing their wallet.
+
+The optimizer R8 has its own version in `android/gradle.properties`, because the one that comes with the Android Gradle plugin 9.5.3 gave different results from one run to the next. After a change of that version, build the same commit several times and compare.
 
 ## Before publishing
 

@@ -46,13 +46,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
-import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.ReaderException
 import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
@@ -63,11 +62,11 @@ import org.kuncira.wallet.R
 
 /** Reads QR codes from the brightness of a camera picture. Nothing is saved or sent. */
 object QrReader {
-    private val reader = MultiFormatReader().apply { setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE), DecodeHintType.TRY_HARDER to true)) }
+    private val hints = mapOf(DecodeHintType.TRY_HARDER to true)
 
     fun read(brightness: ByteArray, rowStride: Int, width: Int, height: Int): String? = try {
-        reader.decodeWithState(BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(brightness, rowStride, height, 0, 0, width, height, false)))).text
-    } catch (_: ReaderException) { null } finally { reader.reset() }
+        QRCodeReader().decode(BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(brightness, rowStride, height, 0, 0, width, height, false))), hints).text
+    } catch (_: ReaderException) { null }
 
     fun read(image: ImageProxy): String? = image.use {
         val plane = it.planes[0]
