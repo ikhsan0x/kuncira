@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Kuncira</string>
+    <string name="protect_title">Lock with your fingerprint</string>
+    <string name="protect_text">Kuncira uses your phone\'s screen lock, so there is no new password to remember.</string>
+    <string name="protect_each_title">Asked every time</string>
+    <string name="protect_each_text">When you open the wallet, send coins, or look at the seed phrase.</string>
+    <string name="protect_keystore_title">Guarded by Android Keystore</string>
+    <string name="protect_keystore_text">The key that encrypts the wallet cannot be copied off this phone.</string>
+    <string name="protect_removed_title">Remove the screen lock, lose access</string>
+    <string name="protect_removed_text">If that happens, restore the wallet with the seed phrase.</string>
+    <string name="protect_go">Turn on and create wallet</string>
+    <string name="no_lock_title">This phone has no screen lock</string>
+    <string name="no_lock_text">Without a PIN, pattern or fingerprint, anyone holding this phone could open your wallet. Set a screen lock first, then come back.</string>
+    <string name="no_lock_go">Open phone settings</string>
+    <string name="seed_warn_android">Anyone who knows these words can take all your coins. Screenshots are blocked on this screen.</string>
+    <string name="import_warn_android">Nobody from Kuncira will ever ask for your seed phrase. Other keyboards can record what you type, so use the one that came with the phone.</string>
+    <string name="prompt_open">Open Kuncira</string>
+    <string name="prompt_open_sub">Confirm that it is you</string>
+    <string name="prompt_create">Protect the wallet</string>
+    <string name="prompt_create_sub">Kuncira asks for this every time from now on</string>
+    <string name="prompt_send">Send {amount} {symbol}</string>
+    <string name="prompt_send_sub">To {address} on {network}</string>
+    <string name="prompt_seed">Show the seed phrase</string>
+    <string name="prompt_seed_sub">Make sure nobody can see the screen</string>
+    <string name="unlock_go">Open with fingerprint or PIN</string>
+    <string name="unlock_failed">That did not work: {reason}</string>
+    <string name="locked_idle">Locks automatically after 1 minute</string>
+    <string name="broken_key_title">The wallet needs your seed phrase</string>
+    <string name="broken_key_text">The screen lock of this phone was removed or replaced, so Android destroyed the key that protected the wallet. Your coins are safe. Delete the wallet from this phone, then restore it with the seed phrase.</string>
+    <string name="review_go">Send with fingerprint or PIN</string>
+    <string name="scan_paste">Paste address</string>
+    <string name="scan_allow">Allow camera</string>
+    <string name="language_and_look">Language</string>
+    <string name="language_system">Follows the phone settings</string>
+    <string name="screen_lock">Fingerprint or PIN</string>
+    <string name="screen_lock_sub">Always on, for opening and sending</string>
+    <string name="auto_lock_sub">After 1 minute</string>
+    <string name="seed_sub">Your only backup</string>
+    <string name="rpc_sub">Balances and transfers go through these</string>
+    <string name="testnets_sub">For practice, with coins that have no value</string>
+    <string name="licenses">Open source libraries</string>
+    <string name="licenses_sub">Licenses of the software in this app</string>
+    <string name="choose_account">Choose account</string>
+    <string name="choose_coin">Choose coin</string>
+    <string name="share_address">Share address</string>
+    <string name="scan_denied_android">The camera cannot be used. Allow it in the phone settings, or paste the address.</string>
+    <string name="rpc_down_android">The server does not answer</string>
+    <string name="rpc_bad_android">Use an https address, or http://localhost for a server on this phone</string>
+</resources>

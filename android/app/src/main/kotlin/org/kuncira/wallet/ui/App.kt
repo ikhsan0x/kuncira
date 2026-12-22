@@ -1,0 +1,91 @@
+package org.kuncira.wallet.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
+import kotlinx.serialization.Serializable
+import org.kuncira.core.Address
+import org.kuncira.wallet.Gates
+import org.kuncira.wallet.R
+import org.kuncira.wallet.Stage
+import org.kuncira.wallet.WalletModel
+
+@Serializable
+sealed interface Screen : NavKey {
+    @Serializable data object Home : Screen
+    @Serializable data object History : Screen
+    @Serializable data object Settings : Screen
+    @Serializable data class Coin(val id: String) : Screen
+    @Serializable data object Receive : Screen
+    @Serializable data class Send(val id: String? = null) : Screen
+    @Serializable data object Scan : Screen
+    @Serializable data class Transaction(val key: String) : Screen
+    @Serializable data object AddToken : Screen
+    @Serializable data object Seed : Screen
+    @Serializable data object Servers : Screen
+    @Serializable data object FullHistory : Screen
+    @Serializable data object Licenses : Screen
+}
+
+@Composable
+fun App(model: WalletModel, gates: Gates) = KunciraTheme {
+    when (model.stage) {
+        Stage.STARTING -> Box(Modifier.fillMaxSize().background(colors.band))
+        Stage.EMPTY -> Onboarding(model, gates)
+        Stage.LOCKED -> Locked(model, gates)
+        Stage.BROKEN -> Broken(model)
+        Stage.OPEN -> key(model.addresses.isEmpty()) { if (model.addresses.isNotEmpty()) Open(model, gates) }
+    }
+}
+
+@Composable
+private fun Open(model: WalletModel, gates: Gates) {
+    val stack = rememberNavBackStack(Screen.Home)
+    var scanned by remember { mutableStateOf<Address?>(null) }
+    fun back() { if (stack.size > 1) stack.removeLastOrNull() }
+    fun go(screen: Screen) { if (stack.lastOrNull() != screen) stack.add(screen) }
+    fun tab(screen: Screen) { stack.clear(); stack.add(Screen.Home); if (screen != Screen.Home) stack.add(screen) }
+    val current = stack.lastOrNull()
+    Column(Modifier.fillMaxSize().background(colors.background)) {
+        Box(Modifier.weight(1f)) {
+            NavDisplay(stack, onBack = ::back, entryProvider = entryProvider {
+                entry<Screen.Home> { Home(model, ::go) }
+                entry<Screen.History> { History(model, ::go) }
+                entry<Screen.Settings> { SettingsPage(model, ::go) }
+                entry<Screen.Coin> { Coin(model, it.id, ::go, ::back) }
+                entry<Screen.Receive> { Receive(model, ::back) }
+                entry<Screen.Send> { entry -> Send(model, gates, entry.id, scanned, { scanned = null; go(Screen.Scan) }, ::back, { holding, hash -> tab(Screen.Home); model.history.find { it.hash == hash && it.networkId == holding.network.id }?.let { go(Screen.Transaction(it.key)) } }, { go(Screen.Receive) }) }
+                entry<Screen.Scan> { Scan(::back) { scanned = it; back() } }
+                entry<Screen.Transaction> { TransactionPage(model, it.key) { tab(Screen.Home) } }
+                entry<Screen.AddToken> { AddToken(model, scanned, { scanned = null; go(Screen.Scan) }, { scanned = null; back() }) }
+                entry<Screen.Seed> { SeedPage(model, gates, ::back) }
+                entry<Screen.Servers> { Servers(model, ::back) }
+                entry<Screen.FullHistory> { FullHistory(model, ::back) { tab(Screen.History) } }
+                entry<Screen.Licenses> { Licenses(::back) }
+            })
+        }
+        // Forms take the whole screen, as in the design.
+        if (current is Screen.Home || current is Screen.History || current is Screen.Settings) NavigationBar(containerColor = colors.surface) {
+            for ((screen, icon, name) in listOf(Triple(Screen.Home, Icon.WALLET, R.string.wallet), Triple(Screen.History, Icon.CLOCK, R.string.history), Triple(Screen.Settings, Icon.GEAR, R.string.settings))) {
+                val chosen = current == screen
+                NavigationBarItem(chosen, { tab(screen) }, { Glyph(icon, if (chosen) colors.link else colors.textMuted, 24.dp) }, label = { Say(say(name), style = if (chosen) Type.group else Type.small, color = if (chosen) colors.text else colors.textMuted) }, colors = NavigationBarItemDefaults.colors(indicatorColor = colors.accentTint))
+            }
+        }
+    }
+}

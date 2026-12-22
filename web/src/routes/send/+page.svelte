@@ -20,7 +20,10 @@
   const id = (h: { network: { id: string }; asset: string }) => `${h.network.id}/${h.asset}`
   const choices = $derived(app.visible.filter((h) => h.balance > 0n))
   let picked = $state(page.url.hash.split('?')[1] ?? '')
-  const holding = $derived(choices.find((h) => id(h) === picked) ?? choices[0])
+  // Chosen once. The list is sorted by value, and a new price must never swap the coin under the form.
+  $effect.pre(() => { if (!picked && choices[0]) picked = id(choices[0]) })
+  const holding = $derived(app.holdings.find((h) => id(h) === picked))
+  const options = $derived(holding && !choices.includes(holding) ? [...choices, holding] : choices)
   const native = $derived(holding && app.find(holding.network.id, 'native'))
   let recipient = $state('')
   let text = $state('')
@@ -113,7 +116,7 @@
       <div>
         <label class="label" for="coin">{t('coin')}</label>
         <div class="field coin"><Coin symbol={holding.symbol} size={36} />
-          <select id="coin" value={id(holding)} onchange={(e) => { picked = e.currentTarget.value; text = ''; all = false; change() }}>{#each choices as h (id(h))}<option value={id(h)}>{h.name} ({h.symbol}), {h.network.name}</option>{/each}</select><Icon name="down" size={20} /></div>
+          <select id="coin" value={id(holding)} onchange={(e) => { picked = e.currentTarget.value; text = ''; all = false; change() }}>{#each options as h (id(h))}<option value={id(h)}>{h.name} ({h.symbol}), {h.network.name}</option>{/each}</select><Icon name="down" size={20} /></div>
         <p class="hint">{t('have', { network: holding.network.name, amount: amountOf(holding), symbol: holding.symbol })}</p>
       </div>
       <div>
@@ -149,7 +152,7 @@
           <div><dt>{t('maxFee')}</dt><dd>{view.fee}</dd></div>
           <div><dt>{t('totalOut')}</dt><dd class="strong">{view.total}</dd></div>
         </dl>
-        <div class="bottom stack tight"><p class="small muted center">{t('final')}</p>
+        <div class="bottom stack tight"><p class="small muted center">{t('irreversible')}</p>
           <button type="button" class="btn" disabled={busy || !app.online} onclick={send}><Icon name="send" size={20} width={2} />{busy ? t('sending') : t('sendNow', { amount: view.amount, symbol: holding.symbol })}</button>
           <button type="button" class="btn plain" disabled={busy} onclick={() => (prepared = null)}>{t('edit')}</button></div>
       </section>

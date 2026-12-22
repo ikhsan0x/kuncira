@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "kuncira"
-include(":core")
+include(":core", ":app")

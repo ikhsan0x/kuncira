@@ -1,0 +1,314 @@
+package org.kuncira.wallet
+
+import android.os.SystemClock
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import java.io.IOException
+import java.security.GeneralSecurityException
+import java.math.BigInteger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import org.kuncira.core.AccountWatch
+import org.kuncira.core.Address
+import org.kuncira.core.Balances
+import org.kuncira.core.Direction
+import org.kuncira.core.Etherscan
+import org.kuncira.core.HistoryItem
+import org.kuncira.core.HistoryProblem
+import org.kuncira.core.Holding
+import org.kuncira.core.Keys
+import org.kuncira.core.Network
+import org.kuncira.core.Networks
+import org.kuncira.core.Outcome
+import org.kuncira.core.Phrase
+import org.kuncira.core.Prepared
+import org.kuncira.core.Rpc
+import org.kuncira.core.RpcException
+import org.kuncira.core.Status
+import org.kuncira.core.Token
+import org.kuncira.core.Transfers
+import org.kuncira.core.signTransaction
+import org.kuncira.core.transactionHash
+import org.kuncira.wallet.vault.Gate
+import org.kuncira.wallet.vault.KeyDestroyedException
+import org.kuncira.wallet.vault.SeedVault
+import org.kuncira.wallet.vault.StateStore
+
+enum class Stage { STARTING, EMPTY, LOCKED, BROKEN, OPEN }
+
+@Serializable
+data class CustomToken(val networkId: String, val token: Token)
+
+@Serializable
+data class WalletData(
+    val accounts: List<String>, val current: Int = 0, val tokens: List<CustomToken> = emptyList(), val sent: Map<String, List<HistoryItem>> = emptyMap(),
+    val rpc: Map<String, String> = emptyMap(), val etherscanKey: String = "", val testnets: Boolean = false,
+)
+
+data class Reading(val items: List<Holding>, val time: Long, val failed: Boolean)
+data class Fetched(val items: List<HistoryItem> = emptyList(), val hidden: Int = 0, val problems: Map<HistoryProblem, List<String>> = emptyMap())
+
+/** The state of the wallet. The seed phrase never stays here: every use opens the vault again. */
+class WalletModel(
+    private val vault: SeedVault, private val store: StateStore, private val names: (Int) -> String,
+    private val connect: (Network, String?) -> Rpc = { network, url -> Rpc(network, url) }, private val etherscan: Etherscan = Etherscan(),
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
+) : ViewModel() {
+    var stage by mutableStateOf(Stage.STARTING); private set
+    var data by mutableStateOf(fresh()); private set
+    var addresses by mutableStateOf(emptyList<Address>()); private set
+    var readings by mutableStateOf(emptyMap<String, Reading>()); private set
+    var fetched by mutableStateOf(Fetched()); private set
+    var loading by mutableStateOf(false); private set
+    var loadingHistory by mutableStateOf(false); private set
+    var online by mutableStateOf(true); private set
+
+    val address: Address get() = addresses[data.current]
+    val accountName: String get() = data.accounts[data.current]
+    val networks: List<Network> by derivedStateOf { Networks.all.filter { !it.testnet || data.testnets } }
+    val holdings: List<Holding> by derivedStateOf { networks.flatMap { readings[it.id]?.items.orEmpty() } }
+    val visible: List<Holding> by derivedStateOf { holdings.filter { it.balance.signum() > 0 || it.token?.custom == true }.sortedByDescending { it.cents() ?: BigInteger.valueOf(-1) } }
+    val totalCents: BigInteger by derivedStateOf { holdings.fold(BigInteger.ZERO) { sum, h -> sum + (h.cents() ?: BigInteger.ZERO) } }
+    /** Coins that the total leaves out because no price is known. */
+    val unpriced: Boolean by derivedStateOf { holdings.any { it.balance.signum() > 0 && it.price == null && !it.network.testnet } }
+    val failing: List<Network> by derivedStateOf { networks.filter { readings[it.id]?.failed == true } }
+    /** True only when every network answered, so an empty wallet is never shown by mistake. */
+    val complete: Boolean by derivedStateOf { networks.all { readings[it.id]?.failed == false } }
+    val oldest: Long? by derivedStateOf { readings.values.minOfOrNull { it.time } }
+    val history: List<HistoryItem> by derivedStateOf {
+        if (addresses.isEmpty()) emptyList() else Etherscan.merge(data.sent[address.text].orEmpty(), fetched.items).filter { i -> networks.any { it.id == i.networkId } }
+    }
+
+    private var watch: AccountWatch? = null
+    private val rpcs = mutableMapOf<String, Rpc>()
+    private val saving = Mutex()
+    private var reading: Job? = null
+    private var polling: Job? = null
+    private var asking: Job? = null
+    private var lastActive = clock()
+    private var sending = false
+
+    private fun fresh() = WalletData(listOf(names(0)))
+
+    fun start() { if (stage == Stage.STARTING) stage = if (vault.exists()) Stage.LOCKED else Stage.EMPTY }
+
+    // --- opening and closing ---
+
+    suspend fun create(phrase: List<String>, gate: Gate): Boolean {
+        check(Phrase.check(phrase.joinToString(" ")).problem == null) { "Invalid phrase" }
+        if (!vault.save(phrase, gate)) return false
+        saving.withLock { store.erase() }
+        opened(Keys.watch(phrase), fresh())
+        save(data)
+        return true
+    }
+
+    /** Opening also proves that the seed phrase is still readable, not only that somebody touched the sensor. */
+    suspend fun unlock(gate: Gate): Boolean = guarded {
+        val watch = vault.open(gate) { Keys.watch(it) } ?: return@guarded false
+        opened(watch, stored() ?: fresh())
+        true
+    }
+
+    /** Damaged settings must not lock anybody out. The coins depend only on the seed phrase. */
+    private suspend fun stored(): WalletData? = try {
+        store.read()?.let { JSON.decodeFromString<WalletData>(it.decodeToString()) }?.takeIf { it.current in it.accounts.indices }
+    } catch (_: GeneralSecurityException) { null } catch (_: IllegalArgumentException) { null }
+
+    suspend fun reveal(gate: Gate): List<String>? = guarded { vault.open(gate) { it } }
+
+    private suspend fun <T> guarded(work: suspend () -> T): T = try { work() } catch (e: KeyDestroyedException) { lock(); stage = Stage.BROKEN; throw e }
+
+    private fun opened(accounts: AccountWatch, state: WalletData) {
+        watch = accounts
+        addresses = state.accounts.indices.map(accounts::address)
+        data = state
+        lastActive = clock()
+        stage = Stage.OPEN
+        refresh()
+        refreshHistory()
+        poll()
+    }
+
+    /** True after the user locked the wallet, so that the app does not ask to open it again at once. */
+    var lockedByHand = false; private set
+
+    fun lock(byHand: Boolean = false) {
+        lockedByHand = byHand
+        listOf(reading, polling, asking).forEach { it?.cancel() }
+        watch = null
+        addresses = emptyList()
+        data = fresh()
+        readings = emptyMap()
+        fetched = Fetched()
+        loading = false
+        loadingHistory = false
+        if (stage == Stage.OPEN) stage = Stage.LOCKED
+    }
+
+    fun erase() {
+        lock()
+        viewModelScope.launch {
+            saving.withLock { withContext(NonCancellable) { vault.erase(); store.erase() } }
+            rpcs.clear()
+            stage = Stage.EMPTY
+        }
+    }
+    fun touch() { lastActive = clock() }
+    fun lockIfIdle() { if (stage == Stage.OPEN && !sending && clock() - lastActive >= IDLE) lock() }
+    fun connectionChanged(value: Boolean) { val back = value && !online; online = value; if (back) refresh() }
+
+    /** Takes the data as an argument: locking empties [data], and a late save must never write that. */
+    private suspend fun save(state: WalletData) = withContext(NonCancellable) { saving.withLock { store.write(JSON.encodeToString(state).encodeToByteArray()) } }
+    private fun change(edit: (WalletData) -> WalletData) { if (stage != Stage.OPEN) return; val next = edit(data); data = next; viewModelScope.launch { save(next) } }
+
+    // --- reading ---
+
+    private fun rpc(network: Network): Rpc = data.rpc[network.id].let { url -> rpcs.getOrPut("${network.id} $url") { connect(network, url) } }
+    fun customTokens(network: Network) = data.tokens.filter { it.networkId == network.id }.map { it.token }
+
+    fun refresh() {
+        if (stage != Stage.OPEN) return
+        reading?.cancel()
+        reading = viewModelScope.launch {
+            loading = true
+            coroutineScope { networks.map { async { read(it) } }.awaitAll() }
+            loading = false
+        }
+    }
+    private suspend fun read(network: Network) {
+        val owner = address
+        val next = try { Reading(Balances(rpc(network)).read(owner, customTokens(network)), System.currentTimeMillis(), false) } catch (e: CancellationException) { throw e } catch (_: Exception) {
+            readings[network.id].let { Reading(it?.items.orEmpty(), it?.time ?: System.currentTimeMillis(), true) }
+        }
+        if (stage == Stage.OPEN && owner == address) readings = readings + (network.id to next)
+    }
+
+    fun refreshHistory() {
+        asking?.cancel()
+        val key = data.etherscanKey
+        if (stage != Stage.OPEN || key.isEmpty()) { fetched = Fetched(); loadingHistory = false; return }
+        asking = viewModelScope.launch {
+            loadingHistory = true
+            var result = Fetched()
+            // One network after another: the free plan allows only a few calls per second.
+            for (network in networks) {
+                val page = etherscan.page(network, address, key, customTokens(network))
+                val problems = page.problem?.let { result.problems + (it to result.problems[it].orEmpty() + network.name) } ?: result.problems
+                result = Fetched(result.items + page.items, result.hidden + page.hidden, problems)
+                if (page.problem == HistoryProblem.KEY || page.problem == HistoryProblem.LIMIT) break
+                delay(400)
+            }
+            fetched = result
+            loadingHistory = false
+        }
+    }
+
+    // --- accounts, tokens and settings ---
+
+    fun use(index: Int) {
+        if (index == data.current || index !in addresses.indices) return
+        change { it.copy(current = index) }
+        readings = emptyMap()
+        fetched = Fetched()
+        refresh()
+        refreshHistory()
+        poll()
+    }
+    fun addAccount() {
+        val index = data.accounts.size
+        addresses = addresses + (watch ?: return).address(index)
+        change { it.copy(accounts = it.accounts + names(index)) }
+        use(index)
+    }
+    fun rename(index: Int, name: String) = name.trim().take(30).let { text -> if (text.isNotEmpty()) change { it.copy(accounts = it.accounts.toMutableList().apply { set(index, text) }) } }
+    fun addToken(network: Network, token: Token) { change { it.copy(tokens = it.tokens + CustomToken(network.id, token)) }; refresh() }
+    fun removeToken(network: Network, token: Token) { change { d -> d.copy(tokens = d.tokens.filterNot { it.networkId == network.id && it.token.address == token.address }) }; refresh() }
+    suspend fun find(network: Network, contract: Address): Balances.Found? = Balances(rpc(network)).lookup(contract)
+    /** Fails unless the server answers for the right chain. */
+    suspend fun setRpc(network: Network, url: String?) {
+        if (url != null) connect(network, url).call("eth_chainId")
+        change { it.copy(rpc = if (url == null) it.rpc - network.id else it.rpc + (network.id to url)) }
+        refresh()
+    }
+    fun setEtherscanKey(key: String) { change { it.copy(etherscanKey = key.trim()) }; refreshHistory() }
+    fun setTestnets(on: Boolean) { change { it.copy(testnets = on) }; refresh() }
+
+    fun holding(id: String): Holding? = holdings.find { it.id == id }
+    fun nameOf(address: Address): String? = addresses.indexOf(address).takeIf { it >= 0 }?.let { data.accounts[it] }
+    fun hasSentTo(address: Address) = history.any { it.direction == Direction.OUT && it.other == address.text && it.status != Status.FAILED }
+
+    // --- sending ---
+
+    suspend fun prepare(holding: Holding, to: Address, amount: BigInteger?): Prepared {
+        val native = checkNotNull(holding("${holding.network.id}/${Holding.NATIVE}"))
+        return Transfers(rpc(holding.network)).prepare(address, to, holding, native, amount)
+    }
+
+    /** Signs, records and broadcasts. The record is saved first, so a lost connection never hides a transfer. Null means the user said no. */
+    suspend fun send(holding: Holding, prepared: Prepared, gate: Gate): String? = guarded {
+        val (from, index) = address to data.current
+        val signed = vault.open(gate) { phrase -> Keys.use(phrase, index) { key -> check(key.address == from); key.signTransaction(prepared.unsigned) } } ?: return@guarded null
+        if (stage != Stage.OPEN || address != from) return@guarded null
+        // From here on nothing may stop halfway, such as leaving the screen or the automatic lock.
+        sending = true
+        try { withContext(NonCancellable) { broadcast(holding, prepared, from, signed) } } finally { sending = false }
+    }
+
+    private suspend fun broadcast(holding: Holding, prepared: Prepared, from: Address, signed: ByteArray): String {
+        val hash = transactionHash(signed)
+        val transfer = prepared.transfer
+        val item = HistoryItem(hash, holding.network.id, if (transfer.to == from) Direction.SELF else Direction.OUT, transfer.to.text, holding.asset, holding.symbol, holding.decimals, transfer.amount.toString(), System.currentTimeMillis(), Status.PENDING)
+        data = data.copy(sent = data.sent + (from.text to (listOf(item) + data.sent[from.text].orEmpty()).take(500)))
+        save(data)
+        try { Transfers(rpc(holding.network)).broadcast(signed) } catch (e: RpcException) {
+            if (!Regex("already known|known transaction", RegexOption.IGNORE_CASE).containsMatchIn(e.message.orEmpty())) {
+                change { it.copy(sent = it.sent + (from.text to it.sent[from.text].orEmpty().filter { i -> i.hash != hash })) }
+                throw e
+            }
+        } catch (_: IOException) { /* it may have arrived, so keep watching */ }
+        poll()
+        return hash
+    }
+
+    private fun poll() {
+        polling?.cancel()
+        if (stage != Stage.OPEN) return
+        val owner = address.text
+        polling = viewModelScope.launch {
+            while (true) {
+                val pending = data.sent[owner].orEmpty().filter { it.status == Status.PENDING }
+                if (pending.isEmpty()) break
+                // Most transfers settle within seconds. Ask less often about one that is stuck.
+                delay(if (pending.any { System.currentTimeMillis() - it.time < 120_000 }) 3_000 else 30_000)
+                for (item in pending) try {
+                    val network = Networks.byId(item.networkId) ?: continue
+                    val outcome = Transfers(rpc(network)).outcome(item.hash) as? Outcome.Done ?: continue
+                    val done = item.copy(status = if (outcome.success) Status.SUCCESS else Status.FAILED, fee = outcome.fee.toString())
+                    change { d -> d.copy(sent = d.sent + (owner to d.sent[owner].orEmpty().map { if (it.hash == done.hash) done else it })) }
+                    read(network)
+                } catch (e: CancellationException) { throw e } catch (_: Exception) { /* try again on the next round */ }
+            }
+        }
+    }
+
+    companion object {
+        const val IDLE = 60_000L
+        private val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    }
+}
