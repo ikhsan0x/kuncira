@@ -174,9 +174,17 @@
     <string name="speed_text">Makin cepat, makin besar biayanya. Biayanya dihitung sebelum Anda mengirim.</string>
     <string name="new_address">Alamat ini berganti setelah dipakai, supaya orang lain tidak bisa melihat semua transaksi Anda. Alamat lama tetap bisa menerima.</string>
     <string name="one_of">{list}, atau {last}</string>
+    <string name="one_of_two">{list} atau {last}</string>
     <string name="min_send">Kiriman di {network} paling sedikit {amount} {symbol}.</string>
     <string name="waiting_coins">Koin Anda masih menunggu dicatat di {network}, biasanya 10 sampai 60 menit. Coba lagi setelah itu.</string>
     <string name="note_waiting">Koin yang masih menunggu dicatat di jaringan belum ikut dikirim.</string>
+    <string name="memo">Memo</string>
+    <string name="memo_text">Kalau mengirim ke bursa, isi memo dari halaman setorannya. Tanpa memo, koin bisa tidak masuk ke akun Anda.</string>
+    <string name="memo_long">Memo ini terlalu panjang.</string>
+    <string name="note_memo">Pemilik alamat ini, misalnya sebuah bursa, meminta memo. Tanpa memo, koin Anda bisa hilang.</string>
+    <string name="note_refund">Biaya sebenarnya jauh lebih kecil. Sisa {coin} kembali ke wallet Anda dalam beberapa detik.</string>
+    <string name="send_busy">Kiriman Anda sebelumnya belum selesai. Tunggu sebentar, lalu coba lagi.</string>
+    <string name="import_ton">Ini seed phrase khusus wallet TON, seperti Tonkeeper. Caranya berbeda, jadi belum bisa dipulihkan di Kuncira. Koin Anda tetap aman di wallet itu.</string>
     <string name="gas_none">Biaya jaringan di {network} dibayar dengan {symbol}, dan {symbol} Anda tidak cukup. Isi sedikit {symbol} dulu.</string>
     <string name="gas_receive">Terima {symbol}</string>
     <string name="token_contract">Ini alamat kontrak token, bukan alamat penerima. Koin yang dikirim ke sini hilang.</string>

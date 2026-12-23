@@ -174,9 +174,17 @@
     <string name="speed_text">Faster costs more. You see the exact fee before you send.</string>
     <string name="new_address">This address changes after it is used, so that others cannot see all your transactions. Old addresses still work.</string>
     <string name="one_of">{list}, or {last}</string>
+    <string name="one_of_two">{list} or {last}</string>
     <string name="min_send">The least you can send on {network} is {amount} {symbol}.</string>
     <string name="waiting_coins">Your coins are still waiting to be recorded on {network}, which usually takes 10 to 60 minutes. Try again after that.</string>
     <string name="note_waiting">Coins that are still waiting to be recorded are not part of this transfer.</string>
+    <string name="memo">Memo</string>
+    <string name="memo_text">When you send to an exchange, copy the memo from its deposit page. Without it, the coins may not reach your account.</string>
+    <string name="memo_long">This memo is too long.</string>
+    <string name="note_memo">The owner of this address, such as an exchange, asks for a memo. Without it, your coins may be lost.</string>
+    <string name="note_refund">The real fee is much smaller. The rest of the {coin} returns to your wallet within seconds.</string>
+    <string name="send_busy">Your last transfer is not finished yet. Wait a moment, then try again.</string>
+    <string name="import_ton">This seed phrase only works in TON wallets such as Tonkeeper. It uses another method, so Kuncira cannot restore it. Your coins are safe in that wallet.</string>
     <string name="gas_none">Network fees on {network} are paid in {symbol}, and you do not have enough {symbol}. Add a little first.</string>
     <string name="gas_receive">Receive {symbol}</string>
     <string name="token_contract">This is the token’s contract, not a recipient. Coins sent here are lost.</string>

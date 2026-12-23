@@ -145,7 +145,7 @@ internal class TronChain(private val network: Network, private val servers: Serv
         throw IOException(text)
     }
 
-    override suspend fun outcome(hash: String, time: Long, expires: Long?): Outcome {
+    override suspend fun outcome(hash: String, time: Long, expires: Long?, owner: Address?): Outcome {
         // Both clocks must have passed the end that is written in the transaction, because a server could hold it back and lie about the time.
         // Ask for the block first: whatever it holds must then be part of the second answer.
         val end = expires?.plus(LIFETIME)?.takeIf { System.currentTimeMillis() > it }

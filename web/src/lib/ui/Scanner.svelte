@@ -5,7 +5,7 @@
   import type { Address } from '../chain/types'
   import { t } from '../settings.svelte'
   import Icon from './Icon.svelte'
-  let { network, onaddress, onclose }: { network: Network; onaddress: (a: Address) => void; onclose: () => void } = $props()
+  let { network, onaddress, onclose }: { network: Network; onaddress: (a: Address, memo?: string) => void; onclose: () => void } = $props()
   let dialog: HTMLDialogElement
   let video: HTMLVideoElement
   let problem = $state('')
@@ -28,7 +28,7 @@
         try { text = decodeQR(context.getImageData(0, 0, canvas.width, canvas.height)) } catch { /* no code in view */ }
         if (text) {
           const found = kindOf(network).fromScan(text)
-          if (found.address) return onaddress(found.address)
+          if (found.address) return onaddress(found.address, found.memo)
           problem = t('scanOther', { network: network.name })
         }
       }

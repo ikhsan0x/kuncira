@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isAddress } from '@solana/kit'
+import { Address } from '@ton/core'
 import { TronWeb } from 'tronweb'
 import { getAddress } from 'viem'
 
@@ -36,19 +37,23 @@ for (const n of networks) {
   need(n.explorer.address.includes('{address}') && n.explorer.transaction.includes('{hash}'), `${n.id}: explorer template`)
   need(!n.l1FeeOracle || checksummed(n.l1FeeOracle), `${n.id}: fee oracle checksum`)
   need(new Set(n.tokens.map((t) => t.address)).size === n.tokens.length, `${n.id}: duplicate token`)
-  for (const t of n.tokens) need((n.family === 'solana' ? isAddress(t.address) : n.family === 'tron' ? TronWeb.isAddress(t.address) : checksummed(t.address)) && t.issuer, `${n.id} ${t.symbol}: checksum or issuer`)
+  for (const t of n.tokens) need((n.family === 'solana' ? isAddress(t.address) : n.family === 'tron' ? TronWeb.isAddress(t.address) : n.family === 'ton' ? Address.isFriendly(t.address) && /^(classic|status):[0-9a-f]{64}:\d+$/.test(t.program) : checksummed(t.address)) && t.issuer, `${n.id} ${t.symbol}: checksum or issuer`)
   for (const f of [n.native.usdFeed, ...n.tokens.map((t) => t.usdFeed)]) need(!f || (checksummed(f.address) && f.maxAgeSeconds > 0), `${n.id}: price feed`)
 }
 
 // Exact versions only, and licenses that can ship inside a GPL-3.0 app.
 const ALLOWED = new Set(['MIT', 'ISC', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD', 'OFL-1.1', 'CC0-1.0', 'Unlicense', 'MPL-2.0', 'GPL-3.0-only', 'GPL-3.0-or-later', 'BlueOak-1.0.0'])
+// Names no license, and is only used by the TON sandbox in tests. It must never become part of an app.
+const TEST_ONLY = new Set(['@tonstudio/parser-runtime'])
 const licensed = (text) => text.replace(/[()]/g, '').split(/ OR /i).some((option) => option.split(/ AND /i).every((l) => ALLOWED.has(l.trim())))
 for (const dir of ['tools', 'web']) {
   if (!existsSync(join(root, dir, 'package.json'))) continue
   const pkg = json(`${dir}/package.json`)
   for (const [name, version] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) need(/^\d+\.\d+\.\d+$/.test(version), `${dir}: pin ${name} to an exact version, not ${version}`)
   const licenses = JSON.parse(execFileSync('pnpm', ['licenses', 'list', '--json'], { cwd: join(root, dir), encoding: 'utf8' }))
-  for (const [license, packages] of Object.entries(licenses)) need(licensed(license), `${dir}: ${packages.map((p) => p.name).join(', ')} uses "${license}", which is not on the allowed list`)
+  const shipped = Object.values(JSON.parse(execFileSync('pnpm', ['licenses', 'list', '--prod', '--json'], { cwd: join(root, dir), encoding: 'utf8' }) || '{}')).flat()
+  if (dir === 'web') need(!shipped.some((p) => TEST_ONLY.has(p.name)), 'web: a package that is only for tests became part of the app')
+  for (const [license, packages] of Object.entries(licenses)) need(licensed(license) || packages.every((p) => TEST_ONLY.has(p.name)), `${dir}: ${packages.map((p) => p.name).join(', ')} uses "${license}", which is not on the allowed list`)
 }
 const catalog = 'android/gradle/libs.versions.toml'
 if (existsSync(join(root, catalog))) for (const [, name, version] of readFileSync(join(root, catalog), 'utf8').split('[libraries]')[0].matchAll(/^([\w-]+)\s*=\s*"(.*)"/gm)) need(/^[\d.]+$/.test(version), `${catalog}: pin ${name} to an exact, stable version, not ${version}`)

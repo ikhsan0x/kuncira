@@ -196,6 +196,7 @@ private fun Import(text: String, onText: (String) -> Unit, onBack: () -> Unit, o
                 null -> if (check.problem == null) Hint(say(R.string.import_ok, "n" to check.words.size), good = true)
                 Phrase.Problem.WORD -> Hint(say(R.string.import_word, "word" to check.unknown.orEmpty()), bad = true)
                 Phrase.Problem.LENGTH -> Hint(say(R.string.import_length, "n" to check.words.size), bad = true)
+                Phrase.Problem.TON -> Hint(say(R.string.import_ton), bad = true)
                 Phrase.Problem.PUBLIC -> Hint(say(R.string.import_public), bad = true)
                 else -> Hint(say(R.string.import_checksum), bad = true)
             }

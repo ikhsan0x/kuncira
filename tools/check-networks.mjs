@@ -1,6 +1,7 @@
 // Online check: compares shared/networks.json with what each chain and each RPC server really answers.
 import { readFileSync } from 'node:fs'
 import { getBase58Encoder, getProgramDerivedAddress } from '@solana/kit'
+import { Address, beginCell, Cell, external, storeMessage } from '@ton/core'
 import { createPublicClient, erc20Abi, http, parseAbi } from 'viem'
 
 const metadata = 'metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s'
@@ -101,12 +102,40 @@ async function bitcoin(network, url) {
   const { status: refused, text } = await ask('/tx', '0200')
   need(refused === 400 && text.includes('-22'), `${network.id}: ${url} does not explain a refusal`)
 }
+/** The free servers of TON speak two languages, and allow about one question per second. */
+async function ton(network, url) {
+  const other = new URL(url).hostname.endsWith('tonapi.io')
+  let free = 0
+  const ask = async (path, body) => {
+    await later(Math.max(0, free - Date.now())); free = Date.now() + 1300
+    const res = await fetch(url + path, { method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(15000), headers: { origin: 'https://example.org', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) })
+    need(['*', 'https://example.org'].includes(res.headers.get('access-control-allow-origin')), `${network.id}: ${url} blocks browsers`)
+    return { status: res.status, answer: await res.json() }
+  }
+  if (other) need(((await ask('/v2/blockchain/masterchain-head')).answer.global_id >>> 0) === network.chainId, `${network.id}: ${url} answers for another chain`)
+  else need((await ask('/getMasterchainInfo')).answer.result?.init.root_hash === network.genesis, `${network.id}: ${url} answers for another chain`)
+  // An order for a wallet that does not exist, to see how the server refuses.
+  const nobody = Address.parseRaw(`0:${'12'.repeat(32)}`)
+  const boc = beginCell().store(storeMessage(external({ to: nobody, body: beginCell().storeUint(1, 32).endCell() }))).endCell().toBoc().toString('base64')
+  const refusal = await ask(other ? '/v2/blockchain/message' : '/sendBoc', { boc })
+  need([406, 500].includes(refusal.status) && /cannot apply external message/.test(refusal.answer.error), `${network.id}: ${url} does not explain a refusal`)
+  for (const token of network.tokens) {
+    const about = (await ask(other ? `/v2/jettons/${token.address}` : `/getTokenData?address=${token.address}`)).answer
+    const { symbol, decimals } = other ? about.metadata : about.result.jetton_content.data
+    need(Number(decimals) === token.decimals, `${network.id} ${token.symbol}: decimals differ`)
+    if (other) need(symbol === token.onchainSymbol && about.verification === 'whitelist', `${network.id} ${token.symbol}: symbol differs`)
+    else {
+      const code = Cell.fromBase64(about.result.jetton_wallet_code)
+      need(token.program.endsWith(`:${code.hash().toString('hex')}:${code.depth()}`), `${network.id} ${token.symbol}: its accounts have other code`)
+    }
+  }
+}
 const evm = networks.filter((n) => n.family === 'evm')
 const later = (ms) => new Promise((r) => setTimeout(r, ms))
 await Promise.all([...networks.filter((n) => n.family === 'tron').flatMap((n) => [
   ...n.rpc.map((url) => tron(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
   ...n.history.map((url) => later(7000).then(() => tronHistory(n, url)).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
-]), ...networks.filter((n) => n.family === 'solana').flatMap((n) => n.rpc.map((url) => solana(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('bitcoin')).flatMap((n) => n.rpc.map((url) => bitcoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...evm.flatMap((n) => [
+]), ...networks.filter((n) => n.family === 'solana').flatMap((n) => n.rpc.map((url) => solana(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('bitcoin')).flatMap((n) => n.rpc.map((url) => bitcoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('ton')).flatMap((n) => n.rpc.map((url) => ton(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...evm.flatMap((n) => [
   ...n.rpc.map((url) => rpcServer(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message.split('\n')[0]}`))),
   contracts(n, n.rpc[0]).catch((e) => problems.push(`${n.id}: ${e.shortMessage ?? e.message}`)),
 ])])

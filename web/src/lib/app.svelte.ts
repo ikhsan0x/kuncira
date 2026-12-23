@@ -23,7 +23,8 @@ class App {
   data = $state<WalletData>(fresh())
   addresses = $state.raw<AccountAddresses[]>([])
   readings = $state.raw<Record<string, Reading>>({})
-  fetched = $state.raw<{ items: HistoryItem[]; hidden: number; problems: Partial<Record<HistoryProblem, string[]>> }>({ items: [], hidden: 0, problems: {} })
+  /** What each network last said about its history. A slow one must not hold up the others. */
+  pages = $state.raw<Record<string, HistoryPage>>({})
   online = $state(true)
   loading = $state(false)
   loadingHistory = $state(false)
@@ -56,6 +57,17 @@ class App {
   sent = $derived(this.mine.flatMap((a) => this.data.sent[a] ?? []))
   /** The addresses people can send to, each with the networks it serves. */
   receivers = $derived([...Map.groupBy(this.networks, (n) => this.addressOn(n))].map(([address, networks]) => ({ address, networks })))
+  fetched = $derived.by(() => {
+    const all: { items: HistoryItem[]; hidden: number; problems: Partial<Record<HistoryProblem, string[]>> } = { items: [], hidden: 0, problems: {} }
+    for (const n of this.networks) {
+      const page = this.pages[n.id]
+      if (!page) continue
+      all.items.push(...page.items)
+      all.hidden += page.hidden
+      if (page.problem) (all.problems[page.problem] ??= []).push(n.name)
+    }
+    return all
+  })
   history = $derived(mergeHistory(this.sent, mergeHistory(this.fetched.items, this.mine.flatMap((a) => this.data.seen[a] ?? []))).filter((i) => this.networks.some((n) => n.id === i.networkId)))
 
   #rank(h: Holding) { return h.price && !h.network.testnet ? Number(toCents(h.balance, h.decimals, h.price)) + 1 : 0 }
@@ -115,7 +127,7 @@ class App {
     this.data = fresh()
     this.addresses = []
     this.readings = {}
-    this.fetched = { items: [], hidden: 0, problems: {} }
+    this.pages = {}
     if (this.status === 'open') this.status = 'locked'
   }
   save = () => this.#vault.saveState($state.snapshot(this.data))
@@ -157,12 +169,8 @@ class App {
     const [key, owner, now] = [this.data.etherscanKey, this.address, ++this.#asked]
     const current = () => this.status === 'open' && now === this.#asked
     this.loadingHistory = true
-    const result: App['fetched'] = { items: [], hidden: 0, problems: {} }
-    const add = (network: Network, page: HistoryPage) => {
-      result.items.push(...page.items)
-      result.hidden += page.hidden
-      if (page.problem) (result.problems[page.problem] ??= []).push(network.name)
-    }
+    if (!key) this.pages = Object.fromEntries(Object.entries(this.pages).filter(([id]) => networkById(id)?.family !== 'evm'))
+    const add = (network: Network, page: HistoryPage) => { if (current() && owner === this.address) this.pages = { ...this.pages, [network.id]: page } }
     const etherscan = async () => {
       // One network after another: the free plan allows only a few calls per second.
       for (const network of this.networks.filter((n) => key && n.family === 'evm')) {
@@ -175,21 +183,20 @@ class App {
     }
     await Promise.all([etherscan(), ...this.networks.filter((n) => n.family !== 'evm').map(async (network) => {
       try {
-        const page = await (await this.chain(network)).history?.(this.ownerOn(network), this.customTokens(network))
+        const from = this.ownerOn(network)
+        const page = await (await this.chain(network)).history?.(from, this.customTokens(network))
         if (page) add(network, page)
-        if (page?.items.length && network.shortHistory && current()) this.data.seen[this.ownerOn(network)] = mergeHistory(page.items, this.data.seen[this.ownerOn(network)] ?? []).slice(0, 500)
+        if (page?.items.length && network.shortHistory && current()) { this.data.seen[from] = mergeHistory(page.items, this.data.seen[from] ?? []).slice(0, 500); void this.save() }
       } catch { add(network, { items: [], hidden: 0, problem: 'offline' }) }
     })])
-    if (!current()) return
-    if (owner === this.address && this.status === 'open') { this.fetched = result; if (this.networks.some((n) => n.shortHistory)) void this.save() }
-    this.loadingHistory = false
+    if (current()) this.loadingHistory = false
   }
 
   async use(index: number) {
     if (!this.addresses[index] || index === this.data.current) return
     this.data.current = index
     this.readings = {}
-    this.fetched = { items: [], hidden: 0, problems: {} }
+    this.pages = {}
     await this.save()
     void this.refresh()
     void this.refreshHistory()
@@ -234,17 +241,17 @@ class App {
   }
   /** Transfers from this account that the network has not settled. */
   waitingOn = (network: Network) => this.sent.filter((i) => i.networkId === network.id && i.status === 'pending').map((i) => i.hash)
-  hasSentTo = (address: Address) => this.history.some((i) => i.direction === 'out' && i.other === address && i.status !== 'failed')
+  hasSentTo = (address: Address) => this.history.some((i) => i.direction === 'out' && i.status !== 'failed' && (i.other === address || !!kindOf(networkById(i.networkId)!).same?.(i.other, address)))
 
   /** Signs, records and broadcasts. The record is saved first, so a lost connection never hides a transfer. */
   async send(network: Network, holding: Holding, prepared: Prepared): Promise<string> {
     const [from, index] = [this.ownerOn(network), this.data.current]
     if (prepared.stale && Date.now() > prepared.stale - 30_000) throw new TransferError('expired')
     const chain = await this.chain(network)
-    const { unsigned, expires, transfer: { to, amount } } = (await chain.renew?.(prepared)) ?? prepared
+    const { unsigned, expires, transfer: { to, amount, memo } } = (await chain.renew?.(prepared)) ?? prepared
     const signed = await this.#vault.sign(network.family, index, unsigned)
     const hash = await kindOf(network).verify(unsigned, signed, from)
-    const item: HistoryItem = { hash, networkId: network.id, direction: this.#isMine(network, from, to) ? 'self' : 'out', other: to, asset: holding.asset, symbol: holding.symbol, decimals: holding.decimals, amount: amount.toString(), time: Date.now(), status: 'pending', expires }
+    const item: HistoryItem = { hash, networkId: network.id, direction: this.#isMine(network, from, to) ? 'self' : 'out', other: to, asset: holding.asset, symbol: holding.symbol, decimals: holding.decimals, amount: amount.toString(), time: Date.now(), status: 'pending', expires, ...(memo ? { memo } : {}) }
     this.data.sent[from] = [item, ...(this.data.sent[from] ?? [])].slice(0, 500)
     await this.save()
     try { await chain.broadcast(signed) } catch (e) {
@@ -271,7 +278,7 @@ class App {
         if (!network || Date.now() - (this.#checked.get(hash) ?? 0) < (network.pace ?? 0) * 1000) continue
         this.#checked.set(hash, Date.now())
         try {
-          const outcome = await (await this.chain(network)).outcome({ hash, expires, time })
+          const outcome = await (await this.chain(network)).outcome({ hash, expires, time, owner: this.ownerOn(network) })
           const item = this.sent.find((i) => i.hash === hash && i.networkId === networkId)
           if (outcome.status === 'pending' || !item) continue
           item.status = outcome.status

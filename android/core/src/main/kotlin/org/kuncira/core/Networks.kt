@@ -14,13 +14,15 @@ enum class Family {
     @SerialName("solana") SOLANA,
     @SerialName("bitcoin") BITCOIN,
     @SerialName("bitcoin-testnet") BITCOIN_TESTNET,
+    @SerialName("ton") TON,
+    @SerialName("ton-testnet") TON_TESTNET,
 }
 
 /** [network] names the EVM network on which the price feed of a coin from another family lives. */
 @Serializable
 data class Feed(val address: String, val description: String, val maxAgeSeconds: Long, val network: String? = null)
 
-/** [program] is the Solana program that runs the token, when it is not the usual one. */
+/** [program] is the Solana program that runs the token, when it is not the usual one. On TON, how the accounts of the token are made. */
 @Serializable
 data class Token(val symbol: String, val name: String, val decimals: Int, val address: String, val usdFeed: Feed? = null, val custom: Boolean = false, val program: String? = null)
 
@@ -40,7 +42,7 @@ data class Network(
     val shortHistory: Boolean = false,
     /** Seconds between two questions about a transaction that waits, when blocks are slow. */
     val pace: Long = 0,
-    /** The first block, which proves which network of Solana or Bitcoin a server is on. */
+    /** The first block, which proves which network of Solana, Bitcoin or TON a server is on. */
     val genesis: String? = null,
 ) {
     fun transactionUrl(hash: String) = explorer.transaction.replace("{hash}", hash)

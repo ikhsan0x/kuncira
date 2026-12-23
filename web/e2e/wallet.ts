@@ -4,6 +4,7 @@ import { newMnemonic } from '../src/lib/vault/entropy.ts'
 import { BitcoinNode } from './bitcoin.ts'
 import { portOf } from './chains.ts'
 import { SolanaNode } from './solana.ts'
+import { TonNode } from './ton.ts'
 import { TronNode } from './tron.ts'
 
 export { expect }
@@ -13,13 +14,14 @@ const HOSTS = new Map(data.networks.flatMap((n) => [...n.rpc, ...(n.history ?? [
 const BITCOIN = Map.groupBy(data.networks.filter((n) => n.family.startsWith('bitcoin')).flatMap((n) => n.rpc.map((u) => [new URL(u).host, new URL(u).pathname, n.id] as const)), ([host]) => host)
   .entries().reduce((all, [host, list]) => all.set(host, list.map(([, path, id]) => [path, id] as [string, string]).sort(([a], [b]) => b.length - a.length)), new Map<string, [string, string][]>())
 const SOLANA = new Set(data.networks.filter((n) => n.family === 'solana').map((n) => n.id))
+const TON = new Set(data.networks.filter((n) => n.family.startsWith('ton')).map((n) => n.id))
 const TRON = new Set(data.networks.filter((n) => n.family === 'tron').map((n) => n.id))
-export type Traffic = { down: Set<string>; hosts: Set<string>; asked: { id: string; body: string }[]; tron: TronNode; solana: SolanaNode; bitcoin: BitcoinNode; problems: string[]; hideReceipts?: boolean; gas?: bigint; etherscan?: (query: URLSearchParams) => unknown }
+export type Traffic = { down: Set<string>; hosts: Set<string>; asked: { id: string; body: string }[]; tron: TronNode; solana: SolanaNode; bitcoin: BitcoinNode; ton: TonNode; problems: string[]; hideReceipts?: boolean; gas?: bigint; etherscan?: (query: URLSearchParams) => unknown }
 
 /** Sends the app's requests to the local chains and records anything it should not do. */
 export const test = base.extend<{ traffic: Traffic }>({
   traffic: [async ({ context }, use) => {
-    const traffic: Traffic = { down: new Set(), hosts: new Set(), asked: [], tron: new TronNode(), solana: new SolanaNode(), bitcoin: new BitcoinNode(), problems: [] }
+    const traffic: Traffic = { down: new Set(), hosts: new Set(), asked: [], tron: new TronNode(), solana: new SolanaNode(), bitcoin: new BitcoinNode(), ton: new TonNode(), problems: [] }
     await context.route((url) => url.host !== '127.0.0.1:8420' && url.protocol.startsWith('http'), async (route) => {
       const url = new URL(route.request().url())
       traffic.hosts.add(url.host)
@@ -33,6 +35,7 @@ export const test = base.extend<{ traffic: Traffic }>({
       traffic.asked.push({ id, body: post })
       const base = BITCOIN.get(url.host)?.find(([, n]) => n === id)?.[0]
       if (base) { const { status, body } = await (id === 'bitcoin' ? traffic.bitcoin : new BitcoinNode(id)).answer(url.pathname.slice(base.length), url.searchParams, route.request().postData() ?? undefined); return route.fulfill({ status, body, headers }) }
+      if (TON.has(id)) { const { status, body } = await (id === 'ton' ? traffic.ton : new TonNode(id)).answer(url.host, url.pathname.replace('/api/v2', ''), url.searchParams, post || undefined); return route.fulfill({ status, body, headers }) }
       if (SOLANA.has(id)) return route.fulfill({ json: traffic.solana.answer(id, post), headers })
       if (TRON.has(id)) return route.fulfill({ json: await traffic.tron.answer(id, url, post), headers })
       if (traffic.hideReceipts && post.includes('eth_getTransactionReceipt')) return route.fulfill({ json: { jsonrpc: '2.0', id: JSON.parse(post).id, result: null }, headers })

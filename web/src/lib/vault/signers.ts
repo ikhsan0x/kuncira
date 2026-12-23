@@ -7,6 +7,8 @@ import { readPlan, signPlan } from '../chain/bitcoin/plan'
 import type { Family } from '../chain/networks'
 import { fromBytes } from '../chain/solana/address'
 import { attachSignature as attachToMessage, decodeMessage } from '../chain/solana/message'
+import { formatAddress, MAINNET, TESTNET as TON_TESTNET, type TonNet } from '../chain/ton/address'
+import { accountOfKey, signOrder } from '../chain/ton/message'
 import { fromEvm } from '../chain/tron/address'
 import { attachSignature, decodeTransaction } from '../chain/tron/transaction'
 import { ed25519Secret } from './slip10'
@@ -40,6 +42,16 @@ const likeBitcoin = (coin: Coin): Signer => {
   }
 }
 
+/** The path and the contract that Trust Wallet uses. */
+const likeTon = (net: TonNet): Signer => {
+  const withKey = <T>(seed: Uint8Array, account: number, use: (secret: Uint8Array) => T): T => { const key = ed25519Secret(seed, [44, 607, account]); try { return use(key) } finally { key.fill(0) } }
+  const accountAt = (seed: Uint8Array, i: number) => withKey(seed, i, (key) => accountOfKey(net, ed25519.getPublicKey(key)))
+  return {
+    addresses: (seed, count) => each(count, (i) => formatAddress(net, accountAt(seed, i))),
+    sign: async (seed, account, unsigned) => withKey(seed, account, (key) => signOrder(net, accountAt(seed, account), unsigned, key)),
+  }
+}
+
 export const SIGNERS: Record<Family, Signer> = {
   evm: {
     addresses(seed, count) { const root = HDKey.fromMasterSeed(seed); return each(count, (i) => hdKeyToAccount(root, { addressIndex: i }).address) },
@@ -70,6 +82,8 @@ export const SIGNERS: Record<Family, Signer> = {
   },
   bitcoin: likeBitcoin(BITCOIN),
   'bitcoin-testnet': likeBitcoin(TESTNET),
+  ton: likeTon(MAINNET),
+  'ton-testnet': likeTon(TON_TESTNET),
 }
 export const FAMILIES = Object.keys(SIGNERS) as Family[]
 /** The addresses of one account, one for each family. Where they change, it is the public key they come from. */

@@ -196,6 +196,7 @@ fun TransactionPage(model: WalletModel, key: String, onHome: () -> Unit) {
                 Column {
                     Fact(say(if (item.direction == Direction.IN) R.string.from else R.string.to), model.nameOf(other) ?: other.short)
                     Fact(say(R.string.network), network.name)
+                    item.memo?.let { Fact(say(R.string.memo), it) }
                     Fact(say(R.string.time), showMoment(item.time))
                     item.fee?.let { Fact(say(R.string.fee), "${Amount.exact(BigInteger(it), network.native.decimals, separators)} ${network.native.symbol}") }
                     Fact(say(R.string.tx_hash), item.hash.take(6) + "…" + item.hash.takeLast(4), last = true)

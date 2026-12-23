@@ -7,6 +7,7 @@ import { wordlist } from '@scure/bip39/wordlists/english.js'
 import { getAddress, HDNodeWallet, id, Interface, Transaction, Wallet } from 'ethers'
 import * as bitcoin from './vectors-bitcoin.mjs'
 import * as solana from './vectors-solana.mjs'
+import * as ton from './vectors-ton.mjs'
 import * as tron from './vectors-tron.mjs'
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../shared/test-vectors/${name}.json`, import.meta.url), 'utf8'))
@@ -76,5 +77,6 @@ each(amounts.reject, (v) => assert.throws(() => units(v.input, v.decimals), unde
 await tron.verify(load('tron'), each)
 await solana.verify(load('solana'), each)
 await bitcoin.verify(load('bitcoin'), each)
+await ton.verify(load('ton'), each)
 each(load('account-key').vectors, (v) => assert.deepEqual(v.depths, [...(v.address.startsWith('0x') ? v.address : id(v.address)).toLowerCase().slice(2, 9)].map((c) => '0123456789abcdef'.indexOf(c) % 5)))
 console.log(`vectors: ${count} verified independently`)

@@ -25,7 +25,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.serialization.Serializable
-import org.kuncira.core.Address
+import org.kuncira.core.AddressCheck
 import org.kuncira.core.Network
 import org.kuncira.core.Networks
 import org.kuncira.wallet.Gates
@@ -68,7 +68,7 @@ fun App(model: WalletModel, gates: Gates) = KunciraTheme {
 @Composable
 private fun Open(model: WalletModel, gates: Gates) {
     val stack = rememberNavBackStack(Screen.Home)
-    var scanned by remember { mutableStateOf<Address?>(null) }
+    var scanned by remember { mutableStateOf<AddressCheck.Valid?>(null) }
     fun back() { if (stack.size > 1) stack.removeLastOrNull() }
     fun go(screen: Screen) { if (stack.lastOrNull() != screen) stack.add(screen) }
     fun tab(screen: Screen) { stack.clear(); stack.add(Screen.Home); if (screen != Screen.Home) stack.add(screen) }
@@ -85,7 +85,7 @@ private fun Open(model: WalletModel, gates: Gates) {
                 entry<Screen.Send> { entry -> Send(model, gates, entry.id, scanned, ::scan, ::back, { holding, hash -> tab(Screen.Home); model.history.find { it.hash == hash && it.networkId == holding.network.id }?.let { go(Screen.Transaction(it.key)) } }, { go(Screen.Receive(it)) }) }
                 entry<Screen.Scan> { entry -> Scan(checkNotNull(Networks.byId(entry.network)), ::back) { scanned = it; back() } }
                 entry<Screen.Transaction> { TransactionPage(model, it.key) { tab(Screen.Home) } }
-                entry<Screen.AddToken> { AddToken(model, scanned, ::scan, { scanned = null; back() }) }
+                entry<Screen.AddToken> { AddToken(model, scanned?.address, ::scan, { scanned = null; back() }) }
                 entry<Screen.Seed> { SeedPage(model, gates, ::back) }
                 entry<Screen.Shown> { Shown(model, ::back) }
                 entry<Screen.Servers> { Servers(model, ::back) }

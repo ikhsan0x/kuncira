@@ -467,6 +467,53 @@
       "etherscanFree": false
     },
     {
+      "id": "ton",
+      "family": "ton",
+      "chainId": 4294967057,
+      "name": "TON",
+      "testnet": false,
+      "genesis": "F6OpKZKqvqeFp6CQmFomXNMfMj2EnaUSOXN+Mh+wVWk=",
+      "native": {
+        "name": "Toncoin",
+        "symbol": "TON",
+        "decimals": 9,
+        "usdFeed": {
+          "network": "arbitrum",
+          "address": "0x0301e5D0A8f7490444ebd1921E3d0f0fe7722786",
+          "description": "TON / USD",
+          "maxAgeSeconds": 90000
+        }
+      },
+      "rpc": [
+        "https://toncenter.com/api/v2",
+        "https://tonapi.io"
+      ],
+      "explorer": {
+        "name": "Tonviewer",
+        "address": "https://tonviewer.com/{address}",
+        "transaction": "https://tonviewer.com/transaction/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [
+        {
+          "symbol": "USDT",
+          "onchainSymbol": "USD₮",
+          "name": "Tether USD",
+          "decimals": 6,
+          "address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+          "program": "status:89468f02c78e570802e39979c8516fc38df07ea76a48357e0536f2ba7b3ee37b:0",
+          "issuer": "Tether",
+          "usdFeed": {
+            "network": "bnb",
+            "address": "0xB97Ad0E74fa7d920791E90258A6E2085088b4320",
+            "description": "USDT / USD",
+            "maxAgeSeconds": 90000
+          }
+        }
+      ],
+      "etherscanFree": false
+    },
+    {
       "id": "sepolia",
       "family": "evm",
       "chainId": 11155111,
@@ -595,6 +642,32 @@
         "name": "mempool.space",
         "address": "https://mempool.space/testnet4/address/{address}",
         "transaction": "https://mempool.space/testnet4/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [],
+      "etherscanFree": false
+    },
+    {
+      "id": "ton-testnet",
+      "family": "ton-testnet",
+      "chainId": 4294967293,
+      "name": "TON Testnet",
+      "testnet": true,
+      "genesis": "gj+B8wb/AmlPk1z1AhVI484rhrUpgSr2oSFIh56VoSg=",
+      "native": {
+        "name": "Toncoin",
+        "symbol": "TON",
+        "decimals": 9,
+        "usdFeed": null
+      },
+      "rpc": [
+        "https://testnet.toncenter.com/api/v2",
+        "https://testnet.tonapi.io"
+      ],
+      "explorer": {
+        "name": "Tonviewer",
+        "address": "https://testnet.tonviewer.com/{address}",
+        "transaction": "https://testnet.tonviewer.com/transaction/{hash}"
       },
       "l1FeeOracle": null,
       "tokens": [],

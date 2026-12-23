@@ -24,7 +24,8 @@ fun checkRpcUrl(text: String): String? = runCatching {
     if (url.scheme == "https" || local) text.trim().toHttpUrl().toString() else null
 }.getOrNull()
 
-class Http(private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(Duration.ofSeconds(15)).followRedirects(false).build()) {
+/** [gap] is the time in milliseconds between two questions to servers that allow only about one per second. */
+class Http(private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(Duration.ofSeconds(15)).followRedirects(false).build(), internal val gap: Long = 1100) {
     /** With [strict], an answer with an error status is a failure. Otherwise its JSON is still read, because some servers explain an error there. */
     suspend fun post(url: String, body: String, strict: Boolean = false): String = run(strict, Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType())))
     /** Sends text as it is. */

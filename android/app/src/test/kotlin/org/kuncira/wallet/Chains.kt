@@ -33,7 +33,7 @@ fun evmAddress(phrase: List<String>, account: Int = 0): Address = Keys.addresses
 /** One local chain per network, with stand-ins for the contracts the wallet reads, as in web/e2e/chains.ts. */
 object Chains {
     val ETH: BigInteger = BigInteger.TEN.pow(18)
-    private val prices = mapOf("ETH / USD" to "3150", "USDC / USD" to "1", "USDT / USD" to "1", "BNB / USD" to "600", "MATIC / USD" to "0.5", "TRX / USD" to "0.28", "SOL / USD" to "200", "BTC / USD" to "100000")
+    private val prices = mapOf("ETH / USD" to "3150", "USDC / USD" to "1", "USDT / USD" to "1", "BNB / USD" to "600", "MATIC / USD" to "0.5", "TRX / USD" to "0.28", "SOL / USD" to "200", "BTC / USD" to "100000", "TON / USD" to "2")
     private val evm = Networks.all.filter { it.family == Family.EVM }
     private val fixtures = File(System.getProperty("kuncira.shared"), "../web/e2e/fixtures")
     private fun code(name: String) = File(fixtures, "$name.hex").readText().trim()
@@ -85,6 +85,7 @@ object Chains {
         val tron = TronNode()
         val solana = SolanaNode()
         val bitcoin = BitcoinNode()
+        val ton = TonNode()
         /** What was asked, by network, to see who learns the address. */
         val asked = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
         /** One host can serve a network and its test network, so the longest address counts. */
@@ -102,11 +103,12 @@ object Chains {
             val path = (url.host + url.encodedPath).removePrefix(base) + url.encodedQuery?.let { "?$it" }.orEmpty()
             asked += network.id to if (network.native.symbol == "BTC") path else body
             if (network.native.symbol == "BTC") return@addInterceptor bitcoin.answer((if (network.testnet) "/testnet4" else "") + path, body.takeIf { chain.request().method == "POST" }).let { (code, text) -> chain.answer(text, code) }
+            if (network.native.symbol == "TON") return@addInterceptor ton.answer("${network.id}/${url.host}", path, body.takeIf { it.isNotEmpty() }).let { (code, text) -> chain.answer(text, code) }
             if (network.family == Family.SOLANA) return@addInterceptor chain.answer(solana.answer(network, body))
             if (network.family == Family.TRON) return@addInterceptor chain.answer(tron.answer(network, url.encodedPath, body))
             if (hideReceipts && "eth_getTransactionReceipt" in body) return@addInterceptor chain.answer("""{"jsonrpc":"2.0","id":1,"result":null}""")
             chain.proceed(chain.request().newBuilder().url("http://127.0.0.1:${ports[id]}".toHttpUrl()).build())
-        }.build())
+        }.build(), gap = 0)
         fun connect(network: Network, custom: String?): Chain = network.open(custom, http)
     }
 }

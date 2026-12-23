@@ -4,6 +4,7 @@ import { encodeFunctionData, erc20Abi, getAddress, keccak256, parseTransaction, 
 import { mnemonicToAccount } from 'viem/accounts'
 import * as bitcoin from './vectors-bitcoin.mjs'
 import * as solana from './vectors-solana.mjs'
+import * as ton from './vectors-ton.mjs'
 import * as tron from './vectors-tron.mjs'
 
 const dir = new URL('../shared/test-vectors/', import.meta.url)
@@ -113,6 +114,7 @@ save('amounts.json', {
 save('tron.json', tron.generate(PHRASES))
 save('solana.json', await solana.generate(PHRASES))
 save('bitcoin.json', bitcoin.generate(PHRASES))
+save('ton.json', await ton.generate(PHRASES))
 
 const keyOwners = [...PHRASES.map((p) => account(p, 0).address), LOW, '0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF']
 save('account-key.json', {

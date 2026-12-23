@@ -10,6 +10,6 @@ export function addressProblem(check: AddressCheck, network: Network, text: stri
   if (!check.problem) return ''
   const starts = kindOf(network).start.split(', ')
   const last = starts.pop()!
-  const [values, other] = [{ network: network.name, start: starts.length ? t('oneOf', { list: starts.join(', '), last }) : last }, otherKind(network, text)]
+  const [values, other] = [{ network: network.name, start: starts.length ? t(starts.length > 1 ? 'oneOf' : 'oneOfTwo', { list: starts.join(', '), last }) : last }, otherKind(network, text)]
   return other ? t(values.start ? 'addrOther' : 'addrOtherAny', { ...values, kind: other.name }) : t(KEYS[check.problem], { ...values, n: check.count ?? 0 })
 }

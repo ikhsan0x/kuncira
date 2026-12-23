@@ -159,7 +159,7 @@ internal class SolanaChain(private val network: Network, private val rpc: Solana
         if (null !in results) throw results.find { it !is RefusedException } ?: results.first()!!
     }
 
-    override suspend fun outcome(hash: String, time: Long, expires: Long?): Outcome {
+    override suspend fun outcome(hash: String, time: Long, expires: Long?, owner: Address?): Outcome {
         // Ask for the height first: whatever happened up to it must then be part of the second answer.
         val height = if (expires != null && System.currentTimeMillis() > time + PATIENCE) rpc.call("getBlockHeight", SolanaRpc.CONFIRMED).number().toLong() else 0
         val status = rpc.value("getSignatureStatuses", texts(listOf(hash)), JsonObject(mapOf("searchTransactionHistory" to JsonPrimitive(true)))).items().firstOrNull().fields()

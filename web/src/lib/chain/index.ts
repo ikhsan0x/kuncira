@@ -4,10 +4,11 @@ import { forgetKeys } from './bitcoin/coin'
 import { evm } from './evm'
 import { type Family, type Feed, type Network, networkById, type Token } from './networks'
 import { solana } from './solana'
+import { ton, tonTestnet } from './ton'
 import { tron } from './tron'
 import type { Address, AddressCheck, Chain, ChainKind, Holding, Owner } from './types'
 
-export const KINDS: Record<Family, ChainKind> = { evm, tron, solana, bitcoin, 'bitcoin-testnet': bitcoinTestnet }
+export const KINDS: Record<Family, ChainKind> = { evm, tron, solana, bitcoin, 'bitcoin-testnet': bitcoinTestnet, ton, 'ton-testnet': tonTestnet }
 export const kindOf = (network: Network) => KINDS[network.family]
 export const openChain = (network: Network, url?: string) => kindOf(network).open(network, url)
 

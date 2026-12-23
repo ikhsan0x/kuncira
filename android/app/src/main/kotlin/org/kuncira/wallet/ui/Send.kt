@@ -70,7 +70,7 @@ import org.kuncira.wallet.vault.KeyDestroyedException
 
 /** How the addresses of a network begin, in words when there are several ways. */
 @Composable
-private fun startsOf(network: Network): String = network.family.kind.start.split(", ").let { if (it.size == 1) it[0] else say(R.string.one_of, "list" to it.dropLast(1).joinToString(", "), "last" to it.last()) }
+private fun startsOf(network: Network): String = network.family.kind.start.split(", ").let { if (it.size == 1) it[0] else say(if (it.size == 2) R.string.one_of_two else R.string.one_of, "list" to it.dropLast(1).joinToString(", "), "last" to it.last()) }
 
 /** Says what is wrong with an address, and names the other network when it belongs to one. */
 @Composable
@@ -89,7 +89,7 @@ val AddressKeyboard = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEn
 private enum class Where { RECIPIENT, AMOUNT, GAS, ALL }
 
 @Composable
-fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, onScan: (Network) -> Unit, onBack: () -> Unit, onSent: (Holding, String) -> Unit, onReceive: (String?) -> Unit) {
+fun Send(model: WalletModel, gates: Gates, start: String?, scanned: AddressCheck.Valid?, onScan: (Network) -> Unit, onBack: () -> Unit, onSent: (Holding, String) -> Unit, onReceive: (String?) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = separators
@@ -100,7 +100,8 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
     val holding = picked?.let(model::holding)
     var recipient by rememberSaveable { mutableStateOf("") }
     var used by rememberSaveable { mutableStateOf<String?>(null) }
-    if (scanned != null && used != scanned.text) { used = scanned.text; recipient = scanned.text }
+    var memo by rememberSaveable { mutableStateOf("") }
+    if (scanned != null && used != scanned.address.text) { used = scanned.address.text; recipient = scanned.address.text; scanned.memo?.let { memo = it } }
     val field = rememberTextFieldState()
     val text = field.text.toString()
     // The text that "send all" wrote. Any edit turns it back into an ordinary amount.
@@ -144,22 +145,25 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
         amount > holding.balance -> say(R.string.amount_over, "amount" to amountOf(holding), "symbol" to holding.symbol)
         else -> null
     } ?: error?.takeIf { it.first == Where.AMOUNT }?.second
+    val memoLimit = holding.network.family.kind.memoBytes
+    val memoLong = memoLimit != null && memo.trim().encodeToByteArray().size > memoLimit
     val gas = error?.takeIf { it.first == Where.GAS }?.second
 
     fun review() {
         tried = true
         val target = to ?: return
-        if (busy || badAmount != null || (!all && (amount == null || amount.signum() == 0))) return
+        if (busy || memoLong || badAmount != null || (!all && (amount == null || amount.signum() == 0))) return
         busy = true
         changed()
         scope.launch {
             val values = arrayOf<Pair<String, Any>>("network" to holding.network.name, "symbol" to holding.network.native.symbol)
-            try { prepared = model.prepare(holding, target, if (all) null else amount, speed) } catch (e: CancellationException) { throw e } catch (e: TransferException) {
+            try { prepared = model.prepare(holding, target, if (all) null else amount, speed, if (memoLimit == null) "" else memo.trim()) } catch (e: CancellationException) { throw e } catch (e: TransferException) {
                 error = when (e.problem) {
                     TransferException.Problem.GAS -> Where.GAS to context.say(R.string.gas_none, *values)
                     TransferException.Problem.SELF -> Where.RECIPIENT to context.say(R.string.self_transfer, "network" to holding.network.name, "symbol" to holding.symbol)
                     TransferException.Problem.CONTRACT -> Where.RECIPIENT to context.say(R.string.contract_recipient, "symbol" to holding.symbol)
                     TransferException.Problem.INVALID -> Where.RECIPIENT to context.say(R.string.invalid_recipient, *values)
+                    TransferException.Problem.BUSY -> Where.ALL to context.say(R.string.send_busy)
                     TransferException.Problem.WAITING -> Where.AMOUNT to context.say(R.string.waiting_coins, *values)
                     TransferException.Problem.MIN_NEW, TransferException.Problem.MIN_LEFT, TransferException.Problem.MIN_SEND ->
                         Where.AMOUNT to context.say(when (e.problem) { TransferException.Problem.MIN_NEW -> R.string.min_new; TransferException.Problem.MIN_LEFT -> R.string.min_left; else -> R.string.min_send }, *values, "amount" to Amount.exact(e.least!!, holding.network.native.decimals, s))
@@ -176,7 +180,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
     }
 
     Page(say(R.string.send), onBack, {
-        Action(say(if (busy) R.string.preparing else R.string.next), ::review, Modifier.fillMaxWidth(), enabled = !busy && recipient.isNotBlank() && text.isNotEmpty() && badTo == null && badAmount == null && model.online)
+        Action(say(if (busy) R.string.preparing else R.string.next), ::review, Modifier.fillMaxWidth(), enabled = !busy && recipient.isNotBlank() && text.isNotEmpty() && badTo == null && badAmount == null && !memoLong && model.online)
         if (gas != null) Action(say(R.string.gas_receive, "symbol" to native.symbol), { onReceive(holding.network.id) }, Modifier.fillMaxWidth(), Look.LINE, Icon.RECV)
     }) {
         val label = say(R.string.choose_coin)
@@ -209,15 +213,19 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
             Field(recipient, { recipient = it.filterNot(Char::isWhitespace); changed() }, say(R.string.recipient), bad = badTo != null, mono = true, wrap = true, keyboard = AddressKeyboard) { RoundAction(Icon.SCAN, say(R.string.scan), { onScan(holding.network) }, colors.link) }
             if (badTo != null) Hint(badTo, bad = true)
         }
+        if (memoLimit != null) Column {
+            Field(memo, { memo = it; changed() }, say(R.string.memo), bad = memoLong, mono = true, keyboard = AddressKeyboard)
+            Hint(say(if (memoLong) R.string.memo_long else R.string.memo_text), bad = memoLong)
+        }
         if (holding.network.family.kind.speeds.isNotEmpty()) Speeds(holding.network.family.kind.speeds, speed) { speed = it; changed() }
         if (gas != null) Note(gas, bad = true)
         error?.takeIf { it.first == Where.ALL }?.let { Note(it.second, bad = true) }
     }
-    if (choosing) Sheet({ choosing = false }, say(R.string.choose_coin)) { for (h in choices) CoinRow(h) { picked = h.id; field.clearText(); changed(); choosing = false } }
+    if (choosing) Sheet({ choosing = false }, say(R.string.choose_coin)) { for (h in choices) CoinRow(h) { picked = h.id; memo = ""; field.clearText(); changed(); choosing = false } }
 }
 
 /** Notes that do not explain the fee. */
-private val QUIET = setOf(Prepared.Note.UNUSED, Prepared.Note.WAITING)
+private val QUIET = setOf(Prepared.Note.UNUSED, Prepared.Note.WAITING, Prepared.Note.MEMO)
 
 @Composable
 private fun Speeds(speeds: Map<Speed, Int>, chosen: Speed, onChoose: (Speed) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,9 +281,12 @@ private fun Review(model: WalletModel, holding: Holding, native: Holding, ready:
             Prepared.Note.TOKEN_ACCOUNT -> R.string.note_token_account
             Prepared.Note.UNUSED -> R.string.note_unused
             Prepared.Note.WAITING -> R.string.note_waiting
-        }, "network" to holding.network.name, "symbol" to holding.symbol), bad = high && note !in QUIET)
+            Prepared.Note.REFUND -> R.string.note_refund
+            Prepared.Note.MEMO -> R.string.note_memo
+        }, "network" to holding.network.name, "symbol" to holding.symbol, "coin" to native.symbol), bad = note == Prepared.Note.MEMO || (high && note !in QUIET && note != Prepared.Note.REFUND), icon = if (note == Prepared.Note.REFUND) Icon.CHECK else Icon.ALERT)
         if (high && ready.notes.all { it in QUIET }) Note(say(R.string.high_fee), bad = true)
         Column {
+            transfer.memo?.let { Fact(say(R.string.memo), it) }
             Fact(say(R.string.from), if (holding.network.family.kind.changes) model.accountName else "${model.accountName}, ${model.addressOn(holding.network).short}")
             Fact(say(R.string.network), holding.network.name)
             Fact(say(R.string.max_fee), fee)

@@ -12,6 +12,12 @@ export type Server = {
   /** Text is sent as it is, without a header that would make browsers ask for permission first. */
   text(path: string, body?: string): Promise<string>
 }
+export async function askText(url: string, path: string, init: RequestInit = {}): Promise<string> {
+  const res = await fetch(url.replace(/\/+$/, '') + path, { ...init, signal: AbortSignal.timeout(12_000), referrerPolicy: 'no-referrer', credentials: 'omit' })
+  // A limit can look like an empty account, so an answer with an error status is never read as a result.
+  if (!res.ok) throw new HttpError(res.status, (await res.text()).slice(0, 400))
+  return res.text()
+}
 export type Ask = (path: string, body?: unknown) => Promise<Json>
 
 export class Servers {
@@ -34,12 +40,7 @@ export class Servers {
     if (fault !== undefined) throw new Error(String(fault).slice(0, 160))
     return answer
   }
-  async #text(url: string, path: string, init: RequestInit): Promise<string> {
-    const res = await fetch(url.replace(/\/+$/, '') + path, { ...init, signal: AbortSignal.timeout(12_000), referrerPolicy: 'no-referrer', credentials: 'omit' })
-    // A limit can look like an empty account, so an answer with an error status is never read as a result.
-    if (!res.ok) throw new HttpError(res.status, (await res.text()).slice(0, 400))
-    return res.text()
-  }
+  #text = askText
 
   #ready(url: string): Promise<void> {
     let done = this.#checked.get(url)

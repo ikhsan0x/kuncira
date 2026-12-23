@@ -17,7 +17,7 @@
   let busy = $state(false)
   let error = $state('')
   const check = $derived(checkPhrase(text))
-  const message: Record<string, Key> = { word: 'importWord', length: 'importLength', checksum: 'importChecksum', public: 'importPublic' }
+  const message: Record<string, Key> = { word: 'importWord', length: 'importLength', checksum: 'importChecksum', ton: 'importTon', public: 'importPublic' }
   // Typing is not an error yet: the last word may be unfinished.
   const show = $derived(check.problem && check.problem !== 'empty' && (tried || check.problem === 'public' || check.words >= 12))
 

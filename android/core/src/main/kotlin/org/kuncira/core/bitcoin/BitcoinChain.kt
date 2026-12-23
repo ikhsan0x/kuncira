@@ -122,7 +122,7 @@ internal class BitcoinChain(private val coin: Coin, private val network: Network
         if (null !in verdicts) throw verdicts.find { it !is RefusedException } ?: verdicts.first()!!
     }
 
-    override suspend fun outcome(hash: String, time: Long, expires: Long?): Outcome {
+    override suspend fun outcome(hash: String, time: Long, expires: Long?, owner: Address?): Outcome {
         val answers = servers.every { Ledger.one(it, hash) }
         answers.firstNotNullOfOrNull { a -> a.getOrNull()?.takeIf { it.confirmed } }?.let { return Outcome.Done(true, BigInteger.valueOf(it.fee)) }
         val unknown = answers.all { it.isSuccess && it.getOrNull() == null }

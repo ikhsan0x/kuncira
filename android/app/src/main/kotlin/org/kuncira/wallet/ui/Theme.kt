@@ -42,7 +42,8 @@ private val sans = family(R.font.plus_jakarta_sans)
 private val mono = family(R.font.jetbrains_mono)
 
 object Type {
-    private val base = TextStyle(fontFamily = sans, fontSize = 16.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum")
+    // Joined letters such as fl would make addresses hard to compare.
+    private val base = TextStyle(fontFamily = sans, fontSize = 16.sp, lineHeight = 24.sp, fontFeatureSettings = "'tnum' 1, 'liga' 0")
     val body = base
     val strong = base.copy(fontWeight = FontWeight.Bold)
     val label = base.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 21.sp)
