@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TronWeb } from 'tronweb'
 import { getAddress } from 'viem'
 
 const root = process.env.KUNCIRA_ROOT ?? fileURLToPath(new URL('..', import.meta.url))
@@ -29,12 +30,12 @@ const checksummed = (a) => { try { return getAddress(a) === a } catch { return f
 need(checksummed(multicall3), 'networks: multicall3 checksum')
 need(new Set(networks.map((n) => n.chainId)).size === networks.length, 'networks: duplicate chain ID')
 for (const n of networks) {
-  need(n.rpc.length >= 2, `${n.id}: needs a fallback RPC server`)
+  need(n.rpc.length >= 2 || n.testnet, `${n.id}: needs a fallback RPC server`)
   for (const url of [...n.rpc, n.explorer.address, n.explorer.transaction]) need(url.startsWith('https://'), `${n.id}: ${url} is not https`)
   need(n.explorer.address.includes('{address}') && n.explorer.transaction.includes('{hash}'), `${n.id}: explorer template`)
   need(!n.l1FeeOracle || checksummed(n.l1FeeOracle), `${n.id}: fee oracle checksum`)
   need(new Set(n.tokens.map((t) => t.address)).size === n.tokens.length, `${n.id}: duplicate token`)
-  for (const t of n.tokens) need(checksummed(t.address) && t.issuer, `${n.id} ${t.symbol}: checksum or issuer`)
+  for (const t of n.tokens) need((n.family === 'tron' ? TronWeb.isAddress(t.address) : checksummed(t.address)) && t.issuer, `${n.id} ${t.symbol}: checksum or issuer`)
   for (const f of [n.native.usdFeed, ...n.tokens.map((t) => t.usdFeed)]) need(!f || (checksummed(f.address) && f.maxAgeSeconds > 0), `${n.id}: price feed`)
 }
 

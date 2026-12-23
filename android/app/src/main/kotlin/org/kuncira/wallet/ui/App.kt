@@ -39,7 +39,7 @@ sealed interface Screen : NavKey {
     @Serializable data object History : Screen
     @Serializable data object Settings : Screen
     @Serializable data class Coin(val id: String) : Screen
-    @Serializable data object Receive : Screen
+    @Serializable data class Receive(val network: String? = null) : Screen
     @Serializable data class Send(val id: String? = null) : Screen
     @Serializable data class Scan(val network: String) : Screen
     @Serializable data class Transaction(val key: String) : Screen
@@ -81,8 +81,8 @@ private fun Open(model: WalletModel, gates: Gates) {
                 entry<Screen.History> { History(model, ::go) }
                 entry<Screen.Settings> { SettingsPage(model, ::go) }
                 entry<Screen.Coin> { Coin(model, it.id, ::go, ::back) }
-                entry<Screen.Receive> { Receive(model, ::back) }
-                entry<Screen.Send> { entry -> Send(model, gates, entry.id, scanned, ::scan, ::back, { holding, hash -> tab(Screen.Home); model.history.find { it.hash == hash && it.networkId == holding.network.id }?.let { go(Screen.Transaction(it.key)) } }, { go(Screen.Receive) }) }
+                entry<Screen.Receive> { entry -> Receive(model, entry.network, ::go, ::back) }
+                entry<Screen.Send> { entry -> Send(model, gates, entry.id, scanned, ::scan, ::back, { holding, hash -> tab(Screen.Home); model.history.find { it.hash == hash && it.networkId == holding.network.id }?.let { go(Screen.Transaction(it.key)) } }, { go(Screen.Receive(it)) }) }
                 entry<Screen.Scan> { entry -> Scan(checkNotNull(Networks.byId(entry.network)), ::back) { scanned = it; back() } }
                 entry<Screen.Transaction> { TransactionPage(model, it.key) { tab(Screen.Home) } }
                 entry<Screen.AddToken> { AddToken(model, scanned, ::scan, { scanned = null; back() }) }

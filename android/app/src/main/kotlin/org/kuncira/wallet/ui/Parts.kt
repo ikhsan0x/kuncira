@@ -123,14 +123,15 @@ fun FullAddress(address: Address, modifier: Modifier = Modifier, size: Int = 16,
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier.semantics(mergeDescendants = true) { contentDescription = address.text; testTag = "address" }) {
         val gap = 11.dp
+        val groups = address.groups
         val columns = with(LocalDensity.current) {
-            val first = measurer.measure("0x0000", strong).size.width
+            val first = measurer.measure(groups[0], strong).size.width
             val other = measurer.measure("0000", strong).size.width
             (5 downTo 1).first { n -> n == 1 || first + (n - 1) * (other + gap.roundToPx()) <= constraints.maxWidth }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             for (column in 0 until columns) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (i in column until 10 step columns) Text(address.groups[i], color = color, style = if (i == 0 || i == 9) strong else style, softWrap = false)
+                for (i in column until groups.size step columns) Text(groups[i], color = color, style = if (i == 0 || i == groups.lastIndex) strong else style, softWrap = false)
             }
         }
     }

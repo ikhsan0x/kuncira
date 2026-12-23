@@ -31,6 +31,7 @@ import org.kuncira.core.Direction
 import org.kuncira.core.Family
 import org.kuncira.core.FoundToken
 import org.kuncira.core.HistoryItem
+import org.kuncira.core.HistoryPage
 import org.kuncira.core.HistoryProblem
 import org.kuncira.core.Holding
 import org.kuncira.core.Keys
@@ -43,6 +44,8 @@ import org.kuncira.core.RefusedException
 import org.kuncira.core.Signed
 import org.kuncira.core.Status
 import org.kuncira.core.Token
+import org.kuncira.core.TransferException
+import org.kuncira.core.balances
 import org.kuncira.core.evm.Etherscan
 import org.kuncira.core.mergeHistory
 import org.kuncira.core.open
@@ -69,7 +72,7 @@ data class Fetched(val items: List<HistoryItem> = emptyList(), val hidden: Int =
 class WalletModel(
     private val vault: SeedVault, private val store: StateStore, private val names: (Int) -> String,
     private val connect: (Network, String?) -> Chain = { network, url -> network.open(url) }, private val etherscan: Etherscan = Etherscan(),
-    private val clock: () -> Long = SystemClock::elapsedRealtime, opening: Boolean = false,
+    private val clock: () -> Long = SystemClock::elapsedRealtime, private val time: () -> Long = System::currentTimeMillis, opening: Boolean = false,
 ) : ViewModel() {
     /** The opening animation plays when the app starts, not when somebody comes back to it. */
     var opening by mutableStateOf(opening); private set
@@ -100,6 +103,8 @@ class WalletModel(
     /** True only when every network answered, so an empty wallet is never shown by mistake. */
     val complete: Boolean by derivedStateOf { networks.all { readings[it.id]?.failed == false } }
     val oldest: Long? by derivedStateOf { readings.values.minOfOrNull { it.time } }
+    /** The addresses people can send to, each with the networks it serves. */
+    val receivers: Map<Address, List<Network>> get() = networks.groupBy(::addressOn)
     val history: List<HistoryItem> by derivedStateOf {
         mergeHistory(sent, fetched.items).filter { i -> networks.any { it.id == i.networkId } }
     }
@@ -201,7 +206,7 @@ class WalletModel(
     }
     private suspend fun read(network: Network) {
         val owner = addressOn(network)
-        val next = try { Reading(chain(network).holdings(owner, customTokens(network)), System.currentTimeMillis(), false) } catch (e: CancellationException) { throw e } catch (_: Exception) {
+        val next = try { Reading(chain(network).balances(network, owner, customTokens(network), ::chain), System.currentTimeMillis(), false) } catch (e: CancellationException) { throw e } catch (_: Exception) {
             readings[network.id].let { Reading(it?.items.orEmpty(), it?.time ?: System.currentTimeMillis(), true) }
         }
         if (stage == Stage.OPEN && owner == addressOn(network)) readings = readings + (network.id to next)
@@ -209,18 +214,28 @@ class WalletModel(
 
     fun refreshHistory() {
         asking?.cancel()
+        if (stage != Stage.OPEN) { fetched = Fetched(); loadingHistory = false; return }
         val key = data.etherscanKey
-        if (stage != Stage.OPEN || key.isEmpty()) { fetched = Fetched(); loadingHistory = false; return }
         asking = viewModelScope.launch {
             loadingHistory = true
             var result = Fetched()
-            // One network after another: the free plan allows only a few calls per second.
-            for (network in networks.filter { it.family == Family.EVM }) {
-                val page = etherscan.page(network, address, key, customTokens(network))
+            fun add(network: Network, page: HistoryPage) {
                 val problems = page.problem?.let { result.problems + (it to result.problems[it].orEmpty() + network.name) } ?: result.problems
                 result = Fetched(result.items + page.items, result.hidden + page.hidden, problems)
-                if (page.problem == HistoryProblem.KEY || page.problem == HistoryProblem.LIMIT) break
-                delay(400)
+            }
+            val (evm, others) = networks.partition { it.family == Family.EVM }
+            coroutineScope {
+                for (network in others) launch {
+                    val page = try { chain(network).history(addressOn(network), customTokens(network)) } catch (e: CancellationException) { throw e } catch (_: Exception) { HistoryPage(emptyList(), 0, HistoryProblem.OFFLINE) }
+                    if (page != null) add(network, page)
+                }
+                // One network after another: the free plan allows only a few calls per second.
+                if (key.isNotEmpty()) for (network in evm) {
+                    val page = etherscan.page(network, address, key, customTokens(network))
+                    add(network, page)
+                    if (page.problem == HistoryProblem.KEY || page.problem == HistoryProblem.LIMIT) break
+                    delay(400)
+                }
             }
             fetched = result
             loadingHistory = false
@@ -255,9 +270,9 @@ class WalletModel(
         refresh()
     }
     fun setEtherscanKey(key: String) { change { it.copy(etherscanKey = key.trim()) }; refreshHistory() }
-    fun setTestnets(on: Boolean) { change { it.copy(testnets = on) }; refresh() }
+    fun setTestnets(on: Boolean) { change { it.copy(testnets = on) }; refresh(); refreshHistory() }
     /** A hidden network is not shown, and its servers are not asked. */
-    fun showNetwork(network: Network, on: Boolean) { change { it.copy(hidden = if (on) it.hidden - network.id else it.hidden + network.id) }; if (on) refresh() }
+    fun showNetwork(network: Network, on: Boolean) { change { it.copy(hidden = if (on) it.hidden - network.id else it.hidden + network.id) }; if (on) { refresh(); refreshHistory() } }
 
     fun holding(id: String): Holding? = holdings.find { it.id == id }
     fun nameOf(address: Address): String? = data.accounts.filterIndexed { i, _ -> known.getOrNull(i)?.get(address.family) == address }.firstOrNull()
@@ -273,6 +288,7 @@ class WalletModel(
     /** Signs, records and broadcasts. The record is saved first, so a lost connection never hides a transfer. Null means the user said no. */
     suspend fun send(holding: Holding, prepared: Prepared, gate: Gate): String? = guarded {
         val (from, index) = addressOn(holding.network) to data.current
+        if (prepared.expires != null && time() > prepared.expires!! - 30_000) throw TransferException(TransferException.Problem.EXPIRED)
         val signed = vault.open(gate) { phrase -> Keys.sign(phrase, index, from, prepared.unsigned) } ?: return@guarded null
         if (stage != Stage.OPEN || data.current != index) return@guarded null
         // From here on nothing may stop halfway, such as leaving the screen or the automatic lock.
@@ -283,7 +299,7 @@ class WalletModel(
     private suspend fun broadcast(holding: Holding, prepared: Prepared, from: Address, signed: Signed): String {
         val hash = signed.hash
         val transfer = prepared.transfer
-        val item = HistoryItem(hash, holding.network.id, if (transfer.to == from) Direction.SELF else Direction.OUT, transfer.to.text, holding.asset, holding.symbol, holding.decimals, transfer.amount.toString(), System.currentTimeMillis(), Status.PENDING)
+        val item = HistoryItem(hash, holding.network.id, if (transfer.to == from) Direction.SELF else Direction.OUT, transfer.to.text, holding.asset, holding.symbol, holding.decimals, transfer.amount.toString(), System.currentTimeMillis(), Status.PENDING, expires = prepared.expires)
         data = data.copy(sent = data.sent + (from.text to (listOf(item) + data.sent[from.text].orEmpty()).take(500)))
         save(data)
         try { chain(holding.network).broadcast(signed) } catch (e: RefusedException) {
@@ -305,7 +321,7 @@ class WalletModel(
                 delay(if (pending.any { System.currentTimeMillis() - it.time < 120_000 }) 3_000 else 30_000)
                 for (item in pending) try {
                     val network = Networks.byId(item.networkId) ?: continue
-                    val outcome = chain(network).outcome(item.hash) as? Outcome.Done ?: continue
+                    val outcome = chain(network).outcome(item.hash, item.expires) as? Outcome.Done ?: continue
                     val done = item.copy(status = if (outcome.success) Status.SUCCESS else Status.FAILED, fee = outcome.fee.toString())
                     val owner = addressOn(network).text
                     change { d -> d.copy(sent = d.sent + (owner to d.sent[owner].orEmpty().map { if (it.hash == done.hash && it.networkId == done.networkId) done else it })) }

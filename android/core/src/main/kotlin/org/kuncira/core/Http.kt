@@ -22,16 +22,17 @@ fun checkRpcUrl(text: String): String? = runCatching {
 }.getOrNull()
 
 class Http(private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(Duration.ofSeconds(15)).followRedirects(false).build()) {
-    suspend fun post(url: String, body: String): String = run(Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType())))
-    suspend fun get(url: String, query: Map<String, String>): String =
-        run(Request.Builder().url(url.toHttpUrl().newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()))
+    /** With [strict], an answer with an error status is a failure. Otherwise its JSON is still read, because some servers explain an error there. */
+    suspend fun post(url: String, body: String, strict: Boolean = false): String = run(strict, Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType())))
+    suspend fun get(url: String, query: Map<String, String>, strict: Boolean = false): String =
+        run(strict, Request.Builder().url(url.toHttpUrl().newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()))
 
-    private suspend fun run(request: Request.Builder): String = withContext(Dispatchers.IO) {
+    private suspend fun run(strict: Boolean, request: Request.Builder): String = withContext(Dispatchers.IO) {
         client.newCall(request.header("User-Agent", "Kuncira").build()).execute().use { response ->
             val source = response.body.source()
             if (source.request(MAX_ANSWER + 1L)) throw IOException("The answer is too large")
             val text = source.readUtf8()
-            if (!response.isSuccessful && !text.startsWith("{")) throw IOException("HTTP ${response.code}")
+            if (!response.isSuccessful && (strict || !text.startsWith("{"))) throw IOException("HTTP ${response.code}")
             text
         }
     }

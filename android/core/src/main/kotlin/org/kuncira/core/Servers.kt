@@ -1,0 +1,48 @@
+package org.kuncira.core
+
+import java.io.IOException
+import java.math.BigInteger
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+
+internal typealias Ask = suspend (path: String, body: JsonObject?) -> JsonObject
+
+/** Asks a network's servers over plain HTTP. When one does not answer, the next one is asked. [check] fails unless the server is on the right network. */
+internal class Servers(private val http: Http, private val urls: List<String>, private val check: suspend (Ask) -> Unit) {
+    @Volatile private var checked = emptySet<String>()
+
+    suspend fun ask(path: String, body: JsonObject? = null): JsonObject = any { url -> one(url, path, body) }
+    /** Succeeds when at least one server is on the right network. */
+    suspend fun ready() = any { }
+
+    private suspend fun <T> any(use: suspend (String) -> T): T {
+        var last: IOException? = null
+        for (url in urls) try {
+            if (url !in checked) { check { path, body -> one(url, path, body) }; checked = checked + url }
+            return use(url)
+        } catch (e: IOException) { last = e } catch (e: IllegalArgumentException) { last = IOException("The answer makes no sense", e) }
+        throw last ?: IOException("No server")
+    }
+
+    private suspend fun one(url: String, path: String, body: JsonObject?): JsonObject {
+        // A limit can look like an empty account, so an answer with an error status is never read.
+        val text = url.trimEnd('/').plus(path).let { if (body == null) http.get(it, emptyMap(), strict = true) else http.post(it, body.toString(), strict = true) }
+        val answer = json.parseToJsonElement(text).jsonObject
+        answer["Error"]?.let { throw IOException(it.toString().take(160)) }
+        return answer
+    }
+}
+
+internal fun JsonObject.child(key: String): JsonObject = get(key) as? JsonObject ?: JsonObject(emptyMap())
+internal fun JsonObject.text(key: String): String? = (get(key) as? JsonPrimitive)?.contentOrNull
+/** A whole number from an answer. Missing means zero, because servers leave zeros out. */
+internal fun JsonObject.whole(key: String): BigInteger {
+    val value = get(key) ?: return BigInteger.ZERO
+    if (value is JsonNull) return BigInteger.ZERO
+    val text = (value as? JsonPrimitive)?.content.orEmpty()
+    if (!Regex("[0-9]{1,78}").matches(text)) throw IOException("Expected a whole number")
+    return BigInteger(text)
+}

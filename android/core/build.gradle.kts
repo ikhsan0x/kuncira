@@ -27,6 +27,7 @@ tasks.test {
     systemProperty("kuncira.shared", shared.asFile.path)
     systemProperty("kuncira.live", providers.environmentVariable("KUNCIRA_LIVE").getOrElse(""))
     systemProperty("kuncira.anvil", providers.environmentVariable("KUNCIRA_ANVIL").getOrElse(""))
+    for (name in listOf("NODE", "KEY", "TOKEN")) systemProperty("kuncira.tron.${name.lowercase()}", providers.environmentVariable("KUNCIRA_TRON_$name").getOrElse(""))
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
 

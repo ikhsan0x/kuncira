@@ -42,7 +42,10 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 ## Signing
 
 - The confirmation screen **must** show the full recipient address, the network, the amount, the fee and the total, all taken from the bytes that will be signed.
-- Transactions **must** match `shared/test-vectors/transactions.json` byte for byte on both platforms.
+- Transactions **must** match `shared/test-vectors/transactions.json` and `shared/test-vectors/tron.json` byte for byte on both platforms.
+- Transactions are always built on the device. A transaction that a server offers, as TRON nodes do, **must never** be signed.
+- Before signing, the bytes are decoded and encoded again, and the result **must** be the same. Anything but a plain transfer of a coin or a token is refused.
+- An address of another kind of network **must** be refused, and the app says which kind it is.
 - Addresses with a wrong checksum, a wrong length, or the zero address **must** be refused.
 - Amounts are integers in base units. Input with too many decimals is refused, never rounded.
 - The account key drawing helps people recognise an account. It carries very little information and **must not** be presented as proof that two addresses are equal.
@@ -55,8 +58,9 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 | The official website is hacked and serves altered code | No third-party scripts, a strict content security policy with Trusted Types, self-hosted builds with published checksums | A hacked host can still serve malicious code to visitors. Self-hosting or the Android app avoids this |
 | A compromised dependency | Few dependencies, exact versions, lockfiles with checksums, install scripts disabled | A malicious release adopted before anyone notices. We use recent versions, so updates need a careful look |
 | A fake app or website | One official source, listed in the README | People can still be tricked. Kuncira never asks for a seed phrase outside the import screen |
-| A malicious or broken RPC server | Fallback servers, chain ID check, and signing that never depends on server data being honest about the recipient or amount. A warning when the fee is high compared to the amount | A server can lie about balances and fees, and it sees the user's address and IP address |
+| A malicious or broken RPC server | Fallback servers, a check that the server is on the right network (the chain ID, or TRON's first block), an answer with an error status is never read as an empty account, and signing that never depends on server data being honest about the recipient or amount. A warning when the fee is high compared to the amount | A server can lie about balances and fees, and it sees the user's address and IP address |
 | Address poisoning, where look-alike addresses appear in the history | Full address on confirmation, a warning for first-time recipients | The user still has to compare |
+| Tiny incoming transfers that advertise scams or look-alike addresses | Hidden from the history on TRON when they are below 0.01 TRX or 0.01 of a built-in token, and counted below the list | They still arrive in the balance |
 | Fake tokens | Built-in tokens checked against the issuer's list, contract address shown for the rest | Anyone can create a token with any name |
 | Another app on the phone draws over the wallet or passes on touches | Such windows are hidden on Android 12 and newer, and touches through them are ignored | Apps with accessibility rights can still read the screen |
 | Malware on an unlocked device | None | Software wallets cannot defend against this. Large amounts belong on a hardware wallet |
@@ -64,11 +68,13 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 ## Privacy
 
 - No analytics, no crash reporting service, no account.
-- Balance requests go to the RPC server chosen in settings.
-- Full history uses Etherscan. It is off by default and needs the user's own API key, because a key inside an open-source app is public. Etherscan's free plan covers Ethereum, Arbitrum and Polygon, not Base, Optimism or BNB Chain.
+- Balance requests go to the servers of each network that is switched on, or only to the server chosen in settings.
+- Prices of coins outside the EVM networks are read from Chainlink on an EVM network. Such a request never contains an address.
+- TRON's history comes from TronGrid, which is also one of TRON's balance servers. With an own server for TRON, only that server is asked.
+- Full history of the EVM networks uses Etherscan. It is off by default and needs the user's own API key, because a key inside an open-source app is public. Etherscan's free plan covers Ethereum, Arbitrum and Polygon, not Base, Optimism or BNB Chain.
 
 ## Not covered in the first version
 
-Hardware wallets, connecting to dApps, Bitcoin, Solana, multisig, and recovery without the seed phrase.
+Hardware wallets, connecting to dApps, multisig, staking for cheaper TRON transfers, and recovery without the seed phrase.
 
 Kuncira has not been audited. Releases stay labelled as beta until an independent audit is done.

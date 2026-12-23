@@ -10,10 +10,12 @@ internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 @Serializable
 enum class Family {
     @SerialName("evm") EVM,
+    @SerialName("tron") TRON,
 }
 
+/** [network] names the EVM network on which the price feed of a coin from another family lives. */
 @Serializable
-data class Feed(val address: String, val description: String, val maxAgeSeconds: Long)
+data class Feed(val address: String, val description: String, val maxAgeSeconds: Long, val network: String? = null)
 
 @Serializable
 data class Token(val symbol: String, val name: String, val decimals: Int, val address: String, val usdFeed: Feed? = null, val custom: Boolean = false)
@@ -28,6 +30,8 @@ data class Explorer(val name: String, val address: String, val transaction: Stri
 data class Network(
     val id: String, val family: Family, val chainId: Long, val name: String, val testnet: Boolean, val native: NativeCoin, val rpc: List<String>, val explorer: Explorer,
     val l1FeeOracle: String? = null, val etherscanFree: Boolean = false, val tokens: List<Token>,
+    /** Lists the transfers of an address, for networks whose own servers cannot. */
+    val history: List<String> = emptyList(),
 ) {
     fun transactionUrl(hash: String) = explorer.transaction.replace("{hash}", hash)
     fun addressUrl(address: Address) = explorer.address.replace("{address}", address.text)

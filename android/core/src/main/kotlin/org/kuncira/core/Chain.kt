@@ -1,7 +1,12 @@
 package org.kuncira.core
 
 import java.math.BigInteger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import org.kuncira.core.evm.Evm
+import org.kuncira.core.tron.Tron
 
 /** A coin on a network, with what the user has of it. A null [token] means the network's own coin. */
 data class Holding(val network: Network, val token: Token?, val balance: BigInteger, val price: BigInteger?) {
@@ -20,14 +25,23 @@ data class FoundToken(val token: Token, val warning: Warning) {
 }
 
 class TransferException(val problem: Problem) : Exception(problem.name) {
-    enum class Problem { TOKEN_CONTRACT, AMOUNT, BALANCE, GAS, REJECTED }
+    enum class Problem { TOKEN_CONTRACT, AMOUNT, BALANCE, GAS, REJECTED, EXPIRED, SELF, CONTRACT }
 }
 
 /** What a transaction does, read from its bytes. The confirmation screen shows only this. */
 data class Transfer(val to: Address, val asset: String, val amount: BigInteger)
 
-/** [maxFee] is in the smallest unit of the network's own coin. */
-class Prepared(val unsigned: ByteArray, val transfer: Transfer, val maxFee: BigInteger)
+class Prepared(
+    val unsigned: ByteArray, val transfer: Transfer,
+    /** In the smallest unit of the network's own coin. */
+    val maxFee: BigInteger,
+    /** Milliseconds. After this time the network refuses the transaction. */
+    val expires: Long? = null,
+    val note: Note? = null,
+) {
+    /** Why the fee is higher than usual: the recipient's address is new on this network, or never held this token. */
+    enum class Note { ACTIVATION, FIRST_TOKEN }
+}
 
 /** [text] is what the network's server accepts, and [hash] is the transaction's ID. */
 class Signed(val text: String, val hash: String)
@@ -52,11 +66,19 @@ interface Chain {
     suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?): Prepared
     /** Throws [RefusedException] when the transaction can never arrive. */
     suspend fun broadcast(signed: Signed)
-    suspend fun outcome(hash: String): Outcome
+    /** With [expires], a transaction that never arrived counts as failed some time after that moment. */
+    suspend fun outcome(hash: String, expires: Long? = null): Outcome
+    /** Transfers of this address, for families that need no Etherscan. */
+    suspend fun history(owner: Address, custom: List<Token>): HistoryPage? = null
+    /** Reads Chainlink price feeds on this network. A feed without a fresh price gives null. */
+    suspend fun prices(feeds: List<Feed>): List<BigInteger?> = feeds.map { null }
 }
 
 /** What is the same on every network of one family. Only [open] leads to a server. */
 interface ChainKind {
+    /** The family's name, and how its addresses begin. */
+    val label: String
+    val start: String
     fun check(text: String): AddressCheck
     /** A QR code can hold a bare address or a payment link. Anything beyond the address is ignored. */
     fun scan(text: String): AddressCheck
@@ -69,8 +91,23 @@ interface ChainKind {
 
 val Family.kind: ChainKind get() = when (this) {
     Family.EVM -> Evm
+    Family.TRON -> Tron
 }
+/** The kind of network that an address belongs to, when it is not this one. */
+fun Network.otherKind(text: String): ChainKind? = Family.entries.filter { it != family }.map { it.kind }.find { it.check(text) is AddressCheck.Valid }
 fun Network.check(text: String): AddressCheck = family.kind.check(text)
 fun Network.scan(text: String): AddressCheck = family.kind.scan(text)
 /** A custom server is used alone, for privacy. */
 fun Network.open(url: String? = null, http: Http = Http()): Chain = family.kind.open(this, url, http)
+
+/** Balances with prices. Feeds can live on another network, and a missing price never hides a balance. */
+suspend fun Chain.balances(network: Network, owner: Address, custom: List<Token>, open: (Network) -> Chain): List<Holding> = coroutineScope {
+    val away = (listOf(network.native.usdFeed) + network.tokens.map { it.usdFeed }).filterNotNull().filter { it.network != null }.distinct()
+    val prices = away.groupBy { it.network }.map { (id, feeds) -> async {
+        val home = id?.let(Networks::byId) ?: return@async emptyList()
+        try { feeds zip open(home).prices(feeds) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+    } }
+    val holdings = holdings(owner, custom)
+    val found = prices.awaitAll().flatten().toMap()
+    holdings.map { h -> (if (h.token == null) network.native.usdFeed else h.token.usdFeed)?.takeIf { it.network != null }?.let { h.copy(price = found[it]) } ?: h }
+}

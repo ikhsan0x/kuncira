@@ -1,2 +1,4 @@
 minimumReleaseAgeExclude:
   - viem@2.58.15
+allowBuilds:
+  protobufjs: false

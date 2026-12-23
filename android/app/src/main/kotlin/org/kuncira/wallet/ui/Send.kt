@@ -54,14 +54,17 @@ import org.kuncira.core.Network
 import org.kuncira.core.Prepared
 import org.kuncira.core.TransferException
 import org.kuncira.core.check
+import org.kuncira.core.kind
+import org.kuncira.core.otherKind
 import org.kuncira.wallet.Gates
 import org.kuncira.wallet.R
 import org.kuncira.wallet.WalletModel
 import org.kuncira.wallet.vault.KeyDestroyedException
 
+/** Says what is wrong with an address, and names the other network when it belongs to one. */
 @Composable
-fun problemText(check: AddressCheck.Invalid): String = when (check.problem) {
-    AddressCheck.Problem.PREFIX -> say(R.string.addr_prefix)
+fun problemText(check: AddressCheck.Invalid, network: Network, text: String): String = network.otherKind(text)?.let { say(R.string.addr_other, "kind" to it.label, "network" to network.name, "start" to network.family.kind.start) } ?: when (check.problem) {
+    AddressCheck.Problem.PREFIX -> say(R.string.addr_prefix, "network" to network.name, "start" to network.family.kind.start)
     AddressCheck.Problem.SHORT -> say(R.string.addr_short, "n" to check.count)
     AddressCheck.Problem.LONG -> say(R.string.addr_long, "n" to check.count)
     AddressCheck.Problem.CHARACTER -> say(R.string.addr_character)
@@ -74,7 +77,7 @@ val AddressKeyboard = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEn
 private enum class Where { RECIPIENT, AMOUNT, GAS, ALL }
 
 @Composable
-fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, onScan: (Network) -> Unit, onBack: () -> Unit, onSent: (Holding, String) -> Unit, onReceive: () -> Unit) {
+fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, onScan: (Network) -> Unit, onBack: () -> Unit, onSent: (Holding, String) -> Unit, onReceive: (String?) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = separators
@@ -100,7 +103,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.drop(1).collect { changed() } }
 
     val native = holding?.let { model.holding("${it.network.id}/${Holding.NATIVE}") }
-    if (holding == null || native == null) return Page(say(R.string.send), onBack, { Action(say(R.string.receive), onReceive, Modifier.fillMaxWidth()) }) { Say(say(R.string.nothing_to_send), color = colors.textMuted) }
+    if (holding == null || native == null) return Page(say(R.string.send), onBack, { Action(say(R.string.receive), { onReceive(null) }, Modifier.fillMaxWidth()) }) { Say(say(R.string.nothing_to_send), color = colors.textMuted) }
 
     prepared?.let { ready ->
         BackHandler { if (!busy) prepared = null }
@@ -111,7 +114,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
                 try {
                     val gate = gates.make(context, context.say(R.string.prompt_send, "amount" to Amount.exact(ready.transfer.amount, holding.decimals, s), "symbol" to holding.symbol), context.say(R.string.prompt_send_sub, "address" to ready.transfer.to.short, "network" to holding.network.name))
                     model.send(holding, ready, gate)?.let { onSent(holding, it) }
-                } catch (e: CancellationException) { throw e } catch (_: KeyDestroyedException) { /* another screen explains it */ } catch (e: Exception) { error = Where.ALL to context.say(R.string.send_failed, "reason" to e.message.orEmpty()) }
+                } catch (e: CancellationException) { throw e } catch (_: KeyDestroyedException) { /* another screen explains it */ } catch (_: TransferException) { prepared = null; error = Where.ALL to context.say(R.string.expired) } catch (e: Exception) { error = Where.ALL to context.say(R.string.send_failed, "reason" to e.message.orEmpty()) }
                 busy = false
             }
         }
@@ -119,7 +122,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
 
     val check = holding.network.check(recipient)
     val to = check.orNull
-    val badTo = (check as? AddressCheck.Invalid)?.takeIf { recipient.isNotBlank() && (tried || recipient.length > 20 || it.problem != AddressCheck.Problem.SHORT) }?.let { problemText(it) } ?: error?.takeIf { it.first == Where.RECIPIENT }?.second
+    val badTo = (check as? AddressCheck.Invalid)?.takeIf { recipient.isNotBlank() && (tried || recipient.length > 20 || it.problem != AddressCheck.Problem.SHORT) }?.let { problemText(it, holding.network, recipient) } ?: error?.takeIf { it.first == Where.RECIPIENT }?.second
     val amount = Amount.parse(text.replace(s.decimal, '.'), holding.decimals)
     val badAmount = when {
         text.isEmpty() || all -> null
@@ -141,10 +144,13 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
             try { prepared = model.prepare(holding, target, if (all) null else amount) } catch (e: CancellationException) { throw e } catch (e: TransferException) {
                 error = when (e.problem) {
                     TransferException.Problem.GAS -> Where.GAS to context.say(R.string.gas_none, *values)
+                    TransferException.Problem.SELF -> Where.RECIPIENT to context.say(R.string.self_transfer, "network" to holding.network.name, "symbol" to holding.symbol)
+                    TransferException.Problem.CONTRACT -> Where.RECIPIENT to context.say(R.string.contract_recipient, "symbol" to holding.symbol)
                     TransferException.Problem.TOKEN_CONTRACT -> Where.RECIPIENT to context.say(R.string.token_contract)
                     TransferException.Problem.BALANCE -> Where.AMOUNT to context.say(R.string.amount_over, "amount" to Amount.show(holding.balance, holding.decimals, s), "symbol" to holding.symbol)
                     TransferException.Problem.AMOUNT -> Where.AMOUNT to context.say(R.string.amount_zero)
                     TransferException.Problem.REJECTED -> Where.ALL to context.say(R.string.rejected)
+                    TransferException.Problem.EXPIRED -> Where.ALL to context.say(R.string.expired)
                 }
             } catch (_: Exception) { error = Where.ALL to context.say(R.string.prepare_failed, *values) }
             busy = false
@@ -153,7 +159,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
 
     Page(say(R.string.send), onBack, {
         Action(say(if (busy) R.string.preparing else R.string.next), ::review, Modifier.fillMaxWidth(), enabled = !busy && recipient.isNotBlank() && text.isNotEmpty() && badTo == null && badAmount == null && model.online)
-        if (gas != null) Action(say(R.string.gas_receive, "symbol" to native.symbol), onReceive, Modifier.fillMaxWidth(), Look.LINE, Icon.RECV)
+        if (gas != null) Action(say(R.string.gas_receive, "symbol" to native.symbol), { onReceive(holding.network.id) }, Modifier.fillMaxWidth(), Look.LINE, Icon.RECV)
     }) {
         val label = say(R.string.choose_coin)
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(colors.surface).clickable { choosing = true }.heightIn(min = 72.dp).padding(18.dp, 10.dp).semantics(mergeDescendants = true) { contentDescription = label }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
@@ -197,10 +203,10 @@ private fun Review(model: WalletModel, holding: Holding, native: Holding, ready:
     val s = separators
     val transfer = ready.transfer
     val amount = Amount.exact(transfer.amount, holding.decimals, s)
-    val fee = "${Amount.exact(ready.maxFee, native.decimals, s)} ${native.symbol}"
     val total = if (transfer.asset == Holding.NATIVE) "${Amount.exact(transfer.amount + ready.maxFee, native.decimals, s)} ${native.symbol}" else "$amount ${holding.symbol}"
     val cents = holding.cents(transfer.amount)
     val feeCents = native.cents(ready.maxFee)
+    val fee = "${Amount.exact(ready.maxFee, native.decimals, s)} ${native.symbol}" + if (feeCents != null && feeCents.signum() > 0) ", " + dollars(feeCents) else ""
     val ten = BigInteger.TEN
     // The second test needs no price, because a dishonest server could hide it.
     val high = (cents != null && feeCents != null && feeCents > ten.pow(2) && feeCents * ten > cents) || ready.maxFee * ten >= native.balance
@@ -220,9 +226,10 @@ private fun Review(model: WalletModel, holding: Holding, native: Holding, ready:
         }
         if (own != null) Note(say(R.string.own_recipient, "name" to own), icon = Icon.CHECK) else if (model.hasSentTo(transfer.to)) Note(say(R.string.known_recipient), icon = Icon.CHECK) else Note(say(R.string.new_recipient))
         if (holding.network.testnet) Note(say(R.string.test_coins))
-        if (high) Note(say(R.string.high_fee), bad = true)
+        ready.note?.let { Note(say(if (it == Prepared.Note.ACTIVATION) R.string.note_activation else R.string.note_first_token, "network" to holding.network.name, "symbol" to holding.symbol), bad = high) }
+            ?: if (high) Note(say(R.string.high_fee), bad = true) else Unit
         Column {
-            Fact(say(R.string.from), "${model.accountName}, ${model.address.short}")
+            Fact(say(R.string.from), "${model.accountName}, ${model.addressOn(holding.network).short}")
             Fact(say(R.string.network), holding.network.name)
             Fact(say(R.string.max_fee), fee)
             Fact(say(R.string.total_out), total, last = true)

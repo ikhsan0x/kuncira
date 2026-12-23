@@ -25,6 +25,7 @@ import org.kuncira.core.evm.Transaction
 import org.kuncira.core.evm.checkEvm
 import org.kuncira.core.evm.evmAddress
 import org.kuncira.core.evm.evmAddressOf
+import org.kuncira.core.tron.checkTron
 
 private fun load(name: String) = Json.parseToJsonElement(File(System.getProperty("kuncira.shared"), "test-vectors/$name.json").readText()).jsonObject
 private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
@@ -105,7 +106,7 @@ class VectorsTest {
     }
 
     @Test fun accountKey() {
-        for (v in load("account-key").items("vectors")) assertEquals(v.getValue("depths").jsonArray.map { it.jsonPrimitive.int }, evmAddress(v.text("address")).depths())
+        for (v in load("account-key").items("vectors")) assertEquals(v.getValue("depths").jsonArray.map { it.jsonPrimitive.int }, (if (v.text("address").startsWith("0x")) evmAddress(v.text("address")) else checkTron(v.text("address")).orNull!!).depths())
     }
 
     @Test fun refusesAnythingButAPlainTransaction() {

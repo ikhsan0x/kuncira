@@ -92,8 +92,10 @@ abstract class AppTest {
 
     @Before fun chains() { Chains.ready }
 
+    /** How much time passed since the last answer, in milliseconds. */
+    protected var late = 0L
     protected fun launch() {
-        model = WalletModel(vault, store, { if (it == 0) text(R.string.main_account) else say(R.string.account_n, "n" to it + 1) }, traffic::connect, Etherscan(traffic.http))
+        model = WalletModel(vault, store, { if (it == 0) text(R.string.main_account) else say(R.string.account_n, "n" to it + 1) }, traffic::connect, Etherscan(traffic.http), time = { System.currentTimeMillis() + late })
         model.start()
         compose.setContent { App(model, gates) }
         compose.waitForIdle()
@@ -146,9 +148,9 @@ abstract class AppTest {
 
 
     /** Every group of the address must be readable, on any phone. */
-    protected fun assertAddressIsWhole() {
+    protected fun assertAddressIsWhole(address: Address = model.address) {
         val groups = compose.onNodeWithTag("address", useUnmergedTree = true).onChildren().fetchSemanticsNodes()
-        assertEquals(10, groups.size)
+        assertEquals(address.groups.size, groups.size)
         for (group in groups) {
             val layouts = mutableListOf<TextLayoutResult>()
             assertTrue(group.config[SemanticsActions.GetTextLayoutResult].action!!(layouts))

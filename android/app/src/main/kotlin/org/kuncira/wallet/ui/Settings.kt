@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.kuncira.core.Address
 import org.kuncira.core.AddressCheck
+import org.kuncira.core.Family
 import org.kuncira.core.FoundToken
 import org.kuncira.core.Network
 import org.kuncira.core.Networks
@@ -175,7 +176,7 @@ fun Servers(model: WalletModel, onBack: () -> Unit) {
 fun FullHistory(model: WalletModel, onBack: () -> Unit, onSaved: () -> Unit) {
     val context = LocalContext.current
     var key by remember { mutableStateOf(model.data.etherscanKey) }
-    @Composable fun names(free: Boolean) = listOfNames(Networks.all.filter { !it.testnet && it.etherscanFree == free }.map { it.name })
+    @Composable fun names(free: Boolean) = listOfNames(Networks.all.filter { it.family == Family.EVM && !it.testnet && it.etherscanFree == free }.map { it.name })
     Page(say(R.string.full_history), onBack, {
         Action(say(R.string.key_on), { model.setEtherscanKey(key); onSaved() }, Modifier.fillMaxWidth(), enabled = Regex("\\w{20,64}").matches(key.trim()))
         if (model.data.etherscanKey.isNotEmpty()) Action(say(R.string.key_off), { model.setEtherscanKey(""); key = "" }, Modifier.fillMaxWidth(), Look.PLAIN)
@@ -200,7 +201,7 @@ fun AddToken(model: WalletModel, scanned: Address?, onScan: (Network) -> Unit, o
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val check = network.check(text)
-    val problem = (check as? AddressCheck.Invalid)?.takeIf { text.length > 20 }?.let { problemText(it) } ?: error
+    val problem = (check as? AddressCheck.Invalid)?.takeIf { text.length > 20 }?.let { problemText(it, network, text) } ?: error
     fun reset() { found = null; error = null }
     fun find() {
         val address = check.orNull ?: return

@@ -136,7 +136,7 @@ class SendTest : AppTest() {
         val clipboard = compose.activity.getSystemService(ClipboardManager::class.java)
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "halo"))
         press(R.string.scan_paste)
-        see(R.string.scan_other)
+        see(R.string.scan_other, "network" to "Base")
         shot("AndPindai")
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "ethereum:${friend.text}@8453"))
         press(R.string.scan_paste)

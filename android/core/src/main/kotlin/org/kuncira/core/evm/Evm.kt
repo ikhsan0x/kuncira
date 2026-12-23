@@ -5,6 +5,7 @@ import org.kuncira.core.Address
 import org.kuncira.core.AddressCheck
 import org.kuncira.core.Chain
 import org.kuncira.core.ChainKind
+import org.kuncira.core.Feed
 import org.kuncira.core.FoundToken
 import org.kuncira.core.Holding
 import org.kuncira.core.Http
@@ -22,6 +23,9 @@ import org.kuncira.core.toHex
 /** Ethereum and every network that works like it. */
 internal object Evm : ChainKind {
     private const val PATH = "m/44'/60'/0'/0"
+
+    override val label = "EVM"
+    override val start = "0x"
 
     override fun check(text: String): AddressCheck = checkEvm(text)
 
@@ -55,5 +59,6 @@ private class EvmChain(private val rpc: Rpc) : Chain {
     override suspend fun lookup(contract: Address): FoundToken? = balances.lookup(contract)
     override suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?): Prepared = transfers.prepare(from, to, holding, native, amount)
     override suspend fun broadcast(signed: Signed) = transfers.broadcast(signed.text)
-    override suspend fun outcome(hash: String): Outcome = transfers.outcome(hash)
+    override suspend fun outcome(hash: String, expires: Long?): Outcome = transfers.outcome(hash)
+    override suspend fun prices(feeds: List<Feed>): List<BigInteger?> = balances.prices(feeds)
 }

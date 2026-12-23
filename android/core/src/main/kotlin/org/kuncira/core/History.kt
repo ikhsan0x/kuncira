@@ -11,7 +11,7 @@ enum class Direction { IN, OUT, SELF }
 @Serializable
 data class HistoryItem(
     val hash: String, val networkId: String, val direction: Direction, val other: String, val asset: String, val symbol: String, val decimals: Int,
-    val amount: String, val time: Long, val status: Status, val fee: String? = null,
+    val amount: String, val time: Long, val status: Status, val fee: String? = null, val expires: Long? = null,
 ) {
     val key: String get() = "$networkId $hash ${asset.lowercase()} $direction"
 }

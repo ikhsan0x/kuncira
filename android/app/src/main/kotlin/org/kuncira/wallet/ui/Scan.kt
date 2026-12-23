@@ -97,7 +97,7 @@ fun Scan(network: Network, onBack: () -> Unit, onFound: (Address) -> Unit) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).border(4.dp, colors.key, shape), Alignment.Center) { if (allowed && !broken) Camera({ broken = true }, ::found) else if (asked || broken) Say(say(R.string.scan_denied_android), Modifier.padding(28.dp), color = ink, align = TextAlign.Center) }
         }
         Column(Modifier.padding(24.dp, 0.dp, 24.dp, 28.dp), Arrangement.spacedBy(14.dp)) {
-            Say(say(if (other) R.string.scan_other else R.string.scan_text), Modifier.fillMaxWidth(), color = ink, align = TextAlign.Center)
+            Say(if (other) say(R.string.scan_other, "network" to network.name) else say(R.string.scan_text), Modifier.fillMaxWidth(), color = ink, align = TextAlign.Center)
             Say(say(R.string.scan_private), Modifier.fillMaxWidth(), Type.small, Color(0xFFB3CCC1), TextAlign.Center)
             if (!allowed && asked) Action(say(R.string.scan_allow), { ask.launch(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth(), Look.BAND)
             Action(say(R.string.scan_paste), { clipboard(context)?.let(::found) }, Modifier.fillMaxWidth(), Look.BAND_LINE, Icon.COPY)

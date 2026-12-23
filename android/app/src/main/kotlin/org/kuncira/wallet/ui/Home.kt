@@ -78,7 +78,7 @@ fun Home(model: WalletModel, go: (Screen) -> Unit) {
                 }
                 Pair(
                     { Action(say(R.string.send), { go(Screen.Send()) }, it, Look.BAND, Icon.SEND, model.online && model.holdings.any { h -> h.balance.signum() > 0 }) },
-                    { Action(say(R.string.receive), { go(Screen.Receive) }, it, Look.BAND_LINE, Icon.RECV) },
+                    { Action(say(R.string.receive), { go(Screen.Receive()) }, it, Look.BAND_LINE, Icon.RECV) },
                 )
             }
             BandEdge(model.address)
@@ -90,7 +90,7 @@ fun Home(model: WalletModel, go: (Screen) -> Unit) {
                 if (empty) Column(Modifier.padding(4.dp, 48.dp, 4.dp, 0.dp), Arrangement.spacedBy(12.dp)) {
                     Say(say(R.string.empty_title), Modifier.semantics { heading() }, Type.title.copy(fontSize = 24.sp, lineHeight = 30.sp))
                     Say(say(R.string.empty_text), color = colors.textMuted)
-                    Action(say(R.string.empty_go), { go(Screen.Receive) }, Modifier.fillMaxWidth(), icon = Icon.RECV)
+                    Action(say(R.string.empty_go), { go(Screen.Receive()) }, Modifier.fillMaxWidth(), icon = Icon.RECV)
                     Action(say(R.string.add_token), { go(Screen.AddToken) }, Modifier.fillMaxWidth(), Look.LINE, Icon.PLUS)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) { Say(say(R.string.assets), Modifier.weight(1f).semantics { heading() }, Type.section); TextAction(say(R.string.add_token), { go(Screen.AddToken) }, Icon.PLUS) }

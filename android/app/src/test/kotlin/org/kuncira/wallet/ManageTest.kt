@@ -69,11 +69,14 @@ class ManageTest : AppTest() {
         press(R.string.networks)
         shot("AndJaringan")
         press("BNB Chain")
-        traffic.hosts.clear()
+        traffic.asked.clear()
         model.lock()
         until("open again") { model.stage == Stage.OPEN && !model.loading && model.readings.isNotEmpty() }
         assertTrue(model.holdings.none { it.network.id == "bnb" })
-        assertTrue(Networks.byId("bnb")!!.rpc.none { java.net.URI(it).host in traffic.hosts })
+        // Prices of TRON's coins still come from there, but it never sees the address.
+        val asked = { id: String -> traffic.asked.any { (network, body) -> network == id && model.address.text.drop(2).lowercase() in body.lowercase() } }
+        assertTrue(asked("base"))
+        assertFalse(asked("bnb"))
         model.showNetwork(Networks.byId("bnb")!!, true)
         until("BNB again") { model.holding("bnb/native")?.balance == Chains.ETH }
     }
@@ -104,7 +107,8 @@ class ManageTest : AppTest() {
     @Test fun receivesWithAnAddressThatCanBeCopied() {
         val me = opened()
         press(R.string.receive)
-        see(R.string.one_address)
+        press(R.string.and_more, "network" to "Ethereum", "n" to 5)
+        see(say(R.string.one_address, "networks" to "Ethereum, Base, Arbitrum"))
         shot("AndTerima")
         press(R.string.copy)
         see(R.string.copied)
