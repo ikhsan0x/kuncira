@@ -8,6 +8,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { bandEdge, keyBlade } from '../web/src/lib/account-key.ts'
+import { ICONS } from '../web/src/lib/ui/icons.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const target = process.argv[2] && resolve(process.argv[2])
@@ -29,6 +30,12 @@ if (process.argv.includes('--shots')) {
 
 const host = (url) => new URL(url).host
 const { networks } = json('shared/networks.json')
+/** The function that makes every wallet, quoted as it is. */
+const quoted = 'web/src/lib/vault/entropy.ts'
+const lines = readFileSync(join(root, quoted), 'utf8').split('\n')
+const from = lines.findIndex((l) => l.startsWith('/** Reads the system'))
+const to = lines.indexOf('}', from)
+if (from < 0 || to < 0) throw new Error(`${quoted}: the quoted function has moved`)
 const data = {
   logo: json('design/logo/parts.json'),
   // A drawing for each network, made like the key of an account. See docs/account-key.md.
@@ -36,6 +43,8 @@ const data = {
     id: n.id, name: n.name, testnet: n.testnet, family: n.family.replace('-testnet', ''), coins: [n.native.symbol, ...n.tokens.map((t) => t.symbol)],
     servers: [...new Set([...n.rpc, ...(n.history ?? [])].map(host))], explorer: host(n.explorer.address.replace(/\{.*/, '')), key: keyBlade(`kuncira ${n.id}`),
   })),
+  icons: ICONS,
+  code: { path: quoted, line: from + 1, text: lines.slice(from, to + 1).join('\n') },
   edge: { width: 56 * 48, path: bandEdge('kuncira', 48) },
 }
 writeFileSync(join(target, 'kuncira.json'), `${JSON.stringify(data, null, 1)}\n`)
