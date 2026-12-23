@@ -1,7 +1,7 @@
 <script lang="ts">
   import { amountOf, app, valueOf } from '#lib/app.svelte.ts'
-  import { shortAddress } from '#lib/address.ts'
-  import type { Holding } from '#lib/chain/balances.ts'
+  import { shortAddress } from '#lib/chain/index.ts'
+  import type { Holding } from '#lib/chain/types.ts'
   import { showCents } from '#lib/amount.ts'
   import { dollars, list, settings, showTime, t } from '#lib/settings.svelte.ts'
   import BandEdge from '#lib/ui/BandEdge.svelte'

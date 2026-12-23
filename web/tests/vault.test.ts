@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Hex } from 'viem'
 import { newMnemonic } from '../src/lib/vault/entropy'
 import type { VaultRecord } from '../src/lib/vault/seal'
 import { Vault, VaultLocked, type VaultStore, WrongPassword } from '../src/lib/vault/vault'
@@ -103,15 +102,15 @@ describe('vault', () => {
       const vault = new Vault(new Memory())
       await vault.create(v.mnemonic, PASSWORD, {})
       const list = vault.addresses(10)
-      for (const a of v.accounts) expect(list[a.index]).toBe(a.address)
-      if (list[0] !== txs.from) continue
-      for (const t of txs.vectors) expect(await vault.sign(t.unsigned as Hex, 0), t.name).toBe(t.signed)
+      for (const a of v.accounts) expect(list[a.index]?.evm).toBe(a.address)
+      if (list[0]?.evm !== txs.from) continue
+      for (const t of txs.vectors) expect(await vault.sign('evm', 0, t.unsigned), t.name).toBe(t.signed)
     }
   })
   it('refuses to sign anything but a plain transaction', async () => {
     const vault = new Vault(store)
     await vault.create(newMnemonic(12), PASSWORD, {})
-    await expect(vault.sign('0xdeadbeef', 0)).rejects.toThrow()
-    await expect(vault.sign('0x02c0', 0)).rejects.toThrow()
+    await expect(vault.sign('evm', 0, '0xdeadbeef')).rejects.toThrow()
+    await expect(vault.sign('evm', 0, '0x02c0')).rejects.toThrow()
   })
 })

@@ -1,11 +1,12 @@
 // Holds the decrypted secret. It runs inside a Web Worker, so the page itself never sees a private key.
 import { mnemonicToEntropy, entropyToMnemonic, mnemonicToSeedSync } from '@scure/bip39'
 import { wordlist } from '@scure/bip39/wordlists/english.js'
-import { type Hex, parseTransaction, serializeTransaction } from 'viem'
-import { HDKey, hdKeyToAccount } from 'viem/accounts'
+import { HDKey } from 'viem/accounts'
+import type { Family } from '../chain/networks'
 import { newMnemonic, type WordCount } from './entropy'
 import { checkPhrase } from './phrase'
 import { judgePassword } from './password'
+import { type AccountAddresses, FAMILIES, SIGNERS } from './signers'
 import { deriveKey, newKdf, open, seal, type VaultRecord, WrongPassword } from './seal'
 
 export interface VaultStore {
@@ -94,18 +95,15 @@ export class Vault {
     })
   }
 
-  addresses(count: number): string[] {
+  addresses(count: number): AccountAddresses[] {
     const { root } = this.#require()
-    return Array.from({ length: count }, (_, i) => hdKeyToAccount(root, { addressIndex: i }).address)
+    return Array.from({ length: count }, (_, i) => Object.fromEntries(FAMILIES.map((f) => [f, SIGNERS[f].address(root, i)])) as AccountAddresses)
   }
 
   /** Signs exactly the bytes that the confirmation screen decoded. */
-  async sign(unsigned: Hex, accountIndex: number): Promise<Hex> {
+  async sign(family: Family, account: number, unsigned: string): Promise<string> {
     const { root } = this.#require()
-    const tx = parseTransaction(unsigned)
-    if (tx.type !== 'eip1559' || !tx.to || !tx.chainId) throw new Error('Unsupported transaction')
-    if (serializeTransaction(tx) !== unsigned) throw new Error('The transaction changed while decoding')
-    return hdKeyToAccount(root, { addressIndex: accountIndex }).signTransaction(tx)
+    return SIGNERS[family].sign(root, account, unsigned)
   }
 
   setIdle(minutes: number) {

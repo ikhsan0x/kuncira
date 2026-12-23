@@ -1,14 +1,12 @@
 <script lang="ts">
-  import type { Address } from 'viem'
   import { goto } from '$app/navigation'
   import { page } from '$app/state'
   import { amountOf, app, valueOf } from '#lib/app.svelte.ts'
-  import { checkAddress, shortAddress } from '#lib/address.ts'
   import { parseAmount, showCents, showExact, toCents } from '#lib/amount.ts'
-  import { connect } from '#lib/chain/client.ts'
-  import { type Prepared, prepareTransfer, TransferError } from '#lib/chain/transfer.ts'
-  import type { Key } from '#lib/i18n.ts'
+  import { checkAddress, shortAddress } from '#lib/chain/index.ts'
+  import { type Prepared, TransferError } from '#lib/chain/types.ts'
   import { dollars, settings, t } from '#lib/settings.svelte.ts'
+  import { addressProblem } from '#lib/ui/address-text.ts'
   import Bar from '#lib/ui/Bar.svelte'
   import Coin from '#lib/ui/Coin.svelte'
   import FullAddress from '#lib/ui/FullAddress.svelte'
@@ -34,10 +32,9 @@
   let error = $state<{ field?: 'to' | 'amount'; text: string; gas?: boolean } | null>(null)
   let prepared = $state.raw<Prepared | null>(null)
 
-  const to = $derived(checkAddress(recipient))
+  const to = $derived(holding ? checkAddress(holding.network, recipient) : null)
   const amount = $derived(holding ? parseAmount(text.replace(settings.separators.decimal, '.'), holding.decimals) : null)
-  const toProblems: Record<string, Key> = { prefix: 'addrPrefix', short: 'addrShort', long: 'addrLong', character: 'addrCharacter', checksum: 'addrChecksum', zero: 'addrZero' }
-  const toError = $derived(!recipient.trim() ? '' : to.problem && (tried || recipient.length > 20 || to.problem !== 'short') ? t(toProblems[to.problem]!, { n: to.count ?? 0 }) : '')
+  const toError = $derived(recipient.trim() && to?.problem && (tried || recipient.length > 20 || to.problem !== 'short') ? addressProblem(to) : '')
   const amountError = $derived.by(() => {
     if (!holding || !text || all) return ''
     if (amount === null) return (text.split(settings.separators.decimal)[1] ?? '').length > holding.decimals ? t('amountPrecise', { symbol: holding.symbol, n: holding.decimals }) : t('amountBad', { example: `0${settings.separators.decimal}05` })
@@ -57,14 +54,14 @@
   async function review(e: SubmitEvent) {
     e.preventDefault()
     tried = true
-    if (!holding || !native || !to.address || busy || (!all && (!amount || amountError))) return
+    if (!holding || !native || !to?.address || busy || (!all && (!amount || amountError))) return
     busy = true
     change()
     const [h, target] = [holding, to.address]
     try {
-      const client = await connect(h.network, app.data.rpc[h.network.id])
-      const result = await prepareTransfer({ client, network: h.network, from: app.address, to: target, holding: h, native, amount: all ? 'all' : amount! })
-      if (holding && id(holding) === id(h) && to.address === target) prepared = result
+      const chain = await app.chain(h.network)
+      const result = await chain.prepare({ from: app.addressOn(h.network), to: target, holding: h, native, amount: all ? 'all' : amount! })
+      if (holding && id(holding) === id(h) && to?.address === target) prepared = result
     } catch (e) {
       const values = { network: h.network.name, symbol: h.network.native.symbol, amount: amountOf(h) }
       const problem = e instanceof TransferError ? e.problem : null
@@ -94,20 +91,20 @@
     const [s, symbol] = [settings.separators, native.symbol]
     const isNative = x.asset === 'native'
     const cents = holding.price ? toCents(x.amount, holding.decimals, holding.price) : null
-    const feeCents = native.price ? toCents(maxFee, 18, native.price) : null
-    const own = app.ownAccount(x.to as Address)
+    const feeCents = native.price ? toCents(maxFee, native.decimals, native.price) : null
+    const own = app.ownAccount(x.to)
     return {
       to: x.to, amount: `${showExact(x.amount, holding.decimals, s)}`, value: cents !== null && !holding.network.testnet ? showCents(cents, s) : null,
-      fee: `${showExact(maxFee, 18, s)} ${symbol}`,
-      total: isNative ? `${showExact(x.amount + maxFee, 18, s)} ${symbol}` : `${showExact(x.amount, holding.decimals, s)} ${holding.symbol}`,
-      relation: own ? t('ownRecipient', { name: own }) : app.hasSentTo(x.to as Address) ? t('knownRecipient') : t('newRecipient'), familiar: !!own || app.hasSentTo(x.to as Address),
+      fee: `${showExact(maxFee, native.decimals, s)} ${symbol}`,
+      total: isNative ? `${showExact(x.amount + maxFee, native.decimals, s)} ${symbol}` : `${showExact(x.amount, holding.decimals, s)} ${holding.symbol}`,
+      relation: own ? t('ownRecipient', { name: own }) : app.hasSentTo(x.to) ? t('knownRecipient') : t('newRecipient'), familiar: !!own || app.hasSentTo(x.to),
       // The second test needs no price, because a dishonest server could hide it.
       high: (cents !== null && feeCents !== null && feeCents > 100n && feeCents * 10n > cents) || maxFee * 10n >= native.balance,
     }
   })
 </script>
 
-{#if scanning}<Scanner onaddress={(a) => { recipient = a; scanning = false; change() }} onclose={() => (scanning = false)} />{/if}
+{#if scanning && holding}<Scanner network={holding.network} onaddress={(a) => { recipient = a; scanning = false; change() }} onclose={() => (scanning = false)} />{/if}
 <Bar title={t(view ? 'review' : 'send')} onback={view ? () => (prepared = null) : () => history.back()} />
 <main class={['page', { roomy: true, reviewing: view }]}>
   {#if !holding || !native}<p class="muted">{t('nothingToSend')}</p><a class="btn" href="#/receive">{t('receive')}</a>
@@ -147,7 +144,7 @@
         {#if holding.network.testnet}<Note icon="alert">{t('testCoins')}</Note>{/if}
         {#if view.high}<Note bad>{t('highFee')}</Note>{/if}
         <dl class="facts">
-          <div><dt>{t('from')}</dt><dd>{app.accountName}, <span class="nowrap">{shortAddress(app.address)}</span></dd></div>
+          <div><dt>{t('from')}</dt><dd>{app.accountName}, <span class="nowrap">{shortAddress(app.addressOn(holding.network))}</span></dd></div>
           <div><dt>{t('network')}</dt><dd>{holding.network.name}</dd></div>
           <div><dt>{t('maxFee')}</dt><dd>{view.fee}</dd></div>
           <div><dt>{t('totalOut')}</dt><dd class="strong">{view.total}</dd></div>

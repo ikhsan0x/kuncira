@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addressGroups } from '../address'
+  import { addressGroups } from '../chain'
   let { address, large = false }: { address: string; large?: boolean } = $props()
   const groups = $derived(addressGroups(address))
 </script>

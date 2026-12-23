@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { shortAddress } from '../address'
+  import { shortAddress } from '../chain'
   import { t } from '../settings.svelte'
   import { qrRows } from './qr'
   let { address }: { address: string } = $props()

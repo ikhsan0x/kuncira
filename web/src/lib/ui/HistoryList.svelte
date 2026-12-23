@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { shortAddress } from '../address'
+  import { shortAddress } from '../chain'
   import { showAmount } from '../amount'
   import { networkById } from '../chain/networks'
-  import type { HistoryItem } from '../chain/history'
+  import type { HistoryItem } from '../chain/types'
   import { settings, showDate, t } from '../settings.svelte'
   import Icon from './Icon.svelte'
   let { items }: { items: HistoryItem[] } = $props()

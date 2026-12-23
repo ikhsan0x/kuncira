@@ -1,12 +1,10 @@
 <script lang="ts">
-  import type { Address } from 'viem'
   import { goto } from '$app/navigation'
   import { app } from '#lib/app.svelte.ts'
-  import { checkAddress } from '#lib/address.ts'
-  import { lookupToken } from '#lib/chain/balances.ts'
-  import { connect } from '#lib/chain/client.ts'
-  import type { Key } from '#lib/i18n.ts'
+  import { checkAddress } from '#lib/chain/index.ts'
+  import type { FoundToken } from '#lib/chain/types.ts'
   import { t } from '#lib/settings.svelte.ts'
+  import { addressProblem } from '#lib/ui/address-text.ts'
   import Bar from '#lib/ui/Bar.svelte'
   import Coin from '#lib/ui/Coin.svelte'
   import FullAddress from '#lib/ui/FullAddress.svelte'
@@ -17,28 +15,27 @@
   let text = $state('')
   let busy = $state(false)
   let scanning = $state(false)
-  let found = $state.raw<Awaited<ReturnType<typeof lookupToken>>>(null)
+  let found = $state.raw<FoundToken | null>(null)
   let error = $state('')
   const network = $derived(app.networks.find((n) => n.id === networkId)!)
-  const problems: Record<string, Key> = { prefix: 'addrPrefix', short: 'addrShort', long: 'addrLong', character: 'addrCharacter', checksum: 'addrChecksum', zero: 'addrZero' }
   const reset = () => { found = null; error = '' }
   const exists = $derived(!!found && (found.problem === 'known' || app.data.tokens.some((e) => e.networkId === networkId && e.token.address === found!.token.address)))
 
   async function find(e?: SubmitEvent) {
     e?.preventDefault()
     reset()
-    const check = checkAddress(text)
-    if (check.problem) { error = t(problems[check.problem]!, { n: check.count ?? 0 }); return }
+    const check = checkAddress(network, text)
+    if (!check.address) { error = addressProblem(check); return }
     busy = true
     try {
-      found = await lookupToken(await connect(network, app.data.rpc[network.id]), network, check.address as Address)
+      found = await (await app.chain(network)).lookup(check.address)
       if (!found) error = t('tokenNone', { network: network.name })
     } catch { error = t('prepareFailed', { network: network.name }) }
     busy = false
   }
 </script>
 
-{#if scanning}<Scanner onaddress={(a) => { text = a; scanning = false; void find() }} onclose={() => (scanning = false)} />{/if}
+{#if scanning}<Scanner {network} onaddress={(a) => { text = a; scanning = false; void find() }} onclose={() => (scanning = false)} />{/if}
 <Bar title={t('addToken')} />
 <main class="page">
   <form class="stack" onsubmit={find}>

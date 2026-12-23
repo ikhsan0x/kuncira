@@ -1,8 +1,5 @@
-import { type Address, getAddress, isAddress } from 'viem'
-import { depthsOf } from './account-key'
-
-export type AddressProblem = 'prefix' | 'short' | 'long' | 'character' | 'checksum' | 'zero'
-export type AddressCheck = { address: Address; problem?: undefined } | { address?: undefined; problem: AddressProblem; count?: number }
+import { getAddress, isAddress } from 'viem'
+import type { AddressCheck } from '../types'
 
 export function checkAddress(input: string): AddressCheck {
   const text = input.trim()
@@ -18,6 +15,3 @@ export function checkAddress(input: string): AddressCheck {
 }
 /** A QR code can hold a bare address or an EIP-681 link. Anything beyond the address is ignored. */
 export const addressFromScan = (text: string) => checkAddress(text.trim().replace(/^ethereum:(pay-)?/i, '').split(/[@/?]/)[0] ?? '')
-export const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
-export const addressGroups = (a: string) => [a.slice(0, 6), ...(a.slice(6).match(/.{1,4}/g) ?? [])]
-export { depthsOf }

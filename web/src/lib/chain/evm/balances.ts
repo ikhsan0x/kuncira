@@ -1,17 +1,16 @@
 import { type Address, erc20Abi, parseAbi, type PublicClient } from 'viem'
-import { type AssetId, type Feed, MULTICALL, type Network, type Token } from './networks'
+import { type Feed, MULTICALL, type Network, type Token } from '../networks'
+import type { FoundToken, Holding } from '../types'
 
 const feedAbi = parseAbi(['function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)'])
 const balanceAbi = parseAbi(['function getEthBalance(address) view returns (uint256)', 'function balanceOf(address) view returns (uint256)'])
-
-export type Holding = { network: Network; asset: AssetId; symbol: string; name: string; decimals: number; balance: bigint; price: bigint | null; custom?: boolean }
 
 export async function readHoldings(client: PublicClient, network: Network, owner: Address, custom: Token[], now = Date.now()): Promise<Holding[]> {
   const tokens = [...network.tokens, ...custom]
   const feeds = [...new Map([network.native.usdFeed, ...tokens.map((t) => t.usdFeed)].filter((f): f is Feed => f !== null).map((f) => [f.address, f])).values()]
   const calls: { address: Address; functionName: 'getEthBalance' | 'balanceOf' }[] = [
     { address: MULTICALL, functionName: 'getEthBalance' },
-    ...tokens.map((t) => ({ address: t.address, functionName: 'balanceOf' as const })),
+    ...tokens.map((t) => ({ address: t.address as Address, functionName: 'balanceOf' as const })),
   ]
   const [balances, rounds] = await Promise.all([
     client.multicall({ contracts: calls.map((c) => ({ ...c, abi: balanceAbi, args: [owner] as const })) }),
@@ -36,10 +35,9 @@ export async function readHoldings(client: PublicClient, network: Network, owner
 }
 
 const clean = (text: string, max: number) => text.normalize('NFKC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, max)
-export type TokenProblem = 'none' | 'known' | 'impostor'
 
 /** Reads a token contract the user pasted. Names are untrusted text. */
-export async function lookupToken(client: PublicClient, network: Network, address: Address): Promise<{ token: Token; problem: TokenProblem } | null> {
+export async function lookupToken(client: PublicClient, network: Network, address: Address): Promise<FoundToken | null> {
   const [symbol, name, decimals, supply] = await client.multicall({
     contracts: (['symbol', 'name', 'decimals', 'totalSupply'] as const).map((functionName) => ({ address, abi: erc20Abi, functionName })),
   })

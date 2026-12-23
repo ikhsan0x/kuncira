@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { type IDBPDatabase, openDB } from 'idb'
+import type { Family } from '../chain/networks'
 import type { WordCount } from './entropy'
 import type { VaultRecord } from './seal'
 import { Vault, type VaultStore } from './vault'
@@ -23,7 +24,7 @@ const api = {
   changePassword: (current: string, next: string) => vault.changePassword(current, next),
   saveState: (state: unknown) => vault.saveState(state),
   addresses: (count: number) => vault.addresses(count),
-  sign: (unsigned: `0x${string}`, account: number) => vault.sign(unsigned, account),
+  sign: (family: Family, account: number, unsigned: string) => vault.sign(family, account, unsigned),
   setIdle: (minutes: number) => vault.setIdle(minutes),
   touch: () => vault.touch(),
   lock: () => vault.lock(),

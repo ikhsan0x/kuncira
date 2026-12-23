@@ -27,7 +27,7 @@
       <div><dt>{t(item.direction === 'in' ? 'from' : 'to')}</dt><dd>{nameOf(item.other)}</dd></div>
       <div><dt>{t('network')}</dt><dd>{network.name}</dd></div>
       <div><dt>{t('time')}</dt><dd>{showDateTime(item.time)}</dd></div>
-      {#if item.fee}<div><dt>{t('fee')}</dt><dd>{showExact(BigInt(item.fee), 18, settings.separators)} {network.native.symbol}</dd></div>{/if}
+      {#if item.fee}<div><dt>{t('fee')}</dt><dd>{showExact(BigInt(item.fee), network.native.decimals, settings.separators)} {network.native.symbol}</dd></div>{/if}
       <div><dt>{t('txHash')}</dt><dd class="mono" title={item.hash}>{item.hash.slice(0, 6)}…{item.hash.slice(-4)}</dd></div>
     </dl>
     <div class="card"><FullAddress address={item.other} /></div>

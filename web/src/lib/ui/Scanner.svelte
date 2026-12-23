@@ -1,10 +1,11 @@
 <script lang="ts">
   import decodeQR from 'qr/decode.js'
-  import type { Address } from 'viem'
-  import { addressFromScan } from '../address'
+  import { kindOf } from '../chain'
+  import type { Network } from '../chain/networks'
+  import type { Address } from '../chain/types'
   import { t } from '../settings.svelte'
   import Icon from './Icon.svelte'
-  let { onaddress, onclose }: { onaddress: (a: Address) => void; onclose: () => void } = $props()
+  let { network, onaddress, onclose }: { network: Network; onaddress: (a: Address) => void; onclose: () => void } = $props()
   let dialog: HTMLDialogElement
   let video: HTMLVideoElement
   let problem = $state('')
@@ -26,7 +27,7 @@
         let text = ''
         try { text = decodeQR(context.getImageData(0, 0, canvas.width, canvas.height)) } catch { /* no code in view */ }
         if (text) {
-          const found = addressFromScan(text)
+          const found = kindOf(network).fromScan(text)
           if (found.address) return onaddress(found.address)
           problem = t('scanOther')
         }

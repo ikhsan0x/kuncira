@@ -201,6 +201,9 @@
     <string name="minutes">{n} minutes</string>
     <string name="change_pass">Change password</string>
     <string name="data">Data and privacy</string>
+    <string name="networks">Networks</string>
+    <string name="networks_on">{n} of {total}</string>
+    <string name="networks_text">A network that is off is not shown, and its servers are not asked. Your coins there stay safe.</string>
     <string name="rpc">Network servers (RPC)</string>
     <string name="rpc_default">Default</string>
     <string name="rpc_custom">{n} changed</string>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
   import { app } from '#lib/app.svelte.ts'
-  import { shortAddress } from '#lib/address.ts'
+  import { shortAddress } from '#lib/chain/index.ts'
   import { t } from '#lib/settings.svelte.ts'
   import Bar from '#lib/ui/Bar.svelte'
   import Icon from '#lib/ui/Icon.svelte'
@@ -16,7 +16,7 @@
 <Bar title={t('accounts')} />
 <main class="page">
   <ul class="stack tight">
-    {#each app.data.accounts as account, i (app.addresses[i])}
+    {#each app.data.accounts as account, i (app.addresses[i]?.evm)}
       {@render row(account.name, i)}
     {/each}
   </ul>
@@ -27,8 +27,8 @@
 {#snippet row(label: string, i: number)}
   <li class={['card', { current: i === app.data.current }]}>
     <button type="button" class="pick" aria-current={i === app.data.current ? 'true' : undefined} onclick={() => use(i)}>
-      <KeyMark address={app.addresses[i] ?? '0x'} width={104} label={t('keyOf', { name: label })} />
-      <span class="grow"><b>{label}</b><small class="mono muted">{shortAddress(app.addresses[i] ?? '')}</small></span>
+      <KeyMark address={app.addresses[i]?.evm ?? '0x'} width={104} label={t('keyOf', { name: label })} />
+      <span class="grow"><b>{label}</b><small class="mono muted">{shortAddress(app.addresses[i]?.evm ?? '')}</small></span>
       {#if i === app.data.current}<Icon name="check" width={2.4} />{/if}
     </button>
     {#if editing === i}

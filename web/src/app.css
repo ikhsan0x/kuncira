@@ -63,6 +63,9 @@ h3 { font-size: 15px; font-weight: 700; color: var(--text-muted); }
 .note.bad { background: var(--danger-tint); color: var(--danger); }
 .note .link { min-height: 36px; font-size: 14px; font-weight: 700; color: inherit; text-decoration: underline; }
 .list > li { border-bottom: 1px solid var(--divider); }
+[role='switch'] { appearance: none; flex: none; width: 52px; height: 32px; margin: 0; border: 2px solid var(--field-border); border-radius: 16px; background: radial-gradient(circle at 14px 50%, var(--field-border) 8px, transparent 8.5px); cursor: pointer; }
+[role='switch']:checked { border-color: var(--button); background: radial-gradient(circle at 34px 50%, var(--on-button) 10px, var(--button) 10.5px); }
+[role='switch']:disabled { opacity: .5; cursor: not-allowed; }
 .item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 8px 0; border: 0; background: none; color: var(--text); text-align: left; text-decoration: none; line-height: 1.35; }
 .item .end { text-align: right; }
 .item b, .item small { display: block; }

@@ -17,6 +17,7 @@
     <li><a class="set" href="#/settings/password"><span class="grow">{t('changePass')}</span><Icon name="next" size={18} /></a></li>
   </ul></section>
   <section><h3>{t('data')}</h3><ul class="card list">
+    <li><a class="set" href="#/settings/networks"><span class="grow">{t('networks')}</span><span class="muted">{t('networksOn', { n: app.networks.length, total: app.available.length })}</span><Icon name="next" size={18} /></a></li>
     <li><a class="set" href="#/settings/rpc"><span class="grow">{t('rpc')}</span><span class="muted">{changed ? t('rpcCustom', { n: changed }) : t('rpcDefault')}</span><Icon name="next" size={18} /></a></li>
     <li><a class="set" href="#/settings/history"><span class="grow">{t('fullHistory')}</span><span class="muted">{app.data.etherscanKey ? 'Etherscan' : t('off')}</span><Icon name="next" size={18} /></a></li>
     <li><label class="set"><span class="grow">{t('testnets')}</span><input type="checkbox" role="switch" checked={app.data.testnets} onchange={(e) => app.setTestnets(e.currentTarget.checked)} /></label></li>
@@ -37,7 +38,5 @@
   .set { display: flex; align-items: center; gap: 12px; min-height: 52px; color: var(--text); text-decoration: none; }
   select { max-width: 60%; min-height: 44px; border: 0; background: transparent; color: var(--text-muted); text-align: right; font-size: 15px; }
   option { color: var(--text); background: var(--surface); }
-  input { appearance: none; flex: none; width: 52px; height: 32px; margin: 0; border: 2px solid var(--field-border); border-radius: 16px; background: radial-gradient(circle at 14px 50%, var(--field-border) 8px, transparent 8.5px); cursor: pointer; }
-  input:checked { border-color: var(--button); background: radial-gradient(circle at 34px 50%, var(--on-button) 10px, var(--button) 10.5px); }
   .red { color: var(--danger); }
 </style>

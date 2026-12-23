@@ -1,7 +1,8 @@
 <script lang="ts">
   import { app } from '#lib/app.svelte.ts'
-  import { checkRpcUrl, connect, WrongChain } from '#lib/chain/client.ts'
+  import { openChain } from '#lib/chain/index.ts'
   import type { Network } from '#lib/chain/networks.ts'
+  import { checkRpcUrl, WrongNetwork } from '#lib/chain/endpoint.ts'
   import { t } from '#lib/settings.svelte.ts'
   import Bar from '#lib/ui/Bar.svelte'
   let texts = $state<Record<string, string>>({ ...app.data.rpc })
@@ -13,10 +14,10 @@
     if (!url) { notes[network.id] = { good: false, text: t('rpcBad') }; return }
     busy = network.id
     try {
-      await connect(network, url)
+      await openChain(network, url)
       await app.setRpc(network, url)
       notes[network.id] = { good: true, text: t('rpcSaved', { network: network.name }) }
-    } catch (e) { notes[network.id] = { good: false, text: e instanceof WrongChain ? t('rpcWrong', { network: network.name }) : t('rpcDown') } }
+    } catch (e) { notes[network.id] = { good: false, text: e instanceof WrongNetwork ? t('rpcWrong', { network: network.name }) : t('rpcDown') } }
     busy = ''
   }
   async function reset(network: Network) { await app.setRpc(network, null); texts[network.id] = ''; delete notes[network.id] }

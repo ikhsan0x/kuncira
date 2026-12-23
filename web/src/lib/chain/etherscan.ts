@@ -1,12 +1,8 @@
 // Full history from Etherscan, with the user's own API key. Off by default, because Etherscan then sees the address.
-import { type Address, getAddress, type Hex, isAddress, isHash } from 'viem'
+import { getAddress, isAddress, isHash } from 'viem'
 import type { AssetId, Network, Token } from './networks'
+import type { Address, HistoryItem, HistoryPage, HistoryProblem } from './types'
 
-export type HistoryItem = {
-  hash: Hex; networkId: string; direction: 'in' | 'out' | 'self'; other: Address; asset: AssetId; symbol: string; decimals: number; amount: string; time: number; status: 'pending' | 'success' | 'failed'; fee?: string
-}
-export type HistoryProblem = 'key' | 'plan' | 'limit' | 'offline'
-export type HistoryPage = { items: HistoryItem[]; hidden: number; problem?: HistoryProblem }
 type Row = Record<string, unknown>
 
 const API = 'https://api.etherscan.io/v2/api'

@@ -1,20 +1,14 @@
 // Builds a transfer, then reads it back from its bytes. The confirmation screen only shows what was read back.
 import { type Address, BaseError, decodeFunctionData, encodeFunctionData, erc20Abi, getAddress, type Hex, InsufficientFundsError, keccak256, parseAbi, parseTransaction, type PublicClient, recoverTransactionAddress, serializeTransaction } from 'viem'
-import type { Holding } from './balances'
-import { type AssetId, type Network, networkByChain } from './networks'
+import { type Network, networkByChain } from '../networks'
+import { type Outcome, type Prepared, Refused, type Transfer, TransferError, type TransferRequest } from '../types'
 
 /** Far above any plain transfer, also on rollups. A server that asks for more is broken or dishonest. */
 const MAX_GAS = 5_000_000n
 const oracleAbi = parseAbi(['function getL1Fee(bytes) view returns (uint256)'])
-export type TransferProblem = 'token-contract' | 'amount' | 'balance' | 'gas' | 'rejected'
-export class TransferError extends Error {
-  readonly problem: TransferProblem
-  constructor(problem: TransferProblem, cause?: unknown) { super(problem, { cause }); this.name = 'TransferError'; this.problem = problem }
-}
-export type Transfer = { chainId: number; nonce: number; to: Address; asset: AssetId; amount: bigint; maxGasCost: bigint }
-export type Prepared = { unsigned: Hex; transfer: Transfer; l1Fee: bigint; maxFee: bigint }
+export type EvmTransfer = Transfer & { chainId: number; nonce: number; maxGasCost: bigint }
 
-export function readTransfer(unsigned: Hex): Transfer {
+export function readTransfer(unsigned: Hex): EvmTransfer {
   const tx = parseTransaction(unsigned)
   if (tx.type !== 'eip1559' || !tx.to || !tx.chainId || !tx.gas || !tx.maxFeePerGas) throw new Error('Unsupported transaction')
   const common = { chainId: tx.chainId, nonce: tx.nonce ?? 0, maxGasCost: tx.gas * tx.maxFeePerGas }
@@ -26,7 +20,7 @@ export function readTransfer(unsigned: Hex): Transfer {
   return { ...common, to: getAddress(to), asset: getAddress(tx.to), amount }
 }
 
-type Request = { client: PublicClient; network: Network; from: Address; to: Address; holding: Holding; native: Holding; amount: bigint | 'all' }
+type Request = TransferRequest & { client: PublicClient; network: Network; from: Address; to: Address }
 
 export async function prepareTransfer({ client, network, from, to, holding, native, amount }: Request): Promise<Prepared> {
   const isNative = holding.asset === 'native'
@@ -64,7 +58,7 @@ export async function prepareTransfer({ client, network, from, to, holding, nati
   const unsigned = build(value)
   const transfer = readTransfer(unsigned)
   if (transfer.to.toLowerCase() !== to.toLowerCase() || transfer.amount !== value || transfer.asset.toLowerCase() !== holding.asset.toLowerCase() || networkByChain(transfer.chainId)?.id !== network.id) throw new Error('The transaction does not match the request')
-  return { unsigned, transfer, l1Fee, maxFee }
+  return { unsigned, transfer, maxFee }
 }
 
 /** Confirms the worker signed the same bytes with the right key. Returns the transaction hash. */
@@ -75,7 +69,16 @@ export async function verifySigned(unsigned: Hex, signed: Hex, from: Address): P
   return keccak256(signed)
 }
 
-export type Outcome = { status: 'pending' } | { status: 'success' | 'failed'; fee: bigint }
+export async function broadcast(client: PublicClient, signed: Hex) {
+  try { await client.sendRawTransaction({ serializedTransaction: signed }) } catch (e) {
+    const text = String((e as { details?: string }).details ?? (e as Error).message)
+    if (/already known|already imported|known transaction/i.test(text)) return
+    const unsure = /timed? ?out|failed to fetch|http request failed|network/i.test(text) && !/nonce|insufficient|underpriced|gas/i.test(text)
+    if (!unsure) throw new Refused(text.slice(0, 160), { cause: e })
+    throw e
+  }
+}
+
 export async function readOutcome(client: PublicClient, hash: Hex): Promise<Outcome> {
   const receipt = await client.getTransactionReceipt({ hash }).catch((e: Error) => { if (e.name === 'TransactionReceiptNotFoundError') return null; throw e })
   if (!receipt) return { status: 'pending' }

@@ -1,9 +1,9 @@
 import { encodeFunctionData, erc20Abi, type Hex, serializeTransaction } from 'viem'
 import { describe, expect, it, vi } from 'vitest'
-import { checkRpcUrl } from '../src/lib/chain/client'
-import { fetchHistory, mergeHistory } from '../src/lib/chain/history'
+import { checkRpcUrl } from '../src/lib/chain/endpoint'
+import { fetchHistory, mergeHistory } from '../src/lib/chain/etherscan'
 import { networkById } from '../src/lib/chain/networks'
-import { readTransfer, verifySigned } from '../src/lib/chain/transfer'
+import { readTransfer, verifySigned } from '../src/lib/chain/evm/transfer'
 import txs from '../../shared/test-vectors/transactions.json'
 
 const eth = networkById('ethereum')!

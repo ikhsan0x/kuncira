@@ -201,6 +201,9 @@
     <string name="minutes">{n} menit</string>
     <string name="change_pass">Ganti password</string>
     <string name="data">Data dan privasi</string>
+    <string name="networks">Jaringan</string>
+    <string name="networks_on">{n} dari {total}</string>
+    <string name="networks_text">Jaringan yang mati tidak ditampilkan, dan servernya tidak dihubungi. Koin Anda di sana tetap aman.</string>
     <string name="rpc">Server jaringan (RPC)</string>
     <string name="rpc_default">Bawaan</string>
     <string name="rpc_custom">{n} diganti</string>

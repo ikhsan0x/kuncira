@@ -1,0 +1,24 @@
+import type { Address as EvmAddress, Hex } from 'viem'
+import type { ChainKind } from '../types'
+import { addressFromScan, checkAddress } from './address'
+import { lookupToken, readHoldings } from './balances'
+import { connect } from './client'
+import { broadcast, prepareTransfer, readOutcome, readTransfer, verifySigned } from './transfer'
+
+/** Ethereum and every network that works like it. */
+export const evm: ChainKind = {
+  check: checkAddress,
+  fromScan: addressFromScan,
+  read: (unsigned) => readTransfer(unsigned as Hex),
+  verify: (unsigned, signed, from) => verifySigned(unsigned as Hex, signed as Hex, from as EvmAddress),
+  async open(network, url) {
+    const client = await connect(network, url)
+    return {
+      holdings: (owner, custom) => readHoldings(client, network, owner as EvmAddress, custom),
+      lookup: (contract) => lookupToken(client, network, contract as EvmAddress),
+      prepare: (request) => prepareTransfer({ client, network, ...request, from: request.from as EvmAddress, to: request.to as EvmAddress }),
+      broadcast: (signed) => broadcast(client, signed as Hex),
+      outcome: (hash) => readOutcome(client, hash as Hex),
+    }
+  },
+}

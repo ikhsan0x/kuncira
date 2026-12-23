@@ -311,6 +311,28 @@ test('checks a custom server before using it', async ({ page, traffic }) => {
   expect([...traffic.hosts]).not.toContain('base-rpc.publicnode.com')
 })
 
+test('hides a network and leaves its servers alone', async ({ page, traffic }) => {
+  const { address } = await importWallet(page)
+  await setNative('base', address, ETH)
+  await setNative('bnb', address, ETH)
+  await go(page, '#/settings')
+  await page.getByRole('link', { name: 'Jaringan 6 dari 6' }).click()
+  await page.getByRole('switch', { name: 'BNB Chain' }).uncheck()
+  await page.screenshot(shot('networks'))
+  const bnb = new URL(data.networks.find((n) => n.id === 'bnb')!.rpc[0]!).host
+  traffic.hosts.clear()
+  await reopen(page) // the choice is stored
+  await expect(page.getByText('US$ 3.150,00').first()).toBeVisible()
+  await expect(page.getByText('BNB Chain')).toBeHidden()
+  expect([...traffic.hosts]).not.toContain(bnb)
+  await go(page, '#/settings/networks')
+  await page.getByRole('switch', { name: 'BNB Chain' }).check()
+  await go(page, '#/')
+  await expect(page.getByText('BNB Chain')).toBeVisible()
+  for (const name of ['Ethereum', 'Base', 'Arbitrum', 'Optimism', 'Polygon']) { await go(page, '#/settings/networks'); await page.getByRole('switch', { name }).uncheck() }
+  await expect(page.getByRole('switch', { name: 'BNB Chain' })).toBeDisabled() // one always stays on
+})
+
 test('uses Etherscan only after the user turns it on', async ({ page, traffic }) => {
   const { address } = await importWallet(page)
   expect([...traffic.hosts]).not.toContain('api.etherscan.io')
