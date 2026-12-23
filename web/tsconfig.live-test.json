@@ -1,0 +1,3 @@
+{
+  "compilerOptions": { "target": "esnext", "module": "esnext", "moduleResolution": "bundler", "useDefineForClassFields": true, "verbatimModuleSyntax": true }
+}

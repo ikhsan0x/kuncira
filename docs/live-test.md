@@ -13,7 +13,7 @@ It never asks for a phrase, and it contacts no server. It covers addresses, sign
 
 ## Rebuild the file
 
-The website shows the commit and the SHA-256 checksum of its file. Build the same commit:
+The website shows the commit and the SHA-256 checksum of its file. Build the same commit. You need [pnpm](https://pnpm.io/installation) and the Node.js version in `.node-version`:
 
 ```bash
 git clone https://github.com/ikhsan0x/kuncira && cd kuncira && git checkout <commit>
@@ -27,4 +27,4 @@ cd web && pnpm install --frozen-lockfile --ignore-scripts && pnpm exec vite buil
 sha256sum dist/live-test.js
 ```
 
-The checksum must be the same as on the website. The file is not compressed or shortened, so it can also be read as it is.
+The checksum must be the same as on the website. `tools/export-site.mjs` tests this in a new clone before it writes the file for the website. The file is not compressed or shortened, so it can also be read as it is.
