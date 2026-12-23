@@ -4,7 +4,7 @@ import { secp256k1 } from '@noble/curves/secp256k1.js'
 import { bytesToHex, type Hex, hexToBytes, sha256 } from 'viem'
 import { same } from '../bytes'
 import type { Address } from '../types'
-import { addressOf, type Branch, type Coin, publicKeyAt, scriptAt } from './coin'
+import { addressOf, type Branch, type Coin, keyFits, scriptAt } from './coin'
 
 type Raw = ReturnType<typeof RawTx.decode>
 export type Plan = {
@@ -18,12 +18,12 @@ export type Plan = {
 export type Input = { path: [Branch, number]; script: Uint8Array; value: bigint }
 export type Reading = { raw: Raw; inputs: Input[]; to: Address; amount: bigint; fee: bigint }
 
-const toHex = (bytes: Uint8Array) => bytesToHex(bytes).slice(2)
+export const toHex = (bytes: Uint8Array) => bytesToHex(bytes).slice(2)
 const fromHex = (text: string) => { if (!/^([0-9a-f]{2})+$/.test(text)) throw new Error('Expected hexadecimal digits'); return hexToBytes(`0x${text}` as Hex) }
 export const parse = (hex: string): Raw => RawTx.decode(fromHex(hex))
 const plain = (raw: Raw) => RawTx.encode({ ...raw, segwitFlag: false, witnesses: undefined })
 /** The ID of a transaction, which signatures do not change. */
-export const idOf = (raw: Raw) => toHex(sha256(sha256(plain(raw), 'bytes'), 'bytes').reverse())
+export const idOf = (raw: Raw) => toHex(twice(plain(raw)).reverse())
 
 /**
  * Payments out of Litecoin's private side (MWEB) are marked in a way that libraries do not know: a bit beside the one for signatures, and
@@ -71,13 +71,13 @@ export function readPlan(coin: Coin, owner: string, text: string): Reading {
     const spent = earlier.outputs[input.index]
     if (idOf(earlier) !== toHex(input.txid) || !spent) throw new Error('An input does not match its transaction')
     if (seen.has(id) || input.finalScriptSig.length || input.sequence !== 0xffff_fffd) throw new Error('Unsupported transaction')
-    if (![0, 1].includes(path[0]) || !same(spent.script, scriptAt(owner, path[0], path[1]))) throw new Error('Another account')
+    if (![0, 1].includes(path[0]) || !same(spent.script, scriptAt(coin, owner, path[0], path[1]))) throw new Error('Another account')
     seen.add(id)
     return { path, script: spent.script, value: spent.amount }
   })
   const back = plan.change ? raw.outputs[plan.change[0]] : undefined
   if (raw.outputs.length !== (plan.change ? 2 : 1)) throw new Error('Unsupported transaction')
-  if (plan.change && !(back && same(back.script, scriptAt(owner, 1, plan.change[1])))) throw new Error('The change goes to another account')
+  if (plan.change && !(back && same(back.script, scriptAt(coin, owner, coin.legacy ? 0 : 1, plan.change[1])))) throw new Error('The change goes to another account')
   const target = raw.outputs.find((o) => o !== back)!
   const fee = inputs.reduce((n, i) => n + i.value, 0n) - raw.outputs.reduce((n, o) => n + o.amount, 0n)
   if (fee <= 0n || target.amount <= 0n) throw new Error('Unsupported transaction')
@@ -85,37 +85,45 @@ export function readPlan(coin: Coin, owner: string, text: string): Reading {
   return { raw, inputs, to: addressOf(coin, target.script), amount: target.amount, fee }
 }
 
+const twice = (bytes: Uint8Array) => sha256(sha256(bytes, 'bytes'), 'bytes')
 /** The hash that a signature of one input covers. */
-function digest(tx: Transaction, input: Input, at: number) {
+function digest(coin: Coin, raw: Raw, input: Input, at: number) {
+  // In the oldest form, the script of the coin stands in the place of the signature, and the kind of the signature follows at the end.
+  if (coin.legacy) return twice(Uint8Array.of(...RawTx.encode({ ...raw, inputs: raw.inputs.map((other, i) => ({ ...other, finalScriptSig: i === at ? input.script : new Uint8Array(0) })) }), SigHash.ALL, 0, 0, 0))
   // The script that belongs to a key hash: OP_DUP OP_HASH160 <20 bytes> OP_EQUALVERIFY OP_CHECKSIG.
   const code = Uint8Array.of(0x76, 0xa9, 0x14, ...input.script.slice(2), 0x88, 0xac)
-  return tx.preimageWitnessV0(at, code, SigHash.ALL, input.value)
+  return Transaction.fromRaw(plain(raw), { allowUnknownOutputs: true }).preimageWitnessV0(at, code, SigHash.ALL, input.value)
 }
-const open = (raw: Raw) => Transaction.fromRaw(plain(raw), { allowUnknownOutputs: true })
 
 /** `keyAt` gives the private key of a path. It is wiped after its signature. */
-export function signPlan(reading: Reading, keyAt: (path: [Branch, number]) => Uint8Array): string {
-  const tx = open(reading.raw)
-  const witnesses = reading.inputs.map((input, i) => {
+export function signPlan(coin: Coin, reading: Reading, keyAt: (path: [Branch, number]) => Uint8Array): string {
+  const proofs = reading.inputs.map((input, i) => {
     const key = keyAt(input.path)
     try {
-      const signature = secp256k1.sign(digest(tx, input, i), key, { prehash: false, lowS: true, format: 'der' })
+      const signature = secp256k1.sign(digest(coin, reading.raw, input, i), key, { prehash: false, lowS: true, format: 'der' })
       return [Uint8Array.of(...signature, SigHash.ALL), secp256k1.getPublicKey(key, true)]
     } finally { key.fill(0) }
   })
-  return toHex(RawTx.encode({ ...reading.raw, segwitFlag: true, witnesses }))
+  if (!coin.legacy) return toHex(RawTx.encode({ ...reading.raw, segwitFlag: true, witnesses: proofs }))
+  return toHex(RawTx.encode({ ...reading.raw, inputs: reading.raw.inputs.map((input, i) => ({ ...input, finalScriptSig: Uint8Array.of(...proofs[i]!.flatMap((part) => [part.length, ...part])) })) }))
 }
 
 /** Confirms that the vault signed the same transaction with the right keys. Returns the transaction's ID. */
 export function verifySigned(coin: Coin, owner: string, text: string, signed: string): string {
   const reading = readPlan(coin, owner, text)
   const raw = parse(signed)
-  if (!same(plain(raw), plain(reading.raw)) || raw.witnesses?.length !== reading.inputs.length) throw new Error('The signed transaction differs')
-  const tx = open(reading.raw)
+  const bare = coin.legacy ? { ...raw, inputs: raw.inputs.map((input) => ({ ...input, finalScriptSig: new Uint8Array(0) })) } : raw
+  if (!same(plain(bare), plain(reading.raw)) || !!raw.segwitFlag === !!coin.legacy || (!coin.legacy && raw.witnesses?.length !== reading.inputs.length)) throw new Error('The signed transaction differs')
   reading.inputs.forEach((input, i) => {
-    const [signature, key, ...rest] = raw.witnesses![i]!
-    if (!signature || !key || rest.length || signature.at(-1) !== SigHash.ALL || !same(key, publicKeyAt(owner, ...input.path))) throw new Error('Signed by the wrong account')
-    if (!secp256k1.verify(signature.slice(0, -1), digest(tx, input, i), key, { prehash: false, lowS: true, format: 'der' })) throw new Error('Signed by the wrong account')
+    const [signature, key, ...rest] = coin.legacy ? parts(raw.inputs[i]!.finalScriptSig) : raw.witnesses![i]!
+    if (!signature || !key || rest.length || signature.at(-1) !== SigHash.ALL || !keyFits(coin, owner, input.path, key)) throw new Error('Signed by the wrong account')
+    if (!secp256k1.verify(signature.slice(0, -1), digest(coin, reading.raw, input, i), key, { prehash: false, lowS: true, format: 'der' })) throw new Error('Signed by the wrong account')
   })
   return idOf(raw)
+}
+/** The pieces that a script puts down, each after its length. */
+function parts(script: Uint8Array): Uint8Array[] {
+  const found: Uint8Array[] = []
+  for (let at = 0; at < script.length; at += 1 + script[at]!) found.push(script.slice(at + 1, at + 1 + script[at]!))
+  return found
 }

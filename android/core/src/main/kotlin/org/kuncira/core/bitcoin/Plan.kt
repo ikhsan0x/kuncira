@@ -73,7 +73,6 @@ internal class Plan(
             val text = unsigned.decodeToString()
             val plan = json.decodeFromString<Plan>(text)
             require(json.encodeToString(plan) == text) { "Unsupported transaction" }
-            val account = Account.of(coin, owner)
             val transaction = parseTransaction(plan.tx)
             require(transaction.version == 2L && transaction.lockTime == 0L && !transaction.hasWitness && transaction.txIn.isNotEmpty() && transaction.txIn.size == plan.inputs.size) { "Unsupported transaction" }
             require(transaction.txIn.map { it.outPoint }.toSet().size == plan.inputs.size && transaction.txIn.all { it.signatureScript.isEmpty() && it.sequence == SEQUENCE }) { "Unsupported transaction" }
@@ -84,13 +83,13 @@ internal class Plan(
                 require(source.path.size == 2 && source.path[0] in 0..1 && source.path[1] >= 0) { "Unsupported transaction" }
                 val spot = Spot(source.path[0], source.path[1])
                 val script = spent.publicKeyScript.toByteArray()
-                check(script.contentEquals(account.script(spot))) { "Another account" }
+                check(script.contentEquals(coin.script(owner, spot))) { "Another account" }
                 Input(spot, script, spent.amount.sat)
             }
             val outputs = transaction.txOut
             require(outputs.size == if (plan.change == null) 1 else 2) { "Unsupported transaction" }
             val back = plan.change?.let { (at, index) ->
-                check(outputs.getOrNull(at)?.publicKeyScript?.toByteArray().contentEquals(account.script(Spot(1, index)))) { "The change goes to another account" }
+                check(outputs.getOrNull(at)?.publicKeyScript?.toByteArray().contentEquals(coin.script(owner, Spot(if (coin.legacy) 0 else 1, index)))) { "The change goes to another account" }
                 at
             }
             val target = outputs.withIndex().first { it.index != back }.value
@@ -101,7 +100,8 @@ internal class Plan(
         }
 
         /** [key] gives the private key of a path. It is wiped after its signature. */
-        fun sign(reading: Reading, key: (Spot) -> Secp256k1Key): Signed {
+        fun sign(coin: org.kuncira.core.bitcoin.Coin, reading: Reading, key: (Spot) -> Secp256k1Key): Signed {
+            if (coin.legacy) return signLegacy(reading, key)
             val witnesses = reading.inputs.mapIndexed { i, input ->
                 // The script that belongs to a key hash: OP_DUP OP_HASH160 <20 bytes> OP_EQUALVERIFY OP_CHECKSIG.
                 val code = byteArrayOf(0x76, 0xa9.toByte(), 20) + input.script.copyOfRange(2, 22) + byteArrayOf(0x88.toByte(), 0xac.toByte())
@@ -113,6 +113,20 @@ internal class Plan(
             }
             val signed = reading.transaction.updateWitnesses(witnesses)
             check(signed.txid == reading.transaction.txid) { "The signed transaction differs" }
+            return Signed(Transaction.write(signed).plainHex(), signed.txid.toString())
+        }
+
+        /** In the oldest form, a signature covers the transaction with the script of the coin in its place, and the ID covers the signatures. */
+        private fun signLegacy(reading: Reading, key: (Spot) -> Secp256k1Key): Signed {
+            val proofs = reading.inputs.mapIndexed { i, input ->
+                val hash = reading.transaction.hashForSigning(i, input.script, SigHash.SIGHASH_ALL)
+                key(input.spot).use {
+                    val signature = it.sign(hash)
+                    val parts = listOf(Secp256k1.compact2der(signature.r + signature.s) + SigHash.SIGHASH_ALL.toByte(), Secp256k1.pubKeyCompress(it.publicKey))
+                    parts.fold(ByteArray(0)) { all, part -> all + part.size.toByte() + part }
+                }
+            }
+            val signed = proofs.foldIndexed(reading.transaction) { i, made, proof -> made.updateSigScript(i, proof) }
             return Signed(Transaction.write(signed).plainHex(), signed.txid.toString())
         }
     }

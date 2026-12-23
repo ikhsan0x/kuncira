@@ -2,7 +2,7 @@
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { type Hex, hexToBytes, parseTransaction, serializeTransaction, sha256, toHex } from 'viem'
 import { HDKey, hdKeyToAccount, privateKeyToAddress, sign } from 'viem/accounts'
-import { BITCOIN, type Coin, LITECOIN, TESTNET } from '../chain/bitcoin/coin'
+import { addressOfKey, BITCOIN, type Coin, DOGECOIN, DOGECOIN_TESTNET, LITECOIN, TESTNET } from '../chain/bitcoin/coin'
 import { readPlan, signPlan } from '../chain/bitcoin/plan'
 import type { Family } from '../chain/networks'
 import { fromBytes } from '../chain/solana/address'
@@ -37,7 +37,19 @@ const likeBitcoin = (coin: Coin): Signer => {
     addresses: (seed, count) => each(count, (i) => account(seed, i).publicExtendedKey),
     async sign(seed, index, unsigned) {
       const node = account(seed, index)
-      return signPlan(readPlan(coin, node.publicExtendedKey, unsigned), ([branch, i]) => node.deriveChild(branch).deriveChild(i).privateKey!.slice())
+      return signPlan(coin, readPlan(coin, node.publicExtendedKey, unsigned), ([branch, i]) => node.deriveChild(branch).deriveChild(i).privateKey!.slice())
+    },
+  }
+}
+
+/** One address for each account, like Trust Wallet does it for the first one. */
+const likeDogecoin = (coin: Coin): Signer => {
+  const node = (seed: Uint8Array, account: number) => HDKey.fromMasterSeed(seed).derive(`m/44'/${coin.type}'/${account}'/0/0`)
+  return {
+    addresses: (seed, count) => each(count, (i) => addressOfKey(coin, node(seed, i).publicKey!)),
+    async sign(seed, account, unsigned) {
+      const key = node(seed, account)
+      return signPlan(coin, readPlan(coin, addressOfKey(coin, key.publicKey!), unsigned), () => key.privateKey!.slice())
     },
   }
 }
@@ -83,6 +95,8 @@ export const SIGNERS: Record<Family, Signer> = {
   bitcoin: likeBitcoin(BITCOIN),
   'bitcoin-testnet': likeBitcoin(TESTNET),
   litecoin: likeBitcoin(LITECOIN),
+  dogecoin: likeDogecoin(DOGECOIN),
+  'dogecoin-testnet': likeDogecoin(DOGECOIN_TESTNET),
   ton: likeTon(MAINNET),
   'ton-testnet': likeTon(TON_TESTNET),
 }

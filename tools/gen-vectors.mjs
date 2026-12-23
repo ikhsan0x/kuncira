@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { encodeFunctionData, erc20Abi, getAddress, keccak256, parseTransaction, serializeTransaction, stringToHex } from 'viem'
 import { mnemonicToAccount } from 'viem/accounts'
 import * as bitcoin from './vectors-bitcoin.mjs'
+import * as dogecoin from './vectors-dogecoin.mjs'
 import * as solana from './vectors-solana.mjs'
 import * as ton from './vectors-ton.mjs'
 import * as tron from './vectors-tron.mjs'
@@ -114,6 +115,7 @@ save('amounts.json', {
 save('tron.json', tron.generate(PHRASES))
 save('solana.json', await solana.generate(PHRASES))
 for (const coin of ['bitcoin', 'litecoin']) save(`${coin}.json`, bitcoin.generate(PHRASES, coin))
+save('dogecoin.json', dogecoin.generate(PHRASES))
 save('ton.json', await ton.generate(PHRASES))
 
 const keyOwners = [...PHRASES.map((p) => account(p, 0).address), LOW, '0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF']

@@ -1,0 +1,487 @@
+{
+  "about": "Dogecoin accounts, addresses, coin selection and transactions. An account is one address. \"unsigned\" is the plan that the apps show, check and sign, and \"hash\" the ID of the signed transaction. These phrases are public: never send funds to them.",
+  "source": "https://github.com/dogecoin/dogecoin/blob/master/src/chainparams.cpp",
+  "accounts": [
+    {
+      "family": "dogecoin",
+      "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/3'/0'/0/0",
+          "address": "DBus3bamQjgJULBJtYXpEzDWQRwF5iwxgC"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/3'/1'/0/0",
+          "address": "DEiUcV7xvCRdpQmsW3i8T9EVsb7zeiUQRt"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/3'/9'/0/0",
+          "address": "D6dYZtYVFzYBibSAQ2DUSZ3wFV3RKWZSRB"
+        }
+      ]
+    },
+    {
+      "family": "dogecoin-testnet",
+      "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/1'/0'/0/0",
+          "address": "nZVmfmUtKPmskB9Ds4P9GUJy9eYFqPKHqH"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/1'/1'/0/0",
+          "address": "nqAcByHJ1kyBmoffKrjzcpb2sRCNgTT2JR"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/1'/9'/0/0",
+          "address": "nZKPiJYL1mHJF24Yaid1UYQv6eYH5JToHE"
+        }
+      ]
+    },
+    {
+      "family": "dogecoin",
+      "mnemonic": "test test test test test test test test test test test junk",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/3'/0'/0/0",
+          "address": "DT6SkrdLDPUAhjV8gbEJFouEMM9vZx686g"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/3'/1'/0/0",
+          "address": "DDE7ohkrVXXu89wnz4pmv5yf9LJV6ELXQU"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/3'/9'/0/0",
+          "address": "DLg5HGYmon8tFQj5budykcjhEwwkzGjQeT"
+        }
+      ]
+    },
+    {
+      "family": "dogecoin-testnet",
+      "mnemonic": "test test test test test test test test test test test junk",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/1'/0'/0/0",
+          "address": "nogLX4G2S4ftYnontTdheBsnvVvYf2HtEN"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/1'/1'/0/0",
+          "address": "nWNewhg75MxxzNf7tsL7cUx6SGYNkHx327"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/1'/9'/0/0",
+          "address": "npCBi31FYYk1oks6eQLPnAdSfD1SPfSMYy"
+        }
+      ]
+    },
+    {
+      "family": "dogecoin",
+      "mnemonic": "legal winner thank year wave sausage worth useful legal winner thank yellow",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/3'/0'/0/0",
+          "address": "DMM78DyiwEPzWmykiQQUFcPcUv13YPe2ZK"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/3'/1'/0/0",
+          "address": "DL8sbDTDNmRi32y9kL6HM4fDA72MrAbEcC"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/3'/9'/0/0",
+          "address": "DKfPeDNgoF7CCS84TuYNmWme7UTnT4Ykfa"
+        }
+      ]
+    },
+    {
+      "family": "dogecoin-testnet",
+      "mnemonic": "legal winner thank year wave sausage worth useful legal winner thank yellow",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/1'/0'/0/0",
+          "address": "nfWXHu7dq1J1Fjmr3q6ARSLXQp2C3s55a7"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/1'/1'/0/0",
+          "address": "nUEGssR7H5jfGzi49ZSDV6t7RchD5urHnW"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/1'/9'/0/0",
+          "address": "nWzjTTeArLR4xyiGHaobLjBkfCoDyxPqS2"
+        }
+      ]
+    },
+    {
+      "family": "dogecoin",
+      "mnemonic": "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic bless",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/3'/0'/0/0",
+          "address": "DLNMUESQBP8X5PDQYJJKyE1VXbRquoght3"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/3'/1'/0/0",
+          "address": "D9bRZVGCeWuQzboSZaGc3ptv4dSUzZp78T"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/3'/9'/0/0",
+          "address": "DKg6yGp2yQbrv1FupDmTdFae5vWdZqfEYj"
+        }
+      ]
+    },
+    {
+      "family": "dogecoin-testnet",
+      "mnemonic": "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic bless",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/1'/0'/0/0",
+          "address": "ncXyEe32Aao7fiV8ooCKFeqaFYntVaYeXh"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/1'/1'/0/0",
+          "address": "ngDXwFAFp7eg2TdX3XLwd53e5fbgxdRs2N"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/1'/9'/0/0",
+          "address": "nUDYQ9egjbtykjcGS428uhpsqoSJrHnhof"
+        }
+      ]
+    }
+  ],
+  "addresses": {
+    "accept": [
+      {
+        "input": "DMM78DyiwEPzWmykiQQUFcPcUv13YPe2ZK",
+        "address": "DMM78DyiwEPzWmykiQQUFcPcUv13YPe2ZK"
+      },
+      {
+        "input": "A2MPkzibRyp6rqSYd2eCeodvgHBVFFoDij",
+        "address": "A2MPkzibRyp6rqSYd2eCeodvgHBVFFoDij"
+      },
+      {
+        "input": "DBus3bamQjgJULBJtYXpEzDWQRwF5iwxgC",
+        "address": "DBus3bamQjgJULBJtYXpEzDWQRwF5iwxgC"
+      },
+      {
+        "input": "DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L",
+        "address": "DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L"
+      }
+    ],
+    "reject": [
+      {
+        "input": "DBus3bamQjxJULBJtYXpEzDWQRwF5iwxgC",
+        "reason": "checksum"
+      },
+      {
+        "input": "DBus3bamQjgJULBJtYXpEzDWQRwF5iwxg",
+        "reason": "checksum"
+      },
+      {
+        "input": "DBus30amQjgJULBJtYXpEzDWQRwF5iwxgC",
+        "reason": "character"
+      },
+      {
+        "input": "DBus3bamQjgJULBJtYXp",
+        "reason": "length"
+      },
+      {
+        "input": "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2",
+        "reason": "prefix"
+      },
+      {
+        "input": "LM2WMpR1Rp6j3Sa59cMXMs1SPzj9eXpGc1",
+        "reason": "prefix"
+      },
+      {
+        "input": "nZVmfmUtKPmskB9Ds4P9GUJy9eYFqPKHqH",
+        "reason": "prefix"
+      },
+      {
+        "input": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+        "reason": "prefix"
+      },
+      {
+        "input": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "reason": "prefix"
+      },
+      {
+        "input": "",
+        "reason": "prefix"
+      }
+    ]
+  },
+  "wallet": "test test test test test test test test test test test junk",
+  "selections": [
+    {
+      "name": "the smallest coin that is enough",
+      "values": [
+        50000000000,
+        6000000000,
+        9000000000
+      ],
+      "target": 5000000000,
+      "script": 25,
+      "rate": 1000000,
+      "result": {
+        "inputs": [
+          6000000000
+        ],
+        "amount": 5000000000,
+        "fee": 226000,
+        "change": 999774000
+      }
+    },
+    {
+      "name": "the largest coins first",
+      "values": [
+        3000000000,
+        2000000000,
+        4000000000
+      ],
+      "target": 6500000000,
+      "script": 23,
+      "rate": 14000000,
+      "result": {
+        "inputs": [
+          4000000000,
+          3000000000
+        ],
+        "amount": 6500000000,
+        "fee": 5208000,
+        "change": 494792000
+      }
+    },
+    {
+      "name": "small coins are left alone",
+      "values": [
+        2000000,
+        9999999,
+        10000000,
+        5000000000
+      ],
+      "target": "all",
+      "script": 25,
+      "rate": 1000000,
+      "result": {
+        "inputs": [
+          5000000000,
+          10000000
+        ],
+        "amount": 5009660000,
+        "fee": 340000,
+        "change": 0
+      }
+    },
+    {
+      "name": "change that is not worth keeping",
+      "values": [
+        5010000000
+      ],
+      "target": 5000000000,
+      "script": 25,
+      "rate": 1000000,
+      "result": {
+        "inputs": [
+          5010000000
+        ],
+        "amount": 5000000000,
+        "fee": 10000000,
+        "change": 0
+      }
+    },
+    {
+      "name": "exactly enough",
+      "values": [
+        5000192000
+      ],
+      "target": 5000000000,
+      "script": 25,
+      "rate": 1000000,
+      "result": {
+        "inputs": [
+          5000192000
+        ],
+        "amount": 5000000000,
+        "fee": 192000,
+        "change": 0
+      }
+    },
+    {
+      "name": "one unit too little",
+      "values": [
+        5000191999
+      ],
+      "target": 5000000000,
+      "script": 25,
+      "rate": 1000000,
+      "result": null
+    }
+  ],
+  "plans": [
+    {
+      "name": "one input, with change",
+      "to": "DMM78DyiwEPzWmykiQQUFcPcUv13YPe2ZK",
+      "amount": "200000000",
+      "fee": "226000",
+      "inputs": [
+        {
+          "txid": "2ad367dc075e5b98fe1bf41a1e76d7fc358c55539ed6ad795d9850323aef5c6a",
+          "vout": 1,
+          "path": [
+            0,
+            0
+          ],
+          "value": "500000000",
+          "from": "0100000001158b928afe55dcb795a444c972f1240b4d80ecd650df519c0dcae793dc3d2e90000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac0065cd1d000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000"
+        }
+      ],
+      "change": [
+        1,
+        0
+      ],
+      "unsigned": "{\"tx\":\"02000000016a5cef3a3250985d79add69e53558c35fcd7761e1af41bfe985b5e07dc67d32a0100000000fdffffff0200c2eb0b000000001976a914b1c77e3103a1374d9d2a48618b71872eaa19e60e88ac3030de11000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000\",\"inputs\":[{\"path\":[0,0],\"from\":\"0100000001158b928afe55dcb795a444c972f1240b4d80ecd650df519c0dcae793dc3d2e90000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac0065cd1d000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000\"}],\"change\":[1,0]}",
+      "signed": "02000000016a5cef3a3250985d79add69e53558c35fcd7761e1af41bfe985b5e07dc67d32a010000006a4730440220528c0883d19d19d7f7981f5b9598cd927370981118585bb0a7192244d63050eb02205e98a81eea32af6247f9542400166ed592f745cdbbff8ec8c878c42ecd6242a20121027dab7eb956adba3606811dedc9596beb2ebf4b12732fa3841679440eda8ae459fdffffff0200c2eb0b000000001976a914b1c77e3103a1374d9d2a48618b71872eaa19e60e88ac3030de11000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000",
+      "hash": "4240227a87f2739aabb428ec18d9de18a64231c56052625a1aadc6e2a7742c32"
+    },
+    {
+      "name": "change comes first",
+      "to": "A2MPkzibRyp6rqSYd2eCeodvgHBVFFoDij",
+      "amount": "1234567890",
+      "fee": "226001",
+      "inputs": [
+        {
+          "txid": "3be231a605202f2b30dfe3fe3e2b326e652cc41777294c47e564b12620561cbc",
+          "vout": 1,
+          "path": [
+            0,
+            0
+          ],
+          "value": "90000000000",
+          "from": "01000000010a4e7fa0eace6f1cd807f4f38b7e17c4c1942f98e0d88af85b0c9e06e9127def000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac00046bf4140000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000"
+        }
+      ],
+      "change": [
+        0,
+        0
+      ],
+      "unsigned": "{\"tx\":\"0200000001bc1c562026b164e5474c297717c42c656e322b3efee3df302b2f2005a631e23b0100000000fdffffff025d8ed1aa140000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88acd20296490000000017a9146cc51a1e0e3329c27f10dbea0d0ccc98f90bf37a8700000000\",\"inputs\":[{\"path\":[0,0],\"from\":\"01000000010a4e7fa0eace6f1cd807f4f38b7e17c4c1942f98e0d88af85b0c9e06e9127def000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac00046bf4140000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000\"}],\"change\":[0,0]}",
+      "signed": "0200000001bc1c562026b164e5474c297717c42c656e322b3efee3df302b2f2005a631e23b010000006b48304502210089da6533904f7169a6ae142b64b040c350530cca1e8f90a32784548d104465eb02202dd2e24bec9808c6f415e89aa3221a72d1c41fd063c5d93f8ed1b9a03d69570c0121027dab7eb956adba3606811dedc9596beb2ebf4b12732fa3841679440eda8ae459fdffffff025d8ed1aa140000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88acd20296490000000017a9146cc51a1e0e3329c27f10dbea0d0ccc98f90bf37a8700000000",
+      "hash": "32ac1eb0759c034412d1d2afbeaf2f0cc7fbbb79af8895c4ee84b428d0022442"
+    },
+    {
+      "name": "three inputs",
+      "to": "DMM78DyiwEPzWmykiQQUFcPcUv13YPe2ZK",
+      "amount": "6000000000",
+      "fee": "226002",
+      "inputs": [
+        {
+          "txid": "013a2b0c5d4d53a706ce3b1cad31831145899af108e567bae8ad5c795502880c",
+          "vout": 1,
+          "path": [
+            0,
+            0
+          ],
+          "value": "1500000000",
+          "from": "0100000001c17bb195b56461557066d201c9365e1c38220b509338eb89a4859644589c0efb000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac002f6859000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000"
+        },
+        {
+          "txid": "090b757868961e1621ae5c475d0b4d5a65bf97b74e1f20990df2eb8290a95ead",
+          "vout": 1,
+          "path": [
+            0,
+            0
+          ],
+          "value": "3000000000",
+          "from": "0100000001afda271d134139a9e61a21e709f0550eaf06a422564ab5411e74cf4f0bebf232000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac005ed0b2000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000"
+        },
+        {
+          "txid": "706d1a24d6a1dee50d1212cd0cc5765574a200e621a75c0a5a21223218e3933c",
+          "vout": 0,
+          "path": [
+            0,
+            0
+          ],
+          "value": "2000000000",
+          "from": "01000000019f67e3bff05935518f3418d5883616dc817c0b703e64a776c12a34b9639394cb000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0100943577000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000"
+        }
+      ],
+      "change": [
+        1,
+        0
+      ],
+      "unsigned": "{\"tx\":\"02000000030c880255795cade8ba67e508f19a8945118331ad1c3bce06a7534d5d0c2b3a010100000000fdffffffad5ea99082ebf20d99201f4eb797bf655a4d0b5d475cae21161e966878750b090100000000fdffffff3c93e3183222215a0a5ca721e600a2745576c50ccd12120de5dea1d6241a6d700000000000fdffffff0200bca065010000001976a914b1c77e3103a1374d9d2a48618b71872eaa19e60e88ac2ef2c91d000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000\",\"inputs\":[{\"path\":[0,0],\"from\":\"0100000001c17bb195b56461557066d201c9365e1c38220b509338eb89a4859644589c0efb000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac002f6859000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000\"},{\"path\":[0,0],\"from\":\"0100000001afda271d134139a9e61a21e709f0550eaf06a422564ab5411e74cf4f0bebf232000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac005ed0b2000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000\"},{\"path\":[0,0],\"from\":\"01000000019f67e3bff05935518f3418d5883616dc817c0b703e64a776c12a34b9639394cb000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0100943577000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000\"}],\"change\":[1,0]}",
+      "signed": "02000000030c880255795cade8ba67e508f19a8945118331ad1c3bce06a7534d5d0c2b3a01010000006b483045022100dc8c9b8d6b805ee612f59304fb642db2547d01d357a5c1cee196554a993ab0c3022053b25116a75ebb07ade0b62de775e349f3bba13ce6746c618647cb5af08e9aef0121027dab7eb956adba3606811dedc9596beb2ebf4b12732fa3841679440eda8ae459fdffffffad5ea99082ebf20d99201f4eb797bf655a4d0b5d475cae21161e966878750b09010000006b483045022100c9789e57601778ad3e66ecf0409e0e5dc4fd79faeb086cc1ff5b9a502abdd63a022027e504684ffb63a0aee98d5e4517697f492f692562d1f36b40361fa3aec7d4800121027dab7eb956adba3606811dedc9596beb2ebf4b12732fa3841679440eda8ae459fdffffff3c93e3183222215a0a5ca721e600a2745576c50ccd12120de5dea1d6241a6d70000000006a47304402200d5578cacabd9a73ec9a8f875981eeeca17306357aa243a74d42554c5df1fb020220130b5c3082c88c551fc07afecc2e12b3ee2346eecaac406b2fd60a99457a58480121027dab7eb956adba3606811dedc9596beb2ebf4b12732fa3841679440eda8ae459fdffffff0200bca065010000001976a914b1c77e3103a1374d9d2a48618b71872eaa19e60e88ac2ef2c91d000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000",
+      "hash": "7fae655c8d9bfc402a62ca2c1cf58f126323617bbb73c766cfcb560faea282e8"
+    },
+    {
+      "name": "no change",
+      "to": "DMM78DyiwEPzWmykiQQUFcPcUv13YPe2ZK",
+      "amount": "999000000",
+      "fee": "1000000",
+      "inputs": [
+        {
+          "txid": "8492c9683eef191102dc5ce42e00cf3f40e3221789b1be1b9942705f48a7e7f5",
+          "vout": 1,
+          "path": [
+            0,
+            0
+          ],
+          "value": "1000000000",
+          "from": "01000000019628660b39d6221588ccfeb2dd51b0f0f9de955f96643af6565ef6c1bc22dae8000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac00ca9a3b000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000"
+        }
+      ],
+      "change": null,
+      "unsigned": "{\"tx\":\"0200000001f5e7a7485f7042991bbeb1891722e3403fcf002ee45cdc021119ef3e68c992840100000000fdffffff01c0878b3b000000001976a914b1c77e3103a1374d9d2a48618b71872eaa19e60e88ac00000000\",\"inputs\":[{\"path\":[0,0],\"from\":\"01000000019628660b39d6221588ccfeb2dd51b0f0f9de955f96643af6565ef6c1bc22dae8000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac00ca9a3b000000001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000\"}],\"change\":null}",
+      "signed": "0200000001f5e7a7485f7042991bbeb1891722e3403fcf002ee45cdc021119ef3e68c99284010000006b48304502210082c41c8b60b18f6204e9cb72e96d32e104b62a19027ce6f10bbd647d430c4b610220259e0bb76544ec3fafd2884277ce4423f3fa5261bf790a3570338c112665edd10121027dab7eb956adba3606811dedc9596beb2ebf4b12732fa3841679440eda8ae459fdffffff01c0878b3b000000001976a914b1c77e3103a1374d9d2a48618b71872eaa19e60e88ac00000000",
+      "hash": "89992eb06e618a0c771251e10e86f544277dbfcdb6e07b5149bcf913eebe6ccc"
+    },
+    {
+      "name": "more than fits into 53 bits",
+      "to": "A2MPkzibRyp6rqSYd2eCeodvgHBVFFoDij",
+      "amount": "9800000000000000",
+      "fee": "226004",
+      "inputs": [
+        {
+          "txid": "a2dee6174c60564c8a0318c760270961b37b8c5e11320aa93ed32a5c6f88b9f0",
+          "vout": 1,
+          "path": [
+            0,
+            0
+          ],
+          "value": "9900000000000000",
+          "from": "0100000001bd6f6ba5ef12260dec22bade07902f3110164a713823a84c01b94636926c8754000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac00c0465fff2b23001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000"
+        }
+      ],
+      "change": [
+        1,
+        0
+      ],
+      "unsigned": "{\"tx\":\"0200000001f0b9886f5c2ad33ea90a32115e8c7bb361092760c718038a4c56604c17e6dea20100000000fdffffff020080cc4e0cd1220017a9146cc51a1e0e3329c27f10dbea0d0ccc98f90bf37a872ccd7610f35a00001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000\",\"inputs\":[{\"path\":[0,0],\"from\":\"0100000001bd6f6ba5ef12260dec22bade07902f3110164a713823a84c01b94636926c8754000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac00c0465fff2b23001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000\"}],\"change\":[1,0]}",
+      "signed": "0200000001f0b9886f5c2ad33ea90a32115e8c7bb361092760c718038a4c56604c17e6dea2010000006b4830450221008659602f0fb31501d03f4de914e5d38d065e72f78204bb59aa0e296caeb2e49d0220013e68d3d53d48bf7a1857be4bc37abde4468672a6a1ecd585c2c1eb878713fc0121027dab7eb956adba3606811dedc9596beb2ebf4b12732fa3841679440eda8ae459fdffffff020080cc4e0cd1220017a9146cc51a1e0e3329c27f10dbea0d0ccc98f90bf37a872ccd7610f35a00001976a914f0d2655542df07afa54e703ae8bd6eb98710ca9a88ac00000000",
+      "hash": "9d1d44366919b72affdc9c9b0f851c0b9886d3dd4910b57ef2a3d80d6644ac5b"
+    }
+  ]
+}

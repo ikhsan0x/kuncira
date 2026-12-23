@@ -4,7 +4,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 
-/** The Bitcoin or Litecoin test node of the web app, which checks every transaction itself. Every wallet of a test starts with an empty one. */
+/** The Bitcoin, Litecoin or Dogecoin test node of the web app, which checks every transaction itself. Every wallet of a test starts with an empty one. */
 class BitcoinNode(private val id: String) {
     private var fresh = true
     private fun open(path: String) = URI("http://127.0.0.1:${portOf(id)}$path").toURL().openConnection() as HttpURLConnection

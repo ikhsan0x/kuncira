@@ -173,7 +173,7 @@ internal class SolanaChain(private val network: Network, private val rpc: Solana
         return if (expires != null && height > expires + 150) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
     }
 
-    override suspend fun history(owner: Address, custom: List<Token>): HistoryPage =
+    override suspend fun history(owner: Address, custom: List<Token>, stored: (String) -> Boolean): HistoryPage =
         readSolanaHistory(each, network, owner, (network.tokens + custom).associateBy { tokenAccount(owner.text, it.address, it.runner) })
 
     private companion object {

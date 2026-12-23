@@ -723,6 +723,43 @@
       "etherscanFree": false
     },
     {
+      "id": "dogecoin",
+      "family": "dogecoin",
+      "chainId": 741693073,
+      "name": "Dogecoin",
+      "testnet": false,
+      "genesis": "1a91e3dace36e2be3bf030a65679fe821aa1d6ef92e7c9902eb318182c355691",
+      "native": {
+        "name": "Dogecoin",
+        "symbol": "DOGE",
+        "decimals": 8,
+        "usdFeed": {
+          "network": "bnb",
+          "address": "0x3AB0A0d137D4F946fBB19eecc6e92E64660231C8",
+          "description": "DOGE / USD",
+          "maxAgeSeconds": 7200
+        }
+      },
+      "rpc": [
+        "https://dogecoin.drpc.org",
+        "https://api.blockcypher.com/v1/doge/main"
+      ],
+      "history": [
+        "https://sochain.com/api/v3",
+        "https://api.blockcypher.com/v1/doge/main"
+      ],
+      "keepsHistory": true,
+      "pace": 15,
+      "explorer": {
+        "name": "SoChain",
+        "address": "https://sochain.com/doge/address/{address}",
+        "transaction": "https://sochain.com/doge/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [],
+      "etherscanFree": false
+    },
+    {
       "id": "ton",
       "family": "ton",
       "chainId": 4294967057,
@@ -898,6 +935,36 @@
         "name": "mempool.space",
         "address": "https://mempool.space/testnet4/address/{address}",
         "transaction": "https://mempool.space/testnet4/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [],
+      "etherscanFree": false
+    },
+    {
+      "id": "dogecoin-testnet",
+      "family": "dogecoin-testnet",
+      "chainId": 1934644638,
+      "name": "Dogecoin Testnet",
+      "testnet": true,
+      "genesis": "bb0a78264637406b6360aad926284d544d7049f45189db5664f3c4d07350559e",
+      "native": {
+        "name": "Dogecoin",
+        "symbol": "DOGE",
+        "decimals": 8,
+        "usdFeed": null
+      },
+      "rpc": [
+        "https://dogecoin-testnet.drpc.org"
+      ],
+      "history": [
+        "https://sochain.com/api/v3"
+      ],
+      "keepsHistory": true,
+      "pace": 15,
+      "explorer": {
+        "name": "SoChain",
+        "address": "https://sochain.com/dogetest/address/{address}",
+        "transaction": "https://sochain.com/dogetest/tx/{hash}"
       },
       "l1FeeOracle": null,
       "tokens": [],

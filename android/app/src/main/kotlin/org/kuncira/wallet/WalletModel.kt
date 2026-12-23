@@ -251,9 +251,12 @@ class WalletModel(
             val (evm, others) = networks.partition { it.family == Family.EVM }
             coroutineScope {
                 for (network in others) launch {
-                    val page = try { chain(network).history(ownerOn(network), customTokens(network)) } catch (e: CancellationException) { throw e } catch (_: Exception) { HistoryPage(emptyList(), 0, HistoryProblem.OFFLINE) }
+                    val owner = ownerOn(network)
+                    val stored = data.seen[owner.text].orEmpty().map { it.hash }.toSet()
+                    val page = try { chain(network).history(owner, customTokens(network)) { it in stored } } catch (e: CancellationException) { throw e } catch (_: Exception) { HistoryPage(emptyList(), 0, HistoryProblem.OFFLINE) }
                     if (page != null) add(network, page)
-                    if (network.shortHistory && !page?.items.isNullOrEmpty()) remember(ownerOn(network).text, page.items)
+                    // Only what is final, because the rest can still change or disappear.
+                    if (network.shortHistory || network.keepsHistory) remember(owner.text, page?.items.orEmpty().filter { it.status != Status.PENDING })
                 }
                 // One network after another: the free plan allows only a few calls per second.
                 if (key.isNotEmpty()) for (network in evm) {

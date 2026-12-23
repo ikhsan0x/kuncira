@@ -4,36 +4,26 @@ import java.io.IOException
 import java.math.BigInteger
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.ceil
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.kuncira.core.Address
 import org.kuncira.core.Chain
-import org.kuncira.core.Direction
 import org.kuncira.core.FoundToken
-import org.kuncira.core.HistoryItem
 import org.kuncira.core.HistoryPage
 import org.kuncira.core.HistoryProblem
 import org.kuncira.core.Holding
-import org.kuncira.core.HttpException
 import org.kuncira.core.Network
 import org.kuncira.core.Outcome
 import org.kuncira.core.Prepared
-import org.kuncira.core.RefusedException
 import org.kuncira.core.SendOptions
 import org.kuncira.core.Servers
 import org.kuncira.core.Signed
 import org.kuncira.core.Speed
-import org.kuncira.core.Status
 import org.kuncira.core.Token
-import org.kuncira.core.Transfer
-import org.kuncira.core.TransferException
-import org.kuncira.core.TransferException.Problem
 
 /** One network of Bitcoin's kind, through the interface of block explorers. */
 internal class BitcoinChain(private val coin: Coin, private val network: Network, private val servers: Servers, private val flip: () -> Boolean = SecureRandom()::nextBoolean) : Chain {
@@ -66,90 +56,30 @@ internal class BitcoinChain(private val coin: Coin, private val network: Network
 
     private suspend fun rate(speed: Speed): Long = servers.talk { server ->
         val (blocks, floor) = coin.speeds.getValue(speed)
-        val rate = Explorer.of(server).rate(blocks).takeIf { it > 0 && it * 1000 <= MAX_RATE } ?: throw IOException("The fee could not be read")
+        val rate = Explorer.of(server).rate(blocks).takeIf { it > 0 && it * 1000 <= coin.most } ?: throw IOException("The fee could not be read")
         maxOf(ceil(rate * 1000).toLong(), floor)
     }
 
     override suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?, options: SendOptions): Prepared = coroutineScope {
-        fun fail(problem: Problem, least: Long? = null): Nothing = throw TransferException(problem, least?.let(BigInteger::valueOf))
-        if (amount != null && amount.signum() <= 0) fail(Problem.AMOUNT)
-        if (amount != null && amount > holding.balance) fail(Problem.BALANCE)
+        Compose.checkAmount(amount, holding.balance)
         val account = async { ledger(from, 5000) }
-        val price = async { rate(options.speed) }
-        val rate = price.await()
+        val rate = async { rate(options.speed) }
         // A server may not know yet what this wallet sent a moment ago, and then its coins would look free.
         val ledger = account.await().let { known -> known.with(options.pending.filter { it !in known.txs }.map { id -> async { servers.every { Explorer.of(it).one(id) }.mapNotNull { it.getOrNull() } } }.awaitAll().flatten()) }
-        val script = checkNotNull(coin.scriptOf(to.text))
-        val least = Selection.dust(coin, script)
-        if (amount != null && amount < BigInteger.valueOf(least)) fail(Problem.MIN_SEND, least)
-
-        val (settled, waiting) = ledger.coins().partition { it.settled }
-        val choice = Selection.choose(coin, settled, { it.value }, amount?.toLong(), script.size, rate) ?: fail(if (waiting.isNotEmpty()) Problem.WAITING else Problem.GAS)
-        if (choice.amount < least) fail(Problem.MIN_SEND, least)
-
-        val chosen = choice.inputs.sortedWith(compareBy({ it.txid }, { it.vout }))
-        val ids = ConcurrentLinkedQueue(chosen.map { it.txid }.distinct())
-        // Free servers limit how much can be asked at once.
-        coroutineScope { repeat(4) { launch { while (true) earlier(ids.poll() ?: break) } } }
-        val inputs = chosen.map { Plan.Coin(it.txid, it.vout, it.spot, earlier(it.txid)) }
-        val index = ledger.next[1]
-        val pay = Plan.Output(script, choice.amount)
-        val back = if (choice.change > 0) Plan.Output(Account.of(coin, from).script(Spot(1, index)), choice.change) else null
-        // The order of the outputs must not tell which one is the change.
-        val swap = back != null && flip()
-        val unsigned = Plan.write(inputs, if (swap) listOf(back, pay) else listOfNotNull(pay, back), back?.let { listOf(if (swap) 0 else 1, index) })
-        val read = Plan.read(coin, from, unsigned)
-        check(read.to == to && read.amount == choice.amount && read.fee == choice.fee && (amount == null || read.amount == amount.toLong())) { "The transaction does not match the request" }
-        Prepared(
-            unsigned, Transfer(to, Holding.NATIVE, BigInteger.valueOf(read.amount)), BigInteger.valueOf(read.fee), stale = System.currentTimeMillis() + LIFETIME,
-            notes = if (amount == null && waiting.isNotEmpty()) listOf(Prepared.Note.WAITING) else emptyList(),
-        )
+        Compose.transfer(coin, from, to, amount, rate.await(), ledger.coins(), ledger.next[1], ::earlier, flip)
     }
 
-    override suspend fun broadcast(signed: Signed) {
-        val verdicts = servers.every { Explorer.of(it).send(signed.text) }.map { answer ->
-            val error = answer.exceptionOrNull()
-            val reason = (error as? HttpException)?.takeIf { it.code == 400 }?.let { REFUSAL.find(it.body)?.value }
-            if (reason == null) error else if (Regex("already|known", RegexOption.IGNORE_CASE).containsMatchIn(reason)) null else RefusedException(reason.take(160))
-        }
-        // Servers can fall behind, so one that took it settles the matter.
-        if (null !in verdicts) throw verdicts.find { it !is RefusedException } ?: verdicts.first()!!
-    }
+    override suspend fun broadcast(signed: Signed) = Compose.settle(servers.every { Explorer.of(it).send(signed.text) })
 
     override suspend fun outcome(hash: String, time: Long, expires: Long?, owner: Address?): Outcome {
         val answers = servers.every { Explorer.of(it).one(hash) }
         answers.firstNotNullOfOrNull { a -> a.getOrNull()?.takeIf { it.confirmed } }?.let { return Outcome.Done(true, BigInteger.valueOf(it.fee)) }
         val unknown = answers.all { it.isSuccess && it.getOrNull() == null }
-        return if (unknown && System.currentTimeMillis() > time + PATIENCE) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
+        return if (unknown && System.currentTimeMillis() > time + Compose.PATIENCE) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
     }
 
-    override suspend fun history(owner: Address, custom: List<Token>): HistoryPage {
+    override suspend fun history(owner: Address, custom: List<Token>, stored: (String) -> Boolean): HistoryPage {
         val ledger = try { ledger(owner, 30_000) } catch (_: IOException) { return HistoryPage(emptyList(), 0, HistoryProblem.OFFLINE) }
-        var hidden = 0
-        val items = ledger.newest().mapNotNull { t ->
-            val mine = t.outputs.filter { it.address in ledger.spots }
-            val others = t.outputs.filter { it.address.isNotEmpty() && it.address !in ledger.spots }
-            val paid = t.inputs.any { it.address in ledger.spots }
-            val got = mine.sumOf { it.value }
-            if (!paid && got < coin.smallest) { hidden++; return@mapNotNull null }
-            val direction = if (!paid) Direction.IN else if (others.isNotEmpty()) Direction.OUT else Direction.SELF
-            val other = when (direction) { Direction.OUT -> others.first().address; Direction.IN -> t.inputs.find { it.address.isNotEmpty() }?.address; Direction.SELF -> null }
-            HistoryItem(
-                t.id, network.id, direction, other ?: mine.firstOrNull()?.address.orEmpty(), Holding.NATIVE, network.native.symbol, network.native.decimals, (if (direction == Direction.OUT) others.sumOf { it.value } else got).toString(),
-                if (t.confirmed) t.time else System.currentTimeMillis(), if (t.confirmed) Status.SUCCESS else Status.PENDING, if (paid) t.fee.toString() else null,
-            )
-        }
-        return HistoryPage(items.take(200), hidden)
-    }
-
-    private companion object {
-        /** The review is prepared again after this time, because fees move. */
-        const val LIFETIME = 10 * 60_000L
-        /** Nodes forget a transaction that waits this long. Before that, one that no server knows may still arrive. */
-        const val PATIENCE = 14 * 24 * 3_600_000L
-        /** Above any fee that was ever needed. A server that asks for more is broken or dishonest. */
-        const val MAX_RATE = 3_000_000
-        /** What Bitcoin Core answers when it will not take a transaction. */
-        val REFUSAL = Regex("-2[2567]\\b.*")
+        return Compose.history(coin, network, ledger.newest()) { it in ledger.spots }
     }
 }

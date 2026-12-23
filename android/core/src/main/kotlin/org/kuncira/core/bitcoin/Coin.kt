@@ -11,7 +11,7 @@ import org.kuncira.core.AddressCheck.Problem
 import org.kuncira.core.Family
 import org.kuncira.core.Speed
 
-/** What differs between Bitcoin and the networks that work like it. [type] is the number in the path of the keys: m/84'/type'/account'. */
+/** What differs between Bitcoin and the networks that work like it. [type] is the number in the path of the keys: m/84'/type'/account', or m/44'/type'/account'/0/0 when an account is one address. */
 internal class Coin(
     val family: Family, val label: String, val start: String, val type: Int, val hrp: String, val pubKeyHash: Int, val scriptHash: Int,
     /** The name in payment links. */
@@ -20,12 +20,22 @@ internal class Coin(
     val minutes: Double = 10.0,
     /** For each speed: the number of blocks to aim for, and the least fee in thousandths of the smallest unit for each virtual byte. */
     val speeds: Map<Speed, Pair<Int, Long>> = mapOf(Speed.SLOW to (144 to 200L), Speed.NORMAL to (6 to 500L), Speed.FAST to (2 to 1000L)),
+    /** Above any fee that was ever needed, in the same unit. A server that asks for more is broken or dishonest. */
+    val most: Long = 3_000_000,
     /** Nodes do not pass on outputs that are smaller than this for each byte that it takes to make and spend them. */
     val dust: Long = 3,
+    /** The least that can be sent, where that does not depend on the address. */
+    val least: Long? = null,
     /** Anything smaller is not worth its fee, and is often sent only to follow an account. It must not be below the limit for change. */
     val smallest: Long = 1000,
+    /** An account is a single address of the oldest kind, and its transactions have no witnesses. */
+    val legacy: Boolean = false,
 ) {
     val starts: List<String> = start.split(", ")
+    /** Weights in quarters of a virtual byte: of a transaction, of an input with the largest signature that can occur, and of the change. */
+    val frame = if (legacy) 40L else 42
+    val input = if (legacy) 592L else 272
+    val back = if (legacy) 136L else 124
 }
 internal val BITCOIN = Coin(Family.BITCOIN, "Bitcoin", "bc1, 1, 3", 0, "bc", 0x00, 0x05)
 internal val TESTNET = Coin(Family.BITCOIN_TESTNET, "Bitcoin Testnet", "tb1, m, n, 2", 1, "tb", 0x6f, 0xc4)
@@ -35,8 +45,20 @@ internal val LITECOIN = Coin(
     minutes = 2.5, speeds = mapOf(Speed.SLOW to (24 to 1000L), Speed.NORMAL to (6 to 1500L), Speed.FAST to (2 to 2500L)), dust = 30, smallest = 3000,
 )
 
+/** A thousand bytes cost at least 0.01 DOGE, as Dogecoin Core recommends. Outputs below that sum would need a higher fee. */
+private fun doge(family: Family, label: String, start: String, type: Int, pubKeyHash: Int, scriptHash: Int) = Coin(
+    family, label, start, type, "", pubKeyHash, scriptHash, "dogecoin",
+    minutes = 1.0, speeds = mapOf(Speed.SLOW to (20 to 1_000_000L), Speed.NORMAL to (5 to 2_000_000L), Speed.FAST to (2 to 5_000_000L)), most = 500_000_000, dust = 0, least = 1_000_000, smallest = 10_000_000, legacy = true,
+)
+internal val DOGECOIN = doge(Family.DOGECOIN, "Dogecoin", "D, A, 9", 3, 0x1e, 0x16)
+internal val DOGECOIN_TESTNET = doge(Family.DOGECOIN_TESTNET, "Dogecoin Testnet", "n, 2", 1, 0x71, 0xc4)
+
 /** Receiving addresses are on branch 0, and change comes back on branch 1. */
 internal data class Spot(val branch: Int, val index: Int)
+
+/** The scripts that belong to an account. */
+internal fun Coin.script(owner: Address, spot: Spot): ByteArray =
+    if (!legacy) Account.of(this, owner).script(spot) else { check(spot == Spot(0, 0)) { "Another account" }; checkNotNull(scriptOf(owner.text)) }
 
 /** An account is its extended public key, which finds every address and can spend nothing. */
 internal class Account private constructor(private val coin: Coin, text: String) {
@@ -66,7 +88,7 @@ private const val BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrst
 
 /** The output script of an address, or null when this is no address of the coin. Newer kinds are refused until the wallet knows what they mean. */
 internal fun Coin.scriptOf(text: String): ByteArray? = runCatching {
-    if (text.startsWith("${hrp}1")) {
+    if (hrp.isNotEmpty() && text.startsWith("${hrp}1")) {
         val (prefix, words, encoding) = Bech32.decode(text, false)
         val (version, program) = words[0] to Bech32.five2eight(words, 1)
         val fits = if (version.toInt() == 0) program.size in setOf(20, 32) && encoding == Bech32.Encoding.Bech32 else version.toInt() == 1 && program.size == 32 && encoding == Bech32.Encoding.Bech32m
@@ -97,7 +119,7 @@ internal fun Coin.addressOf(script: ByteArray): String? {
 
 internal fun Coin.check(input: String): AddressCheck {
     var text = input.trim()
-    val modern = text.lowercase().startsWith("${hrp}1")
+    val modern = hrp.isNotEmpty() && text.lowercase().startsWith("${hrp}1")
     // Codes often hold these addresses in capitals, because that makes the code smaller. A mix is always a mistake.
     if (modern && text == text.uppercase()) text = text.lowercase()
     val starts = starts.any { text.startsWith(it) }

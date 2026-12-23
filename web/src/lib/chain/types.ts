@@ -73,7 +73,7 @@ export interface Chain {
   /** TON finds a transfer only among those of its `owner`. With `expires`, a transaction that never arrived counts as failed some time after that moment. */
   outcome(sent: Pick<HistoryItem, 'hash' | 'time' | 'expires'> & { owner?: Owner }): Promise<Outcome>
   /** Transfers of this address, for families that need no Etherscan. */
-  history?(owner: Owner, custom: Token[]): Promise<HistoryPage>
+  history?(owner: Owner, custom: Token[], stored?: (hash: string) => boolean): Promise<HistoryPage>
   /** Reads Chainlink price feeds on this network. A feed without a fresh price gives null. */
   prices?(feeds: Feed[]): Promise<(bigint | null)[]>
 }

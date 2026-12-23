@@ -76,7 +76,7 @@ const nodeOf = (mnemonic, type, account) => bip32.fromSeed(mnemonicToSeedSync(mn
 const pay = (node, [branch, index], network) => payments.p2wpkh({ pubkey: node.derive(branch).derive(index).publicKey, network })
 
 /** An earlier transaction that pays these scripts, from a coin that never existed. */
-function earlier(outputs, salt) {
+export function earlier(outputs, salt) {
   const tx = new Transaction()
   tx.addInput(createHash('sha256').update(`kuncira ${salt}`).digest(), 0, 0xffffffff, scripts.compile([Buffer.alloc(71, 1), Buffer.alloc(33, 2)]))
   for (const [script, value] of outputs) tx.addOutput(script, BigInt(value))
@@ -85,9 +85,9 @@ function earlier(outputs, salt) {
 }
 
 /** The rules of web/src/lib/chain/bitcoin/select.ts, written a second time. */
-function choose(smallest, values, target, size, rate) {
-  const fee = (n, change) => { const weight = 42 + 272 * n + 36 + 4 * size + (change ? 36 + 88 : 0); return Math.ceil((weight * rate) / 4000) }
-  const cost = Math.floor((272 * rate) / 4000)
+export function choose(smallest, values, target, size, rate, [frame, input, back] = [42, 272, 124]) {
+  const fee = (n, change) => { const weight = frame + input * n + 36 + 4 * size + (change ? back : 0); return Math.ceil((weight * rate) / 4000) }
+  const cost = Math.floor((input * rate) / 4000)
   const useful = values.filter((v) => v >= smallest && v > cost).sort((a, b) => b - a)
   const sum = (l) => l.reduce((a, b) => a + b, 0)
   if (target === 'all') return useful.length && sum(useful) > fee(useful.length) ? { inputs: useful, amount: sum(useful) - fee(useful.length), fee: fee(useful.length), change: 0 } : null

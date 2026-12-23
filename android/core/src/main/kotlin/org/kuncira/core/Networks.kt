@@ -15,6 +15,8 @@ enum class Family {
     @SerialName("bitcoin") BITCOIN,
     @SerialName("bitcoin-testnet") BITCOIN_TESTNET,
     @SerialName("litecoin") LITECOIN,
+    @SerialName("dogecoin") DOGECOIN,
+    @SerialName("dogecoin-testnet") DOGECOIN_TESTNET,
     @SerialName("ton") TON,
     @SerialName("ton-testnet") TON_TESTNET,
 }
@@ -41,9 +43,11 @@ data class Network(
     val history: List<String> = emptyList(),
     /** True when those servers keep only the last days. */
     val shortHistory: Boolean = false,
+    /** True when the app stores what it has seen, so that every transaction is asked for only once. */
+    val keepsHistory: Boolean = false,
     /** Seconds between two questions about a transaction that waits, when blocks are slow. */
     val pace: Long = 0,
-    /** The first block, which proves which network of Solana, Bitcoin, Litecoin or TON a server is on. */
+    /** The first block, which proves which network of Solana, Bitcoin, Litecoin, Dogecoin or TON a server is on. */
     val genesis: String? = null,
 ) {
     fun transactionUrl(hash: String) = explorer.transaction.replace("{hash}", hash)

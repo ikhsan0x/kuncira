@@ -184,9 +184,11 @@ class App {
     await Promise.all([etherscan(), ...this.networks.filter((n) => n.family !== 'evm').map(async (network) => {
       try {
         const from = this.ownerOn(network)
-        const page = await (await this.chain(network)).history?.(from, this.customTokens(network))
+        const page = await (await this.chain(network)).history?.(from, this.customTokens(network), (hash) => !!this.data.seen[from]?.some((i) => i.hash === hash))
         if (page) add(network, page)
-        if (page?.items.length && network.shortHistory && current()) { this.data.seen[from] = mergeHistory(page.items, this.data.seen[from] ?? []).slice(0, 500); void this.save() }
+        // Only what is final, because the rest can still change or disappear.
+        const final = network.shortHistory || network.keepsHistory ? page?.items.filter((i) => i.status !== 'pending') : []
+        if (final?.length && current()) { this.data.seen[from] = mergeHistory(final, this.data.seen[from] ?? []).slice(0, 500); void this.save() }
       } catch { add(network, { items: [], hidden: 0, problem: 'offline' }) }
     })])
     if (current()) this.loadingHistory = false

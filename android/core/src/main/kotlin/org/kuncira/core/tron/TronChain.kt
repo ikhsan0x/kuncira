@@ -158,7 +158,7 @@ internal class TronChain(private val network: Network, private val servers: Serv
         return if (head != null && head > BigInteger.valueOf(end)) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
     }
 
-    override suspend fun history(owner: Address, custom: List<Token>): HistoryPage? = history?.let { readTronHistory(it, network, owner, custom) }
+    override suspend fun history(owner: Address, custom: List<Token>, stored: (String) -> Boolean): HistoryPage? = history?.let { readTronHistory(it, network, owner, custom) }
 
     private companion object {
         /** Long enough to check an address with care. A transaction that never arrived is given up some time after that. */

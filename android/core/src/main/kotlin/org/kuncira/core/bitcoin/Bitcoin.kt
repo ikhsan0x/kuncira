@@ -35,7 +35,7 @@ internal class BitcoinKind(private val coin: Coin) : ChainKind {
     override fun sign(seed: ByteArray, account: Int, from: Address, unsigned: ByteArray): Signed {
         val node = node(seed, account)
         check(node.owner() == from) { "Another account" }
-        return Plan.sign(Plan.read(coin, from, unsigned)) { node.derivePrivateKey(it.branch.toLong()).key(it.index) }
+        return Plan.sign(coin, Plan.read(coin, from, unsigned)) { node.derivePrivateKey(it.branch.toLong()).key(it.index) }
     }
 
     override fun open(network: Network, url: String?, http: Http): Chain = BitcoinChain(coin, network, Servers(http, url?.let(::listOf) ?: network.rpc) { _, server ->

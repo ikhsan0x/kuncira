@@ -9,6 +9,8 @@ import org.kuncira.core.bitcoin.Account
 import org.kuncira.core.bitcoin.Bitcoin
 import org.kuncira.core.bitcoin.BitcoinTestnet
 import org.kuncira.core.bitcoin.Litecoin
+import org.kuncira.core.dogecoin.Dogecoin
+import org.kuncira.core.dogecoin.DogecoinTestnet
 import org.kuncira.core.evm.Evm
 import org.kuncira.core.solana.Solana
 import org.kuncira.core.ton.Ton
@@ -93,8 +95,8 @@ interface Chain {
     suspend fun broadcast(signed: Signed)
     /** [time] is when it was sent. With [expires], a transaction that never arrived counts as failed some time after that moment. TON finds a transfer only among those of its [owner]. */
     suspend fun outcome(hash: String, time: Long = System.currentTimeMillis(), expires: Long? = null, owner: Owner? = null): Outcome
-    /** Transfers of this address, for families that need no Etherscan. */
-    suspend fun history(owner: Owner, custom: List<Token>): HistoryPage? = null
+    /** Transfers of this address, for families that need no Etherscan. Some leave out what is [stored] already. */
+    suspend fun history(owner: Owner, custom: List<Token>, stored: (String) -> Boolean = { false }): HistoryPage? = null
     /** Reads Chainlink price feeds on this network. A feed without a fresh price gives null. */
     suspend fun prices(feeds: List<Feed>): List<BigInteger?> = feeds.map { null }
 }
@@ -133,6 +135,8 @@ val Family.kind: ChainKind get() = when (this) {
     Family.BITCOIN -> Bitcoin
     Family.BITCOIN_TESTNET -> BitcoinTestnet
     Family.LITECOIN -> Litecoin
+    Family.DOGECOIN -> Dogecoin
+    Family.DOGECOIN_TESTNET -> DogecoinTestnet
     Family.TON -> Ton
     Family.TON_TESTNET -> TonTestnet
 }

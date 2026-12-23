@@ -134,7 +134,7 @@ internal class TonChain(private val net: TonNet, private val network: Network, p
         return Outcome.Done(passed, cost + sent.value + (back?.fee ?: BigInteger.ZERO) - (back?.into?.value ?: BigInteger.ZERO))
     }
 
-    override suspend fun history(owner: Address, custom: List<Token>): HistoryPage = try {
+    override suspend fun history(owner: Address, custom: List<Token>, stored: (String) -> Boolean): HistoryPage = try {
         coroutineScope {
             val me = owner.account
             val tokens = network.tokens + custom
