@@ -10,6 +10,10 @@
   "devDependencies": {
     "@scure/bip32": "2.5.0",
     "@scure/bip39": "2.5.0",
+    "@solana-program/compute-budget": "0.20.0",
+    "@solana-program/system": "0.16.0",
+    "@solana-program/token": "0.19.0",
+    "@solana/kit": "8.7.0",
     "@trustwallet/wallet-core": "4.11.2",
     "ethers": "6.18.0",
     "tronweb": "6.5.2",

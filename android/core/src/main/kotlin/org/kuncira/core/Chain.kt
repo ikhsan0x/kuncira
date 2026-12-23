@@ -6,6 +6,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import org.kuncira.core.evm.Evm
+import org.kuncira.core.solana.Solana
 import org.kuncira.core.tron.Tron
 
 /** A coin on a network, with what the user has of it. A null [token] means the network's own coin. */
@@ -21,11 +22,13 @@ data class Holding(val network: Network, val token: Token?, val balance: BigInte
 }
 
 data class FoundToken(val token: Token, val warning: Warning) {
-    enum class Warning { NONE, KNOWN, IMPOSTOR }
+    /** Unsupported tokens take a part of every transfer, or limit who can move them. */
+    enum class Warning { NONE, KNOWN, IMPOSTOR, UNSUPPORTED }
 }
 
-class TransferException(val problem: Problem) : Exception(problem.name) {
-    enum class Problem { TOKEN_CONTRACT, AMOUNT, BALANCE, GAS, REJECTED, EXPIRED, SELF, CONTRACT }
+/** [least] is the smallest amount that the network allows, for the problems that start with MIN. */
+class TransferException(val problem: Problem, val least: java.math.BigInteger? = null) : Exception(problem.name) {
+    enum class Problem { TOKEN_CONTRACT, AMOUNT, BALANCE, GAS, REJECTED, EXPIRED, SELF, CONTRACT, INVALID, FROZEN, MIN_NEW, MIN_LEFT }
 }
 
 /** What a transaction does, read from its bytes. The confirmation screen shows only this. */
@@ -35,14 +38,14 @@ class Prepared(
     val unsigned: ByteArray, val transfer: Transfer,
     /** In the smallest unit of the network's own coin. */
     val maxFee: BigInteger,
-    /** The network's time in milliseconds, read from the bytes. After it the network refuses the transaction. */
+    /** When the network stops accepting the transaction, by its own clock: milliseconds on TRON, the number of a block on Solana. */
     val expires: Long? = null,
     /** This device's time after which the review is too old, so that a wrong clock on either side does no harm. */
     val stale: Long? = null,
-    val note: Note? = null,
+    val notes: List<Note> = emptyList(),
 ) {
-    /** Why the fee is higher than usual: the recipient's address is new on this network, or never held this token. */
-    enum class Note { ACTIVATION, FIRST_TOKEN }
+    /** What the user should know about the recipient. The first three explain why the fee is higher than usual. */
+    enum class Note { ACTIVATION, FIRST_TOKEN, TOKEN_ACCOUNT, UNUSED }
 }
 
 /** [text] is what the network's server accepts, and [hash] is the transaction's ID. */
@@ -66,10 +69,14 @@ interface Chain {
     suspend fun lookup(contract: Address): FoundToken?
     /** Builds a transfer on this device, and reads it back from its bytes. A null [amount] sends everything. */
     suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?): Prepared
+    /** True on networks where a transaction is valid for less than a minute, so that [renew] is needed right before signing. */
+    val renews: Boolean get() = false
+    /** Refers to a newer block. Nothing else changes. */
+    suspend fun renew(prepared: Prepared): Prepared = prepared
     /** Throws [RefusedException] when the transaction can never arrive. */
     suspend fun broadcast(signed: Signed)
-    /** With [expires], a transaction that never arrived counts as failed some time after that moment. */
-    suspend fun outcome(hash: String, expires: Long? = null): Outcome
+    /** [time] is when it was sent. With [expires], a transaction that never arrived counts as failed some time after that moment. */
+    suspend fun outcome(hash: String, time: Long = System.currentTimeMillis(), expires: Long? = null): Outcome
     /** Transfers of this address, for families that need no Etherscan. */
     suspend fun history(owner: Address, custom: List<Token>): HistoryPage? = null
     /** Reads Chainlink price feeds on this network. A feed without a fresh price gives null. */
@@ -94,6 +101,7 @@ interface ChainKind {
 val Family.kind: ChainKind get() = when (this) {
     Family.EVM -> Evm
     Family.TRON -> Tron
+    Family.SOLANA -> Solana
 }
 /** The kind of network that an address belongs to, when it is not this one. */
 fun Network.otherKind(text: String): ChainKind? = Family.entries.filter { it != family }.map { it.kind }.find { it.check(text) is AddressCheck.Valid }

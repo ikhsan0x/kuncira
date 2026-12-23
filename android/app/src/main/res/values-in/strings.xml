@@ -116,6 +116,16 @@
     <string name="history_offline">Riwayat {networks} tidak bisa dibaca sekarang.</string>
     <string name="history_hidden">{n} transfer token tidak dikenal atau bernilai sangat kecil disembunyikan.</string>
     <string name="refresh">Perbarui</string>
+    <string name="frozen">Penerbit {symbol} membekukan rekening Anda atau rekening penerima, jadi token ini tidak bisa dikirim.</string>
+    <string name="addr_length">Panjang alamat ini salah. Salin ulang dari penerima.</string>
+    <string name="addr_other_any">Ini alamat {kind}. Koin di {network} hanya bisa dikirim ke alamat {network}.</string>
+    <string name="invalid_recipient">Ini bukan alamat dompet yang sah di {network}. Mungkin ada huruf yang salah. Salin ulang dari penerima.</string>
+    <string name="min_new">Alamat baru di {network} harus menerima paling sedikit {amount} {symbol}.</string>
+    <string name="min_left">{network} tidak mengizinkan sisa sekecil itu. Sisakan paling sedikit {amount} {symbol}, atau kirim semua.</string>
+    <string name="note_token_account">Penerima belum punya rekening {symbol} di {network}. Biaya membukanya sudah dihitung di bawah.</string>
+    <string name="note_unused">Alamat ini belum pernah dipakai. Alamat {network} tidak punya huruf pemeriksa, jadi salah ketik tidak selalu ketahuan. Cocokkan semua hurufnya.</string>
+    <string name="token_unsupported">Token ini memotong atau membatasi transfer, jadi belum bisa dipakai di Kuncira.</string>
+    <string name="history_recent">Server gratis {networks} hanya menyimpan transaksi beberapa hari terakhir. Yang sudah pernah tampil di sini tetap tersimpan.</string>
     <string name="receive_on">Terima di {network}</string>
     <string name="only_network">Hanya untuk {networks}</string>
     <string name="only_network_text">Koin dari jaringan lain yang dikirim ke alamat ini akan hilang.</string>

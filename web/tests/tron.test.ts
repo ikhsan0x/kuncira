@@ -100,13 +100,13 @@ describe('one network', () => {
     await expect(node({ 'balanceOf(address)': { result: { code: 'SERVER_BUSY' } } }).chain.holdings(me, [])).rejects.toThrow('USDT could not be read')
   })
   it('counts what a transfer costs', async () => {
-    const fee = async (change: Record<string, unknown>, more = {}) => { const p = await node(change).chain.prepare({ ...request, ...more }); return [p.maxFee, p.note] }
+    const fee = async (change: Record<string, unknown>, more = {}) => { const p = await node(change).chain.prepare({ ...request, ...more }); return [p.maxFee, p.notes] }
     const active = { [`/wallet/getaccount ${friend}`]: { address: friend } }
-    expect(await fee({})).toEqual([1_100_000n, 'activation'])
-    expect(await fee(active)).toEqual([0n, undefined])
+    expect(await fee({})).toEqual([1_100_000n, ['activation']])
+    expect(await fee(active)).toEqual([0n, []])
     expect((await fee({ ...active, '/wallet/getaccountresource': { freeNetLimit: 600, freeNetUsed: 500 } }))[0]).toBeGreaterThan(260_000n)
     const token = { holding: coin(250n * TRX, usdt.address) }
-    expect(await fee({}, token)).toEqual([(64_285n * 11n / 10n) * 100n, undefined])
+    expect(await fee({}, token)).toEqual([(64_285n * 11n / 10n) * 100n, []])
     expect((await fee({ '/wallet/getaccountresource': { freeNetLimit: 600, EnergyLimit: 90_000 } }, token))[0]).toBe(0n)
   })
   it('sends everything, down to the last sun', async () => {
@@ -142,11 +142,11 @@ describe('one network', () => {
     const { expires, stale } = await node({ '/wallet/getblock': block }).chain.prepare(request)
     expect(expires).toBe(ahead + 600_000)
     expect(stale).toBeLessThanOrEqual(Date.now() + 600_000)
-    expect(await node({ '/wallet/getblock': { ...block, block_header: { raw_data: { number: 1, timestamp: ahead * 2 } } } }).chain.outcome(vectors.vectors[0]!.hash, expires)).toEqual({ status: 'pending' })
+    expect(await node({ '/wallet/getblock': { ...block, block_header: { raw_data: { number: 1, timestamp: ahead * 2 } } } }).chain.outcome({ hash: vectors.vectors[0]!.hash, time: 0, expires })).toEqual({ status: 'pending' })
   })
   it('follows a transaction, and gives up only long after it expired', async () => {
     const hash = vectors.vectors[0]!.hash
-    const look = (answer: object, expires?: number, change = {}) => node({ '/wallet/gettransactioninfobyid': answer, ...change }).chain.outcome(hash, expires)
+    const look = (answer: object, expires?: number, change = {}) => node({ '/wallet/gettransactioninfobyid': answer, ...change }).chain.outcome({ hash, time: 0, expires })
     expect(await look({ id: hash, fee: 345_000, receipt: { result: 'SUCCESS' } })).toEqual({ status: 'success', fee: 345_000n })
     expect(await look({ id: hash, receipt: { net_usage: 265 } })).toEqual({ status: 'success', fee: 0n })
     expect(await look({ id: hash, fee: 9, result: 'FAILED', receipt: { result: 'OUT_OF_ENERGY' } })).toEqual({ status: 'failed', fee: 9n })

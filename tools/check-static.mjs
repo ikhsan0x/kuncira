@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isAddress } from '@solana/kit'
 import { TronWeb } from 'tronweb'
 import { getAddress } from 'viem'
 
@@ -35,7 +36,7 @@ for (const n of networks) {
   need(n.explorer.address.includes('{address}') && n.explorer.transaction.includes('{hash}'), `${n.id}: explorer template`)
   need(!n.l1FeeOracle || checksummed(n.l1FeeOracle), `${n.id}: fee oracle checksum`)
   need(new Set(n.tokens.map((t) => t.address)).size === n.tokens.length, `${n.id}: duplicate token`)
-  for (const t of n.tokens) need((n.family === 'tron' ? TronWeb.isAddress(t.address) : checksummed(t.address)) && t.issuer, `${n.id} ${t.symbol}: checksum or issuer`)
+  for (const t of n.tokens) need((n.family === 'solana' ? isAddress(t.address) : n.family === 'tron' ? TronWeb.isAddress(t.address) : checksummed(t.address)) && t.issuer, `${n.id} ${t.symbol}: checksum or issuer`)
   for (const f of [n.native.usdFeed, ...n.tokens.map((t) => t.usdFeed)]) need(!f || (checksummed(f.address) && f.maxAgeSeconds > 0), `${n.id}: price feed`)
 }
 

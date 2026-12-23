@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import java.math.BigInteger
 import java.security.GeneralSecurityException
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,6 +64,8 @@ data class CustomToken(val networkId: String, val token: Token)
 data class WalletData(
     val accounts: List<String>, val current: Int = 0, val tokens: List<CustomToken> = emptyList(), val sent: Map<String, List<HistoryItem>> = emptyMap(),
     val rpc: Map<String, String> = emptyMap(), val etherscanKey: String = "", val testnets: Boolean = false, val hidden: Set<String> = emptySet(),
+    /** Transfers seen on networks whose servers forget them, by address. */
+    val seen: Map<String, List<HistoryItem>> = emptyMap(),
 )
 
 data class Reading(val items: List<Holding>, val time: Long, val failed: Boolean)
@@ -106,7 +109,7 @@ class WalletModel(
     /** The addresses people can send to, each with the networks it serves. */
     val receivers: Map<Address, List<Network>> get() = networks.groupBy(::addressOn)
     val history: List<HistoryItem> by derivedStateOf {
-        mergeHistory(sent, fetched.items).filter { i -> networks.any { it.id == i.networkId } }
+        mergeHistory(sent, mergeHistory(fetched.items, known.getOrNull(data.current)?.values.orEmpty().flatMap { data.seen[it.text].orEmpty() })).filter { i -> networks.any { it.id == i.networkId } }
     }
 
     private val chains = mutableMapOf<String, Chain>()
@@ -228,6 +231,7 @@ class WalletModel(
                 for (network in others) launch {
                     val page = try { chain(network).history(addressOn(network), customTokens(network)) } catch (e: CancellationException) { throw e } catch (_: Exception) { HistoryPage(emptyList(), 0, HistoryProblem.OFFLINE) }
                     if (page != null) add(network, page)
+                    if (network.shortHistory && !page?.items.isNullOrEmpty()) remember(addressOn(network).text, page.items)
                 }
                 // One network after another: the free plan allows only a few calls per second.
                 if (key.isNotEmpty()) for (network in evm) {
@@ -240,6 +244,12 @@ class WalletModel(
             fetched = result
             loadingHistory = false
         }
+    }
+
+    private fun remember(address: String, items: List<HistoryItem>) {
+        val old = data.seen[address].orEmpty()
+        val all = mergeHistory(items, old).take(500)
+        if (all != old) change { it.copy(seen = it.seen + (address to all)) }
     }
 
     // --- accounts, tokens and settings ---
@@ -289,11 +299,17 @@ class WalletModel(
     suspend fun send(holding: Holding, prepared: Prepared, gate: Gate): String? = guarded {
         val (from, index) = addressOn(holding.network) to data.current
         if (prepared.stale?.let { time() > it - 30_000 } == true) throw TransferException(TransferException.Problem.EXPIRED)
-        val signed = vault.open(gate) { phrase -> Keys.sign(phrase, index, from, prepared.unsigned) } ?: return@guarded null
+        val chain = chain(holding.network)
+        // On some networks a transaction is valid for less than a minute, and Android's prompt can take longer. So it always refers to a recent block.
+        val latest = AtomicReference(if (chain.renews) chain.renew(prepared) else prepared)
+        val renewing = if (!chain.renews) null else viewModelScope.launch {
+            while (true) { delay(8_000); try { latest.set(chain.renew(prepared)) } catch (e: CancellationException) { throw e } catch (_: Exception) { /* the last one is used */ } }
+        }
+        val (signed, ready) = try { vault.open(gate) { phrase -> latest.get().let { Keys.sign(phrase, index, from, it.unsigned) to it } } } finally { renewing?.cancel() } ?: return@guarded null
         if (stage != Stage.OPEN || data.current != index) return@guarded null
         // From here on nothing may stop halfway, such as leaving the screen or the automatic lock.
         sending = true
-        try { withContext(NonCancellable) { broadcast(holding, prepared, from, signed) } } finally { sending = false; touch() /* leaves a minute to read the result */ }
+        try { withContext(NonCancellable) { broadcast(holding, ready, from, signed) } } finally { sending = false; touch() /* leaves a minute to read the result */ }
     }
 
     private suspend fun broadcast(holding: Holding, prepared: Prepared, from: Address, signed: Signed): String {
@@ -321,7 +337,7 @@ class WalletModel(
                 delay(if (pending.any { System.currentTimeMillis() - it.time < 120_000 }) 3_000 else 30_000)
                 for (item in pending) try {
                     val network = Networks.byId(item.networkId) ?: continue
-                    val outcome = chain(network).outcome(item.hash, item.expires) as? Outcome.Done ?: continue
+                    val outcome = chain(network).outcome(item.hash, item.time, item.expires) as? Outcome.Done ?: continue
                     val done = item.copy(status = if (outcome.success) Status.SUCCESS else Status.FAILED, fee = outcome.fee.toString())
                     val owner = addressOn(network).text
                     change { d -> d.copy(sent = d.sent + (owner to d.sent[owner].orEmpty().map { if (it.hash == done.hash && it.networkId == done.networkId) done else it })) }

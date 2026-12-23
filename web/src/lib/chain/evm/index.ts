@@ -20,7 +20,7 @@ export const evm: ChainKind = {
       lookup: (contract) => lookupToken(client, network, contract as EvmAddress),
       prepare: (request) => prepareTransfer({ client, network, ...request, from: request.from as EvmAddress, to: request.to as EvmAddress }),
       broadcast: (signed) => broadcast(client, signed as Hex),
-      outcome: (hash) => readOutcome(client, hash as Hex),
+      outcome: ({ hash }) => readOutcome(client, hash as Hex),
       prices: (feeds) => readPrices(client, feeds),
     }
   },

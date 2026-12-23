@@ -216,7 +216,7 @@ fun AddToken(model: WalletModel, scanned: Address?, onScan: (Network) -> Unit, o
     val known = token != null && (found?.warning == FoundToken.Warning.KNOWN || model.customTokens(network).any { it.address == token.address })
     Page(say(R.string.add_token), onBack, {
         if (token == null) Action(say(if (busy) R.string.working else R.string.token_find), ::find, Modifier.fillMaxWidth(), enabled = !busy && check is AddressCheck.Valid)
-        else if (!known) Action(say(R.string.token_add, "symbol" to token.symbol), { model.addToken(network, token); onBack() }, Modifier.fillMaxWidth())
+        else if (!known && found?.warning != FoundToken.Warning.UNSUPPORTED) Action(say(R.string.token_add, "symbol" to token.symbol), { model.addToken(network, token); onBack() }, Modifier.fillMaxWidth())
     }) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Say(say(R.string.network), style = Type.label)
@@ -228,7 +228,7 @@ fun AddToken(model: WalletModel, scanned: Address?, onScan: (Network) -> Unit, o
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { CoinBadge(token.symbol, 44.dp); Column { Say(token.name, Modifier.semantics { heading() }, Type.strong); Say(say(R.string.token_decimals, "symbol" to token.symbol, "n" to token.decimals), style = Type.small, color = colors.textMuted) } }
                 network.check(token.address).orNull?.let { FullAddress(it) }
             }
-            if (known) Note(say(R.string.token_known), icon = Icon.CHECK) else Note(say(if (found?.warning == FoundToken.Warning.IMPOSTOR) R.string.token_impostor else R.string.token_warn), bad = true)
+            if (known) Note(say(R.string.token_known), icon = Icon.CHECK) else Note(say(when (found?.warning) { FoundToken.Warning.UNSUPPORTED -> R.string.token_unsupported; FoundToken.Warning.IMPOSTOR -> R.string.token_impostor; else -> R.string.token_warn }), bad = true)
         }
     }
 }

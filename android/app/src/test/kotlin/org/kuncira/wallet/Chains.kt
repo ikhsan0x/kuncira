@@ -33,7 +33,7 @@ fun evmAddress(phrase: List<String>, account: Int = 0): Address = Keys.addresses
 /** One local chain per network, with stand-ins for the contracts the wallet reads, as in web/e2e/chains.ts. */
 object Chains {
     val ETH: BigInteger = BigInteger.TEN.pow(18)
-    private val prices = mapOf("ETH / USD" to "3150", "USDC / USD" to "1", "USDT / USD" to "1", "BNB / USD" to "600", "MATIC / USD" to "0.5", "TRX / USD" to "0.28")
+    private val prices = mapOf("ETH / USD" to "3150", "USDC / USD" to "1", "USDT / USD" to "1", "BNB / USD" to "600", "MATIC / USD" to "0.5", "TRX / USD" to "0.28", "SOL / USD" to "200")
     private val evm = Networks.all.filter { it.family == Family.EVM }
     private val fixtures = File(System.getProperty("kuncira.shared"), "../web/e2e/fixtures")
     private fun code(name: String) = File(fixtures, "$name.hex").readText().trim()
@@ -83,6 +83,7 @@ object Chains {
         var hideReceipts = false
         var etherscan: ((Map<String, String>) -> String)? = null
         val tron = TronNode()
+        val solana = SolanaNode()
         /** What was asked, by network, to see who learns the address. */
         val asked = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
         private val byHost = Networks.all.flatMap { n -> (n.rpc + n.history).map { URI(it).host to n } }.toMap()
@@ -97,6 +98,7 @@ object Chains {
             if (network == null || id in down) throw IOException("${url.host} is not reachable")
             val body = okio.Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
             asked += network.id to body
+            if (network.family == Family.SOLANA) return@addInterceptor chain.answer(solana.answer(network, body))
             if (network.family == Family.TRON) return@addInterceptor chain.answer(tron.answer(network, url.encodedPath, body))
             if (hideReceipts && "eth_getTransactionReceipt" in body) return@addInterceptor chain.answer("""{"jsonrpc":"2.0","id":1,"result":null}""")
             chain.proceed(chain.request().newBuilder().url("http://127.0.0.1:${ports[id]}".toHttpUrl()).build())

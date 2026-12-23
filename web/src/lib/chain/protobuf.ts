@@ -1,12 +1,8 @@
 // The part of Protocol Buffers that TRON transactions use: whole numbers and byte strings, in the order of their field numbers.
+import { join } from './bytes'
+
 export type Field = [number: number, value: bigint | Uint8Array]
 
-export const join = (parts: Uint8Array[]): Uint8Array => {
-  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
-  let at = 0
-  for (const p of parts) { all.set(p, at); at += p.length }
-  return all
-}
 function varint(value: bigint): Uint8Array {
   if (value < 0n || value >= 1n << 63n) throw new Error('Number out of range')
   const out: number[] = []

@@ -15,6 +15,7 @@
   import Note from '#lib/ui/Note.svelte'
   import Scanner from '#lib/ui/Scanner.svelte'
 
+  const NOTES = { activation: 'noteActivation', 'first-token': 'noteFirstToken', 'token-account': 'noteTokenAccount', unused: 'noteUnused' } as const
   const id = (h: { network: { id: string }; asset: string }) => `${h.network.id}/${h.asset}`
   const choices = $derived(app.visible.filter((h) => h.balance > 0n))
   let picked = $state(page.url.hash.split('?')[1] ?? '')
@@ -66,10 +67,12 @@
       const values = { network: h.network.name, symbol: h.network.native.symbol, amount: amountOf(h) }
       const problem = e instanceof TransferError ? e.problem : null
       if (problem === 'gas') error = { field: 'amount', text: t('gasNone', values), gas: true }
-      else if (problem === 'self' || problem === 'contract') error = { field: 'to', text: t(problem === 'self' ? 'selfTransfer' : 'contractRecipient', values) }
+      else if (problem === 'self' || problem === 'contract' || problem === 'invalid') error = { field: 'to', text: t(problem === 'self' ? 'selfTransfer' : problem === 'contract' ? 'contractRecipient' : 'invalidRecipient', values) }
+      else if (problem === 'min-new' || problem === 'min-left') error = { field: 'amount', text: t(problem === 'min-new' ? 'minNew' : 'minLeft', { ...values, amount: showExact((e as TransferError).least, h.network.native.decimals, settings.separators) }) }
       else if (problem === 'token-contract') error = { field: 'to', text: t('tokenContract') }
       else if (problem === 'balance') error = { field: 'amount', text: t('amountOver', { ...values, symbol: h.symbol }) }
       else if (problem === 'amount') error = { field: 'amount', text: t('amountZero') }
+      else if (problem === 'frozen') error = { text: t('frozen', { symbol: h.symbol }) }
       else error = { text: t(problem === 'rejected' ? 'rejected' : 'prepareFailed', values) }
     }
     busy = false
@@ -96,7 +99,7 @@
     const own = app.ownAccount(x.to)
     return {
       to: x.to, amount: `${showExact(x.amount, holding.decimals, s)}`, value: cents !== null && !holding.network.testnet ? showCents(cents, s) : null,
-      fee: `${showExact(maxFee, native.decimals, s)} ${symbol}${feeCents && !holding.network.testnet ? `, ${dollars(showCents(feeCents, s))}` : ''}`,
+      fee: `${showExact(maxFee, native.decimals, s)} ${symbol}`, feeValue: feeCents && !holding.network.testnet ? dollars(showCents(feeCents, s)) : '',
       total: isNative ? `${showExact(x.amount + maxFee, native.decimals, s)} ${symbol}` : `${showExact(x.amount, holding.decimals, s)} ${holding.symbol}`,
       relation: own ? t('ownRecipient', { name: own }) : app.hasSentTo(x.to) ? t('knownRecipient') : t('newRecipient'), familiar: !!own || app.hasSentTo(x.to),
       // The second test needs no price, because a dishonest server could hide it.
@@ -119,7 +122,7 @@
       </div>
       <div>
         <label class="label" for="to">{t('recipient')}</label>
-        <div class={['field', { bad: toError || error?.field === 'to' }]}><input id="to" class="mono" bind:value={recipient} oninput={change} placeholder="{kindOf(holding.network).start}…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={!!toError} aria-describedby="to-hint" />
+        <div class={['field', { bad: toError || error?.field === 'to' }]}><input id="to" class="mono" bind:value={recipient} oninput={change} placeholder="{kindOf(holding.network).start || holding.network.name}…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={!!toError} aria-describedby="to-hint" />
           <button type="button" class="icon link-color" aria-label={t('scan')} onclick={() => (scanning = true)}><Icon name="scan" /></button></div>
         <div id="to-hint" aria-live="polite">{#if toError || error?.field === 'to'}<p class="hint bad"><Icon name="alert" size={18} width={2} /><span>{toError || error?.text}</span></p>{/if}</div>
       </div>
@@ -141,14 +144,14 @@
       <section class="stack review" aria-label={t('review')}>
         <div><p class="big" data-testid="review-amount">{view.amount} {holding.symbol}</p>{#if view.value}<p class="muted">{t('about', { value: dollars(view.value) })}</p>{/if}</div>
         <div class="card stack tight"><div class="row between"><h2>{t('toLabel')}</h2><KeyMark address={view.to} width={66} /></div><FullAddress address={view.to} large /></div>
-        <Note icon={view.familiar ? 'check' : 'alert'}>{view.relation}</Note>
+        {#if view.familiar || !prepared?.notes?.includes('unused')}<Note icon={view.familiar ? 'check' : 'alert'}>{view.relation}</Note>{/if}
         {#if holding.network.testnet}<Note icon="alert">{t('testCoins')}</Note>{/if}
-        {#if prepared?.note}<Note icon="alert" bad={view.high}>{t(prepared.note === 'activation' ? 'noteActivation' : 'noteFirstToken', { network: holding.network.name, symbol: holding.symbol })}</Note>
-        {:else if view.high}<Note bad>{t('highFee')}</Note>{/if}
+        {#each prepared?.notes as note (note)}<Note icon="alert" bad={view.high && note !== 'unused'}>{t(NOTES[note], { network: holding.network.name, symbol: holding.symbol })}</Note>{/each}
+        {#if view.high && !prepared?.notes?.some((n) => n !== 'unused')}<Note bad>{t('highFee')}</Note>{/if}
         <dl class="facts">
           <div><dt>{t('from')}</dt><dd>{app.accountName}, <span class="nowrap">{shortAddress(app.addressOn(holding.network))}</span></dd></div>
           <div><dt>{t('network')}</dt><dd>{holding.network.name}</dd></div>
-          <div><dt>{t('maxFee')}</dt><dd>{view.fee}</dd></div>
+          <div><dt>{t('maxFee')}</dt><dd>{view.fee}{#if view.feeValue}, <span class="nowrap">{view.feeValue}</span>{/if}</dd></div>
           <div><dt>{t('totalOut')}</dt><dd class="strong">{view.total}</dd></div>
         </dl>
         <div class="bottom stack tight"><p class="small muted center">{t('irreversible')}</p>

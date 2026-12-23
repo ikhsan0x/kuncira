@@ -11,7 +11,11 @@ import kotlinx.serialization.json.jsonObject
 internal typealias Ask = suspend (path: String, body: JsonObject?) -> JsonObject
 
 /** Asks a network's servers over plain HTTP. When one does not answer, the next one is asked. [check] fails unless the server is on the right network. */
-internal class Servers(private val http: Http, private val urls: List<String>, private val check: suspend (Ask) -> Unit) {
+internal class Servers(
+    private val http: Http, private val urls: List<String>,
+    /** Finds an error that a server put into a normal answer. */
+    private val fault: (JsonObject) -> String? = { null }, private val check: suspend (Ask) -> Unit,
+) {
     @Volatile private var checked = emptySet<String>()
 
     suspend fun ask(path: String, body: JsonObject? = null): JsonObject = any { url -> one(url, path, body) }
@@ -31,7 +35,7 @@ internal class Servers(private val http: Http, private val urls: List<String>, p
         // A limit can look like an empty account, so an answer with an error status is never read.
         val text = url.trimEnd('/').plus(path).let { if (body == null) http.get(it, emptyMap(), strict = true) else http.post(it, body.toString(), strict = true) }
         val answer = json.parseToJsonElement(text).jsonObject
-        answer["Error"]?.let { throw IOException(it.toString().take(160)) }
+        fault(answer)?.let { throw IOException(it.take(160)) }
         return answer
     }
 }

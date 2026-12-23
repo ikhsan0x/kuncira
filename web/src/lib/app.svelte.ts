@@ -8,10 +8,13 @@ import { settings, t } from './settings.svelte'
 import { openVault } from './vault/client'
 import type { AccountAddresses } from './vault/signers'
 
-export type WalletData = { version: 1; accounts: { name: string }[]; current: number; tokens: { networkId: string; token: Token }[]; sent: Record<string, HistoryItem[]>; rpc: Record<string, string>; etherscanKey: string; testnets: boolean; hidden: string[] }
+export type WalletData = { version: 1; accounts: { name: string }[]; current: number; tokens: { networkId: string; token: Token }[]; sent: Record<string, HistoryItem[]>; rpc: Record<string, string>; etherscanKey: string; testnets: boolean; hidden: string[]
+  /** Transfers seen on networks whose servers forget them, by address. */
+  seen: Record<string, HistoryItem[]>
+}
 type Reading = { items: Holding[]; time: number; failed: boolean }
 export type Status = 'starting' | 'insecure' | 'elsewhere' | 'broken' | 'empty' | 'locked' | 'open'
-const fresh = (): WalletData => ({ version: 1, accounts: [{ name: t('mainAccount') }], current: 0, tokens: [], sent: {}, rpc: {}, etherscanKey: '', testnets: false, hidden: [] })
+const fresh = (): WalletData => ({ version: 1, accounts: [{ name: t('mainAccount') }], current: 0, tokens: [], sent: {}, rpc: {}, etherscanKey: '', testnets: false, hidden: [], seen: {} })
 
 class App {
   status = $state<Status>('starting')
@@ -48,7 +51,7 @@ class App {
   sent = $derived(this.mine.flatMap((a) => this.data.sent[a] ?? []))
   /** The addresses people can send to, each with the networks it serves. */
   receivers = $derived([...Map.groupBy(this.networks, (n) => this.addressOn(n))].map(([address, networks]) => ({ address, networks })))
-  history = $derived(mergeHistory(this.sent, this.fetched.items).filter((i) => this.networks.some((n) => n.id === i.networkId)))
+  history = $derived(mergeHistory(this.sent, mergeHistory(this.fetched.items, this.mine.flatMap((a) => this.data.seen[a] ?? []))).filter((i) => this.networks.some((n) => n.id === i.networkId)))
 
   #rank(h: Holding) { return h.price && !h.network.testnet ? Number(toCents(h.balance, h.decimals, h.price)) + 1 : 0 }
 
@@ -154,10 +157,11 @@ class App {
       try {
         const page = await (await this.chain(network)).history?.(this.addressOn(network), this.customTokens(network))
         if (page) add(network, page)
+        if (page?.items.length && network.shortHistory && current()) this.data.seen[this.addressOn(network)] = mergeHistory(page.items, this.data.seen[this.addressOn(network)] ?? []).slice(0, 500)
       } catch { add(network, { items: [], hidden: 0, problem: 'offline' }) }
     })])
     if (!current()) return
-    if (owner === this.address && this.status === 'open') this.fetched = result
+    if (owner === this.address && this.status === 'open') { this.fetched = result; if (this.networks.some((n) => n.shortHistory)) void this.save() }
     this.loadingHistory = false
   }
 
@@ -211,10 +215,10 @@ class App {
     const [from, index] = [this.addressOn(network), this.data.current]
     if (prepared.stale && Date.now() > prepared.stale - 30_000) throw new TransferError('expired')
     const chain = await this.chain(network)
-    const signed = await this.#vault.sign(network.family, index, prepared.unsigned)
-    const hash = await kindOf(network).verify(prepared.unsigned, signed, from)
-    const { to, amount } = prepared.transfer
-    const item: HistoryItem = { hash, networkId: network.id, direction: to === from ? 'self' : 'out', other: to, asset: holding.asset, symbol: holding.symbol, decimals: holding.decimals, amount: amount.toString(), time: Date.now(), status: 'pending', expires: prepared.expires }
+    const { unsigned, expires, transfer: { to, amount } } = (await chain.renew?.(prepared)) ?? prepared
+    const signed = await this.#vault.sign(network.family, index, unsigned)
+    const hash = await kindOf(network).verify(unsigned, signed, from)
+    const item: HistoryItem = { hash, networkId: network.id, direction: to === from ? 'self' : 'out', other: to, asset: holding.asset, symbol: holding.symbol, decimals: holding.decimals, amount: amount.toString(), time: Date.now(), status: 'pending', expires }
     this.data.sent[from] = [item, ...(this.data.sent[from] ?? [])].slice(0, 500)
     await this.save()
     try { await chain.broadcast(signed) } catch (e) {
@@ -234,11 +238,11 @@ class App {
     // Most transfers settle within seconds. Ask less often about one that is stuck.
     const fresh = pending.some((i) => Date.now() - i.time < 120_000)
     this.#poll = setTimeout(async () => {
-      for (const { hash, networkId, expires } of pending) {
+      for (const { hash, networkId, expires, time } of pending) {
         const network = networkById(networkId)
         if (!network) continue
         try {
-          const outcome = await (await this.chain(network)).outcome(hash, expires)
+          const outcome = await (await this.chain(network)).outcome({ hash, expires, time })
           const item = this.sent.find((i) => i.hash === hash && i.networkId === networkId)
           if (outcome.status === 'pending' || !item) continue
           item.status = outcome.status

@@ -7,5 +7,13 @@ minimumReleaseAgeExclude:
   - vite@8.4.5
   - '@sveltejs/ts-content-mapper@0.2.2'
   - svelte2tsx@0.7.68
+  - '@noble/curves@2.5.2'
+  - litesvm-darwin-arm64@1.6.5
+  - litesvm-darwin-x64@1.6.5
+  - litesvm-linux-arm64-gnu@1.6.5
+  - litesvm-linux-arm64-musl@1.6.5
+  - litesvm-linux-x64-gnu@1.6.5
+  - litesvm-linux-x64-musl@1.6.5
+  - litesvm@1.6.5
 allowBuilds:
   '@foundry-rs/anvil': false

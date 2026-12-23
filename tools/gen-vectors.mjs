@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { encodeFunctionData, erc20Abi, getAddress, keccak256, parseTransaction, serializeTransaction, stringToHex } from 'viem'
 import { mnemonicToAccount } from 'viem/accounts'
+import * as solana from './vectors-solana.mjs'
 import * as tron from './vectors-tron.mjs'
 
 const dir = new URL('../shared/test-vectors/', import.meta.url)
@@ -109,6 +110,7 @@ save('amounts.json', {
 })
 
 save('tron.json', tron.generate(PHRASES))
+save('solana.json', await solana.generate(PHRASES))
 
 const keyOwners = [...PHRASES.map((p) => account(p, 0).address), LOW, '0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF']
 save('account-key.json', {

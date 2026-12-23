@@ -63,13 +63,14 @@ import org.kuncira.wallet.vault.KeyDestroyedException
 
 /** Says what is wrong with an address, and names the other network when it belongs to one. */
 @Composable
-fun problemText(check: AddressCheck.Invalid, network: Network, text: String): String = network.otherKind(text)?.let { say(R.string.addr_other, "kind" to it.label, "network" to network.name, "start" to network.family.kind.start) } ?: when (check.problem) {
+fun problemText(check: AddressCheck.Invalid, network: Network, text: String): String = network.otherKind(text)?.let { say(if (network.family.kind.start.isEmpty()) R.string.addr_other_any else R.string.addr_other, "kind" to it.label, "network" to network.name, "start" to network.family.kind.start) } ?: when (check.problem) {
     AddressCheck.Problem.PREFIX -> say(R.string.addr_prefix, "network" to network.name, "start" to network.family.kind.start)
     AddressCheck.Problem.SHORT -> say(R.string.addr_short, "n" to check.count)
     AddressCheck.Problem.LONG -> say(R.string.addr_long, "n" to check.count)
     AddressCheck.Problem.CHARACTER -> say(R.string.addr_character)
     AddressCheck.Problem.CHECKSUM -> say(R.string.addr_checksum)
     AddressCheck.Problem.ZERO -> say(R.string.addr_zero)
+    AddressCheck.Problem.LENGTH -> say(R.string.addr_length)
 }
 
 val AddressKeyboard = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii)
@@ -146,9 +147,13 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
                     TransferException.Problem.GAS -> Where.GAS to context.say(R.string.gas_none, *values)
                     TransferException.Problem.SELF -> Where.RECIPIENT to context.say(R.string.self_transfer, "network" to holding.network.name, "symbol" to holding.symbol)
                     TransferException.Problem.CONTRACT -> Where.RECIPIENT to context.say(R.string.contract_recipient, "symbol" to holding.symbol)
+                    TransferException.Problem.INVALID -> Where.RECIPIENT to context.say(R.string.invalid_recipient, *values)
+                    TransferException.Problem.MIN_NEW, TransferException.Problem.MIN_LEFT ->
+                        Where.AMOUNT to context.say(if (e.problem == TransferException.Problem.MIN_NEW) R.string.min_new else R.string.min_left, *values, "amount" to Amount.exact(e.least!!, holding.network.native.decimals, s))
                     TransferException.Problem.TOKEN_CONTRACT -> Where.RECIPIENT to context.say(R.string.token_contract)
                     TransferException.Problem.BALANCE -> Where.AMOUNT to context.say(R.string.amount_over, "amount" to Amount.show(holding.balance, holding.decimals, s), "symbol" to holding.symbol)
                     TransferException.Problem.AMOUNT -> Where.AMOUNT to context.say(R.string.amount_zero)
+                    TransferException.Problem.FROZEN -> Where.ALL to context.say(R.string.frozen, "symbol" to holding.symbol)
                     TransferException.Problem.REJECTED -> Where.ALL to context.say(R.string.rejected)
                     TransferException.Problem.EXPIRED -> Where.ALL to context.say(R.string.expired)
                 }
@@ -224,10 +229,15 @@ private fun Review(model: WalletModel, holding: Holding, native: Holding, ready:
             Row(verticalAlignment = Alignment.CenterVertically) { Say(say(R.string.to_label), Modifier.weight(1f), Type.label, colors.textMuted); KeyMark(transfer.to, 66.dp) }
             FullAddress(transfer.to, size = 17)
         }
-        if (own != null) Note(say(R.string.own_recipient, "name" to own), icon = Icon.CHECK) else if (model.hasSentTo(transfer.to)) Note(say(R.string.known_recipient), icon = Icon.CHECK) else Note(say(R.string.new_recipient))
+        if (own != null) Note(say(R.string.own_recipient, "name" to own), icon = Icon.CHECK) else if (model.hasSentTo(transfer.to)) Note(say(R.string.known_recipient), icon = Icon.CHECK) else if (Prepared.Note.UNUSED !in ready.notes) Note(say(R.string.new_recipient))
         if (holding.network.testnet) Note(say(R.string.test_coins))
-        ready.note?.let { Note(say(if (it == Prepared.Note.ACTIVATION) R.string.note_activation else R.string.note_first_token, "network" to holding.network.name, "symbol" to holding.symbol), bad = high) }
-            ?: if (high) Note(say(R.string.high_fee), bad = true) else Unit
+        for (note in ready.notes) Note(say(when (note) {
+            Prepared.Note.ACTIVATION -> R.string.note_activation
+            Prepared.Note.FIRST_TOKEN -> R.string.note_first_token
+            Prepared.Note.TOKEN_ACCOUNT -> R.string.note_token_account
+            Prepared.Note.UNUSED -> R.string.note_unused
+        }, "network" to holding.network.name, "symbol" to holding.symbol), bad = high && note != Prepared.Note.UNUSED)
+        if (high && ready.notes.all { it == Prepared.Note.UNUSED }) Note(say(R.string.high_fee), bad = true)
         Column {
             Fact(say(R.string.from), "${model.accountName}, ${model.addressOn(holding.network).short}")
             Fact(say(R.string.network), holding.network.name)

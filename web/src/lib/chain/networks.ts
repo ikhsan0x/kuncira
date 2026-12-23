@@ -2,15 +2,22 @@ import type { Address as EvmAddress } from 'viem'
 import data from '../../../../shared/networks.json'
 
 /** Networks of one family share addresses, transactions and code. */
-export type Family = 'evm' | 'tron'
+export type Family = 'evm' | 'tron' | 'solana'
 
 /** `network` names the EVM network on which the price feed of a coin from another family lives. */
 export type Feed = { network?: string; address: EvmAddress; description: string; maxAgeSeconds: number }
-export type Token = { symbol: string; name: string; decimals: number; address: string; usdFeed: Feed | null; custom?: boolean }
+export type Token = { symbol: string; name: string; decimals: number; address: string; usdFeed: Feed | null; custom?: boolean
+  /** The Solana program that runs the token, when it is not the usual one. */
+  program?: string
+}
 export type Network = {
   id: string; family: Family; chainId: number; name: string; testnet: boolean; rpc: string[]
   /** Lists the transfers of an address, for networks whose own servers cannot. */
   history?: string[]
+  /** True when those servers keep only the last days. */
+  shortHistory?: boolean
+  /** The first block, which proves which Solana network a server is on. */
+  genesis?: string
   l1FeeOracle: EvmAddress | null; etherscanFree: boolean
   native: { name: string; symbol: string; decimals: number; usdFeed: Feed | null }
   explorer: { name: string; address: string; transaction: string }

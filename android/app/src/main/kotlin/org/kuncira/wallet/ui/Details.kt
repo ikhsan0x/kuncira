@@ -162,6 +162,7 @@ fun History(model: WalletModel, go: (Screen) -> Unit) = Column(Modifier.fillMaxS
         for (i in model.history) HistoryRow(i) { go(Screen.Transaction(i.key)) }
     }
     problems[HistoryProblem.PLAN]?.let { Say(say(R.string.history_missing, "networks" to listOfNames(it)), style = Type.small, color = colors.textMuted) }
+    others.filter { it.shortHistory }.let { if (it.isNotEmpty()) Say(say(R.string.history_recent, "networks" to listOfNames(it.map { n -> n.name })), style = Type.small, color = colors.textMuted) }
     if (model.fetched.hidden > 0) Say(say(R.string.history_hidden, "n" to model.fetched.hidden), style = Type.small, color = colors.textMuted)
     if (!asking && evm.isNotEmpty()) Column(Modifier.fillMaxWidth().background(colors.accentTint, RoundedCornerShape(Radius.card)).padding(18.dp), Arrangement.spacedBy(12.dp)) {
         Say(say(R.string.history_local), Modifier.semantics { heading() }, Type.strong)

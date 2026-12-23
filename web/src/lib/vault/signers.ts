@@ -1,15 +1,21 @@
 // Turns the wallet's seed into addresses and signatures, one entry for each family of networks. Runs only inside the vault worker.
-import { type Hex, parseTransaction, serializeTransaction, sha256, toHex } from 'viem'
-import { type HDKey, hdKeyToAccount, privateKeyToAddress, sign } from 'viem/accounts'
+import { ed25519 } from '@noble/curves/ed25519.js'
+import { type Hex, hexToBytes, parseTransaction, serializeTransaction, sha256, toHex } from 'viem'
+import { HDKey, hdKeyToAccount, privateKeyToAddress, sign } from 'viem/accounts'
 import type { Family } from '../chain/networks'
+import { fromBytes } from '../chain/solana/address'
+import { attachSignature as attachToMessage, decodeMessage } from '../chain/solana/message'
 import { fromEvm } from '../chain/tron/address'
 import { attachSignature, decodeTransaction } from '../chain/tron/transaction'
+import { ed25519Secret } from './slip10'
 
 export type Signer = {
-  address(root: HDKey, account: number): string
+  /** The addresses of the first `count` accounts. */
+  addresses(seed: Uint8Array, count: number): string[]
   /** Signs exactly the bytes that the confirmation screen decoded, and nothing this wallet does not know. */
-  sign(root: HDKey, account: number, unsigned: string): Promise<string>
+  sign(seed: Uint8Array, account: number, unsigned: string): Promise<string>
 }
+const each = <T>(count: number, make: (account: number) => T) => Array.from({ length: count }, (_, i) => make(i))
 
 /** The secp256k1 key at a BIP-32 path. */
 function keyAt(root: HDKey, path: string): Hex {
@@ -18,23 +24,34 @@ function keyAt(root: HDKey, path: string): Hex {
   return toHex(privateKey)
 }
 const tronKey = (root: HDKey, account: number) => keyAt(root, `m/44'/195'/0'/0/${account}`)
+const solanaKey = (seed: Uint8Array, account: number) => ed25519Secret(seed, [44, 501, account, 0])
 
 export const SIGNERS: Record<Family, Signer> = {
   evm: {
-    address: (root, account) => hdKeyToAccount(root, { addressIndex: account }).address,
-    async sign(root, account, unsigned) {
+    addresses(seed, count) { const root = HDKey.fromMasterSeed(seed); return each(count, (i) => hdKeyToAccount(root, { addressIndex: i }).address) },
+    async sign(seed, account, unsigned) {
       const tx = parseTransaction(unsigned as Hex)
       if (tx.type !== 'eip1559' || !tx.to || !tx.chainId) throw new Error('Unsupported transaction')
       if (serializeTransaction(tx) !== unsigned) throw new Error('The transaction changed while decoding')
-      return hdKeyToAccount(root, { addressIndex: account }).signTransaction(tx)
+      return hdKeyToAccount(HDKey.fromMasterSeed(seed), { addressIndex: account }).signTransaction(tx)
     },
   },
   tron: {
-    address: (root, account) => fromEvm(privateKeyToAddress(tronKey(root, account))),
-    async sign(root, account, unsigned) {
-      const key = tronKey(root, account)
+    addresses(seed, count) { const root = HDKey.fromMasterSeed(seed); return each(count, (i) => fromEvm(privateKeyToAddress(tronKey(root, i)))) },
+    async sign(seed, account, unsigned) {
+      const key = tronKey(HDKey.fromMasterSeed(seed), account)
       if (decodeTransaction(unsigned as Hex).owner !== fromEvm(privateKeyToAddress(key))) throw new Error('Another account')
       return attachSignature(unsigned as Hex, await sign({ hash: sha256(unsigned as Hex), privateKey: key, to: 'hex' }))
+    },
+  },
+  solana: {
+    addresses: (seed, count) => each(count, (i) => { const key = solanaKey(seed, i); try { return fromBytes(ed25519.getPublicKey(key)) } finally { key.fill(0) } }),
+    async sign(seed, account, unsigned) {
+      const key = solanaKey(seed, account)
+      try {
+        if (decodeMessage(unsigned as Hex).owner !== fromBytes(ed25519.getPublicKey(key))) throw new Error('Another account')
+        return attachToMessage(unsigned as Hex, ed25519.sign(hexToBytes(unsigned as Hex), key))
+      } finally { key.fill(0) }
     },
   },
 }

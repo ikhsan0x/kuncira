@@ -3,31 +3,35 @@ import type { AssetId, Feed, Network, Token } from './networks'
 
 /** An address that `ChainKind.check` accepted, in the one form the app shows. */
 export type Address = string
-export type AddressProblem = 'prefix' | 'short' | 'long' | 'character' | 'checksum' | 'zero'
+export type AddressProblem = 'prefix' | 'short' | 'long' | 'character' | 'checksum' | 'zero' | 'length'
 export type AddressCheck = { address: Address; problem?: undefined } | { address?: undefined; problem: AddressProblem; count?: number }
 
-export type Holding = { network: Network; asset: AssetId; symbol: string; name: string; decimals: number; balance: bigint; price: bigint | null; custom?: boolean }
-export type TokenProblem = 'none' | 'known' | 'impostor'
+export type Holding = { network: Network; asset: AssetId; symbol: string; name: string; decimals: number; balance: bigint; price: bigint | null; custom?: boolean; program?: string }
+/** `unsupported` tokens take a part of every transfer, or limit who can move them. */
+export type TokenProblem = 'none' | 'known' | 'impostor' | 'unsupported'
 export type FoundToken = { token: Token; problem: TokenProblem }
 
-export type TransferProblem = 'token-contract' | 'amount' | 'balance' | 'gas' | 'rejected' | 'expired' | 'self' | 'contract'
+export type TransferProblem = 'token-contract' | 'amount' | 'balance' | 'gas' | 'rejected' | 'expired' | 'self' | 'contract' | 'invalid' | 'frozen' | 'min-new' | 'min-left'
 export class TransferError extends Error {
   readonly problem: TransferProblem
-  constructor(problem: TransferProblem, cause?: unknown) { super(problem, { cause }); this.name = 'TransferError'; this.problem = problem }
+  /** The smallest amount that the network allows, for the problems that start with `min`. */
+  readonly least: bigint
+  constructor(problem: TransferProblem, cause?: unknown, least = 0n) { super(problem, { cause }); this.name = 'TransferError'; this.problem = problem; this.least = least }
 }
 /** What a transaction does, read from its bytes. */
 export type Transfer = { to: Address; asset: AssetId; amount: bigint }
+/** What the user should know about the recipient. The first three explain why the fee is higher than usual. */
+export type Note = 'activation' | 'first-token' | 'token-account' | 'unused'
 export type Prepared = {
   /** The bytes to sign, in the text form of the family. */
   unsigned: string; transfer: Transfer
   /** In the smallest unit of the network's own coin. */
   maxFee: bigint
-  /** The network's time in milliseconds, read from the bytes. After it the network refuses the transaction. */
+  /** When the network stops accepting the transaction, by its own clock: milliseconds on TRON, the number of a block on Solana. */
   expires?: number
   /** This device's time after which the review is too old, so that a wrong clock on either side does no harm. */
   stale?: number
-  /** Why the fee is higher than usual: the recipient's address is new on this network, or never held this token. */
-  note?: 'activation' | 'first-token'
+  notes?: Note[]
 }
 export type TransferRequest = { from: Address; to: Address; holding: Holding; native: Holding; amount: bigint | 'all' }
 
@@ -51,10 +55,12 @@ export interface Chain {
   lookup(contract: Address): Promise<FoundToken | null>
   /** Builds a transfer on this device, and reads it back from its bytes. */
   prepare(request: TransferRequest): Promise<Prepared>
+  /** Refers to a newer block, for networks where a transaction is valid for less than a minute. Nothing else changes. */
+  renew?(prepared: Prepared): Promise<Prepared>
   /** Throws `Refused` when the transaction can never arrive. */
   broadcast(signed: string): Promise<void>
   /** With `expires`, a transaction that never arrived counts as failed some time after that moment. */
-  outcome(hash: string, expires?: number): Promise<Outcome>
+  outcome(sent: Pick<HistoryItem, 'hash' | 'time' | 'expires'>): Promise<Outcome>
   /** Transfers of this address, for families that need no Etherscan. */
   history?(owner: Address, custom: Token[]): Promise<HistoryPage>
   /** Reads Chainlink price feeds on this network. A feed without a fresh price gives null. */

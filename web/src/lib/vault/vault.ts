@@ -1,7 +1,6 @@
 // Holds the decrypted secret. It runs inside a Web Worker, so the page itself never sees a private key.
 import { mnemonicToEntropy, entropyToMnemonic, mnemonicToSeedSync } from '@scure/bip39'
 import { wordlist } from '@scure/bip39/wordlists/english.js'
-import { HDKey } from 'viem/accounts'
 import type { Family } from '../chain/networks'
 import { newMnemonic, type WordCount } from './entropy'
 import { checkPhrase } from './phrase'
@@ -24,7 +23,7 @@ const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value
 
 export class Vault {
   #key: CryptoKey | null = null
-  #root: HDKey | null = null
+  #seed: Uint8Array | null = null
   #deadline = 0
   #timer: ReturnType<typeof setTimeout> | undefined
   #writes: Promise<unknown> = Promise.resolve()
@@ -96,14 +95,15 @@ export class Vault {
   }
 
   addresses(count: number): AccountAddresses[] {
-    const { root } = this.#require()
-    return Array.from({ length: count }, (_, i) => Object.fromEntries(FAMILIES.map((f) => [f, SIGNERS[f].address(root, i)])) as AccountAddresses)
+    const { seed } = this.#require()
+    const all = FAMILIES.map((f) => [f, SIGNERS[f].addresses(seed, count)] as const)
+    return Array.from({ length: count }, (_, i) => Object.fromEntries(all.map(([f, list]) => [f, list[i]])) as AccountAddresses)
   }
 
   /** Signs exactly the bytes that the confirmation screen decoded. */
   async sign(family: Family, account: number, unsigned: string): Promise<string> {
-    const { root } = this.#require()
-    return SIGNERS[family].sign(root, account, unsigned)
+    const { seed } = this.#require()
+    return SIGNERS[family].sign(seed, account, unsigned)
   }
 
   setIdle(minutes: number) {
@@ -122,17 +122,15 @@ export class Vault {
   lock() {
     clearTimeout(this.#timer)
     const wasOpen = this.#key !== null
-    this.#root?.wipePrivateData()
-    this.#key = this.#root = null
+    this.#seed?.fill(0)
+    this.#key = this.#seed = null
     if (wasOpen) this.onLock()
   }
 
   async erase() { this.lock(); await this.#exclusive(() => this.store.clear()) }
 
   #open(key: CryptoKey, entropy: Uint8Array) {
-    const seed = mnemonicToSeedSync(entropyToMnemonic(entropy, wordlist))
-    this.#root = HDKey.fromMasterSeed(seed)
-    seed.fill(0)
+    this.#seed = mnemonicToSeedSync(entropyToMnemonic(entropy, wordlist))
     entropy.fill(0)
     this.#key = key
     this.#schedule()
@@ -144,8 +142,8 @@ export class Vault {
   }
   #require() {
     if (this.#key && Date.now() > this.#deadline) this.lock()
-    if (!this.#key || !this.#root) throw new VaultLocked('The wallet is locked')
-    return { key: this.#key, root: this.#root }
+    if (!this.#key || !this.#seed) throw new VaultLocked('The wallet is locked')
+    return { key: this.#key, seed: this.#seed }
   }
   async #record() {
     const record = await this.store.read()

@@ -374,6 +374,67 @@
       "etherscanFree": false
     },
     {
+      "id": "solana",
+      "family": "solana",
+      "chainId": 101,
+      "name": "Solana",
+      "testnet": false,
+      "genesis": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+      "native": {
+        "name": "Solana",
+        "symbol": "SOL",
+        "decimals": 9,
+        "usdFeed": {
+          "network": "polygon",
+          "address": "0x10C8264C0935b3B9870013e057f330Ff3e9C56dC",
+          "description": "SOL / USD",
+          "maxAgeSeconds": 7200
+        }
+      },
+      "rpc": [
+        "https://solana-rpc.publicnode.com",
+        "https://solana.api.pocket.network"
+      ],
+      "shortHistory": true,
+      "explorer": {
+        "name": "Solana Explorer",
+        "address": "https://explorer.solana.com/address/{address}",
+        "transaction": "https://explorer.solana.com/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [
+        {
+          "symbol": "USDC",
+          "onchainSymbol": "USDC",
+          "name": "USD Coin",
+          "decimals": 6,
+          "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "issuer": "Circle",
+          "usdFeed": {
+            "network": "polygon",
+            "address": "0xfE4A8cc5b5B2366C1B58Bea3858e81843581b2F7",
+            "description": "USDC / USD",
+            "maxAgeSeconds": 90000
+          }
+        },
+        {
+          "symbol": "USDT",
+          "onchainSymbol": "USDT",
+          "name": "Tether USD",
+          "decimals": 6,
+          "address": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+          "issuer": "Tether",
+          "usdFeed": {
+            "network": "polygon",
+            "address": "0x0A6513e40db6EB1b165753AD52E80663aeA50545",
+            "description": "USDT / USD",
+            "maxAgeSeconds": 90000
+          }
+        }
+      ],
+      "etherscanFree": false
+    },
+    {
       "id": "sepolia",
       "family": "evm",
       "chainId": 11155111,
@@ -440,6 +501,42 @@
           "decimals": 6,
           "address": "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
           "issuer": "Nile faucet",
+          "usdFeed": null
+        }
+      ],
+      "etherscanFree": false
+    },
+    {
+      "id": "solana-devnet",
+      "family": "solana",
+      "chainId": 103,
+      "name": "Solana Devnet",
+      "testnet": true,
+      "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+      "native": {
+        "name": "Solana",
+        "symbol": "SOL",
+        "decimals": 9,
+        "usdFeed": null
+      },
+      "rpc": [
+        "https://api.devnet.solana.com"
+      ],
+      "shortHistory": true,
+      "explorer": {
+        "name": "Solana Explorer",
+        "address": "https://explorer.solana.com/address/{address}?cluster=devnet",
+        "transaction": "https://explorer.solana.com/tx/{hash}?cluster=devnet"
+      },
+      "l1FeeOracle": null,
+      "tokens": [
+        {
+          "symbol": "USDC",
+          "onchainSymbol": "USDC",
+          "name": "USD Coin",
+          "decimals": 6,
+          "address": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+          "issuer": "Circle",
           "usdFeed": null
         }
       ],

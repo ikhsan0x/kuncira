@@ -22,6 +22,6 @@ fun shortAddress(text: String): String = text.take(6) + "…" + text.takeLast(4)
 sealed interface AddressCheck {
     data class Valid(val address: Address) : AddressCheck
     data class Invalid(val problem: Problem, val count: Int = 0) : AddressCheck
-    enum class Problem { PREFIX, SHORT, LONG, CHARACTER, CHECKSUM, ZERO }
+    enum class Problem { PREFIX, SHORT, LONG, CHARACTER, CHECKSUM, ZERO, LENGTH }
     val orNull: Address? get() = (this as? Valid)?.address
 }

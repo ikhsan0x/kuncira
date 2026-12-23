@@ -1,9 +1,10 @@
 import { evm } from './evm'
 import { type Family, type Feed, type Network, networkById, type Token } from './networks'
+import { solana } from './solana'
 import { tron } from './tron'
 import type { Address, AddressCheck, Chain, ChainKind, Holding } from './types'
 
-export const KINDS: Record<Family, ChainKind> = { evm, tron }
+export const KINDS: Record<Family, ChainKind> = { evm, tron, solana }
 export const kindOf = (network: Network) => KINDS[network.family]
 export const openChain = (network: Network, url?: string) => kindOf(network).open(network, url)
 

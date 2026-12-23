@@ -4,7 +4,7 @@ import { openChain, readBalances } from '../src/lib/chain'
 import { type Family, NETWORKS } from '../src/lib/chain/networks'
 
 // Well-known public addresses
-const OWNERS: Record<Family, string> = { evm: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', tron: 'TNXoiAJ3dct8Fjg4M9fkLFh9S2v9TXc32G' }
+const OWNERS: Record<Family, string> = { evm: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', tron: 'TNXoiAJ3dct8Fjg4M9fkLFh9S2v9TXc32G', solana: '5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9' }
 
 describe.runIf(process.env.KUNCIRA_LIVE === '1')('live networks', () => {
   it.each(NETWORKS.map((n) => [n.name, n] as const))('%s', { timeout: 40_000 }, async (_, network) => {
@@ -13,7 +13,7 @@ describe.runIf(process.env.KUNCIRA_LIVE === '1')('live networks', () => {
     const holdings = await readBalances(chain, network, owner, [], openChain)
     expect(holdings).toHaveLength(network.tokens.length + 1)
     if (!network.testnet) for (const h of holdings) expect(h.price, h.symbol).toBeGreaterThan(0n)
-    expect(await chain.outcome(`${network.family === 'evm' ? '0x' : ''}${'12'.repeat(32)}`)).toEqual({ status: 'pending' })
+    expect(await chain.outcome({ hash: network.family === 'solana' ? '1'.repeat(64) : `${network.family === 'evm' ? '0x' : ''}${'12'.repeat(32)}`, time: Date.now() })).toEqual({ status: 'pending' })
     const token = network.tokens[0]!
     expect((await chain.lookup(token.address))?.problem).toBe('known')
     expect(await chain.lookup(owner)).toBeNull()

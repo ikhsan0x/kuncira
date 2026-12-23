@@ -116,6 +116,16 @@
     <string name="history_offline">The history of {networks} cannot be read right now.</string>
     <string name="history_hidden">{n} transfers of unknown tokens or tiny amounts are hidden.</string>
     <string name="refresh">Refresh</string>
+    <string name="frozen">The issuer of {symbol} froze your account or the recipient\'s, so this token cannot be sent.</string>
+    <string name="addr_length">This address has the wrong length. Copy it again from the recipient.</string>
+    <string name="addr_other_any">This is an {kind} address. Coins on {network} can only go to a {network} address.</string>
+    <string name="invalid_recipient">No wallet on {network} can have this address. A letter may be wrong. Copy it again from the recipient.</string>
+    <string name="min_new">A new address on {network} must receive at least {amount} {symbol}.</string>
+    <string name="min_left">{network} does not allow such a small rest. Leave at least {amount} {symbol}, or send everything.</string>
+    <string name="note_token_account">The recipient has no {symbol} account on {network} yet. The cost of opening it is included below.</string>
+    <string name="note_unused">This address was never used. {network} addresses have no check letters, so a typing mistake is not always noticed. Compare every letter.</string>
+    <string name="token_unsupported">This token takes a part of transfers or limits them, so it does not work in Kuncira yet.</string>
+    <string name="history_recent">Free {networks} servers keep only the last days of transactions. What was shown here once stays saved.</string>
     <string name="receive_on">Receive on {network}</string>
     <string name="only_network">Only for {networks}</string>
     <string name="only_network_text">Coins sent to this address from any other network will be lost.</string>

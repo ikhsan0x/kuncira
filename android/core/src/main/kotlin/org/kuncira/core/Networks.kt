@@ -11,14 +11,16 @@ internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 enum class Family {
     @SerialName("evm") EVM,
     @SerialName("tron") TRON,
+    @SerialName("solana") SOLANA,
 }
 
 /** [network] names the EVM network on which the price feed of a coin from another family lives. */
 @Serializable
 data class Feed(val address: String, val description: String, val maxAgeSeconds: Long, val network: String? = null)
 
+/** [program] is the Solana program that runs the token, when it is not the usual one. */
 @Serializable
-data class Token(val symbol: String, val name: String, val decimals: Int, val address: String, val usdFeed: Feed? = null, val custom: Boolean = false)
+data class Token(val symbol: String, val name: String, val decimals: Int, val address: String, val usdFeed: Feed? = null, val custom: Boolean = false, val program: String? = null)
 
 @Serializable
 data class NativeCoin(val name: String, val symbol: String, val decimals: Int, val usdFeed: Feed? = null)
@@ -32,6 +34,10 @@ data class Network(
     val l1FeeOracle: String? = null, val etherscanFree: Boolean = false, val tokens: List<Token>,
     /** Lists the transfers of an address, for networks whose own servers cannot. */
     val history: List<String> = emptyList(),
+    /** True when those servers keep only the last days. */
+    val shortHistory: Boolean = false,
+    /** The first block, which proves which Solana network a server is on. */
+    val genesis: String? = null,
 ) {
     fun transactionUrl(hash: String) = explorer.transaction.replace("{hash}", hash)
     fun addressUrl(address: Address) = explorer.address.replace("{address}", address.text)

@@ -5,6 +5,7 @@
   import Note from '#lib/ui/Note.svelte'
   const problems = $derived(app.fetched.problems)
   const evm = $derived(app.networks.filter((n) => n.family === 'evm'))
+  const recent = $derived(app.networks.filter((n) => n.shortHistory))
   const other = $derived(evm.length < app.networks.length)
 </script>
 
@@ -16,6 +17,7 @@
   {#if problems.offline}<Note bad>{t('historyOffline', { networks: list(problems.offline) })}</Note>{/if}
   <HistoryList items={app.history} />
   {#if problems.plan}<p class="small muted">{t('historyMissing', { networks: list(problems.plan) })}</p>{/if}
+  {#if recent.length}<p class="small muted">{t('historyRecent', { networks: list(recent.map((n) => n.name)) })}</p>{/if}
   {#if app.fetched.hidden}<p class="small muted">{t('historyHidden', { n: app.fetched.hidden })}</p>{/if}
   {#if !app.data.etherscanKey && evm.length}
     <section class="stack tight local"><h2>{t('historyLocal')}</h2><p>{t('historyLocalText', { networks: list(evm.map((n) => n.name)) })}</p><a class="btn line" href="#/settings/history">{t('historyOn')}</a></section>

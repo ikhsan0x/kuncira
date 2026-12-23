@@ -144,7 +144,7 @@ class TronTest {
 
     @Test fun countsWhatATransferCosts() = runBlocking {
         val active = "/wallet/getaccount ${friend.text}" to """{"address":"${friend.text}"}"""
-        suspend fun fee(vararg change: Pair<String, String>, token: Boolean = false) = node(*change).prepare(holding = if (token) coin(trx(250), usdt) else coin(trx(100))).let { it.maxFee.toLong() to it.note }
+        suspend fun fee(vararg change: Pair<String, String>, token: Boolean = false) = node(*change).prepare(holding = if (token) coin(trx(250), usdt) else coin(trx(100))).let { it.maxFee.toLong() to it.notes.firstOrNull() }
         assertEquals(1_100_000L to Prepared.Note.ACTIVATION, fee())
         assertEquals(0L to null, fee(active))
         assertTrue(fee(active, "/wallet/getaccountresource" to """{"freeNetLimit":600,"freeNetUsed":500}""").first > 260_000)
@@ -173,7 +173,7 @@ class TronTest {
         val prepared = node("/wallet/getblock" to head(block.str("number").toLong(), ahead)).prepare()
         assertEquals(ahead + 600_000, prepared.expires)
         assertTrue(prepared.stale!! <= System.currentTimeMillis() + 600_000)
-        assertEquals(Outcome.Pending, node("/wallet/getblock" to head(1, ahead * 2)).outcome(file.list("vectors")[0].str("hash"), prepared.expires))
+        assertEquals(Outcome.Pending, node("/wallet/getblock" to head(1, ahead * 2)).outcome(file.list("vectors")[0].str("hash"), expires = prepared.expires))
     }
 
     @Test fun knowsARefusalAndFollowsATransaction() = runBlocking {
@@ -185,7 +185,7 @@ class TronTest {
         assertEquals("unsure", send("""{"Error":"limit"}"""))
         val hash = file.list("vectors")[0].str("hash")
         val now = System.currentTimeMillis()
-        suspend fun look(answer: String, expires: Long? = null, time: Long = now) = node("/wallet/gettransactioninfobyid" to answer, "/wallet/getblock" to head(1, time)).outcome(hash, expires)
+        suspend fun look(answer: String, expires: Long? = null, time: Long = now) = node("/wallet/gettransactioninfobyid" to answer, "/wallet/getblock" to head(1, time)).outcome(hash, expires = expires)
         assertEquals(Outcome.Done(true, BigInteger.valueOf(345_000)), look("""{"id":"$hash","fee":345000,"receipt":{"result":"SUCCESS"}}"""))
         assertEquals(Outcome.Done(true, BigInteger.ZERO), look("""{"id":"$hash","receipt":{"net_usage":265}}"""))
         assertEquals(Outcome.Done(false, BigInteger.valueOf(9)), look("""{"id":"$hash","fee":9,"result":"FAILED","receipt":{"result":"OUT_OF_ENERGY"}}"""))
@@ -231,7 +231,7 @@ class TronTest {
             val done = outcome as Outcome.Done
             assertEquals("the network took exactly what it reports", native.balance - done.fee - if (token) BigInteger.ZERO else prepared.transfer.amount, chain.holdings(from, emptyList())[0].balance)
             assertTrue(done.success); assertTrue(done.fee <= prepared.maxFee)
-            return Triple(done, prepared.maxFee, prepared.note)
+            return Triple(done, prepared.maxFee, prepared.notes.firstOrNull())
         }
         val activation = Triple(Outcome.Done(true, BigInteger.valueOf(1_100_000)), BigInteger.valueOf(1_100_000), Prepared.Note.ACTIVATION)
         assertEquals(activation, send(bank, mine, false, trx(100)))

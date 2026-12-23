@@ -1,10 +1,15 @@
 // Online check: compares shared/networks.json with what each chain and each RPC server really answers.
 import { readFileSync } from 'node:fs'
+import { getBase58Encoder, getProgramDerivedAddress } from '@solana/kit'
 import { createPublicClient, erc20Abi, http, parseAbi } from 'viem'
+
+const metadata = 'metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s'
 
 const { networks, multicall3 } = JSON.parse(readFileSync(new URL('../shared/networks.json', import.meta.url), 'utf8'))
 const feedAbi = parseAbi(['function description() view returns (string)', 'function decimals() view returns (uint8)', 'function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)'])
 const oracleAbi = parseAbi(['function getL1FeeUpperBound(uint256) view returns (uint256)'])
+/** Where Solana keeps the name of a token. */
+const metadataAccount = async (mint) => (await getProgramDerivedAddress({ programAddress: metadata, seeds: ['metadata', getBase58Encoder().encode(metadata), getBase58Encoder().encode(mint)] }))[0]
 const problems = []
 const need = (ok, message) => { if (!ok) problems.push(message) }
 
@@ -55,12 +60,33 @@ async function tronHistory(network, url) {
   const res = await fetch(`${url}/v1/accounts/${network.tokens[0].address}/transactions/trc20?limit=1`, { signal: AbortSignal.timeout(15000), headers: { origin: 'https://example.org' } })
   need(res.ok && Array.isArray((await res.json()).data), `${network.id}: ${url} has no history`)
 }
+/** Solana nodes speak JSON-RPC over one address. Every method that the apps need must work without a key. */
+async function solana(network, url) {
+  const ask = async (method, ...params) => {
+    const res = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'content-type': 'application/json', origin: 'https://example.org' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })
+    need(['*', 'https://example.org'].includes(res.headers.get('access-control-allow-origin')), `${network.id}: ${url} blocks browsers`)
+    const { result, error } = await res.json()
+    if (error) throw new Error(`${method}: ${error.message}`)
+    return result
+  }
+  need((await ask('getGenesisHash')) === network.genesis, `${network.id}: ${url} answers for another chain`)
+  const confirmed = { commitment: 'confirmed' }
+  await Promise.all([ask('getLatestBlockhash', confirmed), ask('getBlockHeight', confirmed), ask('getMinimumBalanceForRentExemption', 0), ask('getRecentPrioritizationFees', []), ask('getSignatureStatuses', ['1'.repeat(64)], { searchTransactionHistory: true }), ask('getSignaturesForAddress', network.tokens[0].address, { limit: 1 })])
+  const { value } = await ask('getMultipleAccounts', (await Promise.all(network.tokens.map(async (t) => [t.address, await metadataAccount(t.address)]))).flat(), { encoding: 'jsonParsed' })
+  network.tokens.forEach((token, i) => {
+    const [mint, details] = [value[i * 2], value[i * 2 + 1]]
+    need(mint?.data.parsed.info.decimals === token.decimals, `${network.id} ${token.symbol}: decimals differ`)
+    if (!details && network.testnet) return // test tokens have no name
+    const text = Buffer.from(details?.data[0] ?? '', 'base64').subarray(65).toString('latin1').replace(/[^ -~]/g, '')
+    need(text.includes(token.onchainSymbol), `${network.id} ${token.symbol}: symbol differs`)
+  })
+}
 const evm = networks.filter((n) => n.family === 'evm')
 const later = (ms) => new Promise((r) => setTimeout(r, ms))
 await Promise.all([...networks.filter((n) => n.family === 'tron').flatMap((n) => [
   ...n.rpc.map((url) => tron(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
   ...n.history.map((url) => later(7000).then(() => tronHistory(n, url)).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
-]), ...evm.flatMap((n) => [
+]), ...networks.filter((n) => n.family === 'solana').flatMap((n) => n.rpc.map((url) => solana(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...evm.flatMap((n) => [
   ...n.rpc.map((url) => rpcServer(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message.split('\n')[0]}`))),
   contracts(n, n.rpc[0]).catch((e) => problems.push(`${n.id}: ${e.shortMessage ?? e.message}`)),
 ])])
