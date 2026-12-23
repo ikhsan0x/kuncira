@@ -3,7 +3,8 @@
   import { kindOf } from '../chain'
   import type { Network } from '../chain/networks'
   import type { Address } from '../chain/types'
-  import { list, t } from '../settings.svelte'
+  import { showExact } from '../amount'
+  import { list, settings, t } from '../settings.svelte'
   import Bar from '../ui/Bar.svelte'
   import { copyText } from '../ui/copy'
   import FullAddress from '../ui/FullAddress.svelte'
@@ -14,6 +15,8 @@
   let { address, networks }: { address: Address; networks: Network[] } = $props()
   let copied = $state(false)
   const names = $derived(list(networks.map((n) => n.name)))
+  /** A new account that the network keeps a part of. */
+  const empty = $derived(networks.map((n) => app.find(n.id, 'native')).find((h) => h?.locked && h.balance === 0n))
   async function copy() { copied = await copyText(address); setTimeout(() => (copied = false), 2000) }
 </script>
 
@@ -25,6 +28,7 @@
     {#if 'share' in navigator}<button type="button" class="btn line" onclick={() => navigator.share({ text: address }).catch(() => {})}><Icon name="share" size={20} width={2} />{t('share')}</button>{/if}
   </div>
   {#if kindOf(networks[0]!).receive}<Note icon="check">{t('newAddress')}</Note>{/if}
+  {#if empty}<Note>{t('firstDeposit', { network: empty.network.name, amount: showExact(empty.locked!, empty.decimals, settings.separators), symbol: empty.symbol })}</Note>{/if}
   <section><h2>{t(networks.length > 1 ? 'oneAddress' : 'onlyNetwork', { networks: names })}</h2><p class="muted">{t(networks.length > 1 ? 'oneAddressText' : 'onlyNetworkText', { networks: names })}</p></section>
 </main>
 

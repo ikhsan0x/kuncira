@@ -11,7 +11,7 @@ import data from '../../shared/networks.json' with { type: 'json' }
 
 export const PORT = 18500
 export const portOf = (id: string) => PORT + data.networks.findIndex((n) => n.id === id)
-export const PRICES: Record<string, number> = { 'ETH / USD': 3150, 'USDC / USD': 1, 'USDT / USD': 1, 'BNB / USD': 600, 'MATIC / USD': 0.5, 'TRX / USD': 0.28, 'SOL / USD': 200, 'BTC / USD': 100_000, 'LTC / USD': 80, 'DOGE / USD': 0.05, 'TON / USD': 2, 'AVAX / USD': 6, 'HYPE / USD': 60, 'XPL / USD': 0.02, 'MON / USD': 0.02 }
+export const PRICES: Record<string, number> = { 'ETH / USD': 3150, 'USDC / USD': 1, 'USDT / USD': 1, 'BNB / USD': 600, 'MATIC / USD': 0.5, 'TRX / USD': 0.28, 'SOL / USD': 200, 'BTC / USD': 100_000, 'LTC / USD': 80, 'DOGE / USD': 0.05, 'XRP / USD': 2, 'TON / USD': 2, 'AVAX / USD': 6, 'HYPE / USD': 60, 'XPL / USD': 0.02, 'MON / USD': 0.02 }
 const code = (name: string) => readFileSync(new URL(`./fixtures/${name}.hex`, import.meta.url), 'utf8').trim() as Hex
 
 export async function rpc<T = Hex>(id: string, method: string, params: unknown[] = []): Promise<T> {

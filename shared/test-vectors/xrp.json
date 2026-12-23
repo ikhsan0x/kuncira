@@ -1,0 +1,327 @@
+{
+  "about": "XRP Ledger accounts, addresses and payments. \"unsigned\" are the bytes without the public key and the signature, which are added when the wallet signs. These phrases are public: never send funds to them.",
+  "source": "https://xrpl.org/docs/references/protocol/binary-format and https://github.com/XRPLF/XRPL-Standards/tree/master/XLS-0005-x-addresses",
+  "accounts": [
+    {
+      "family": "xrp",
+      "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/144'/0'/0/0",
+          "address": "rHsMGQEkVNJmpGWs8XUBoTBiAAbwxZN5v3"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/144'/1'/0/0",
+          "address": "rNAB7uPziNwZAkdzyeo6xRA9pKTsJxZ6td"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/144'/9'/0/0",
+          "address": "rhXZPZJGeSCSaSD4jKw2LuR5cCXhsNvcoV"
+        }
+      ]
+    },
+    {
+      "family": "xrp-testnet",
+      "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/1'/0'/0/0",
+          "address": "raJcQVoLarQ1LUPSaek37JZnpeRC2EqLJt"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/1'/1'/0/0",
+          "address": "rMySv6bj84cBMFu1ZTayFeq3kRn8KduTBz"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/1'/9'/0/0",
+          "address": "ra3NTpim84vHqsJkFJyzg4CryeRgeksS4D"
+        }
+      ]
+    },
+    {
+      "family": "xrp",
+      "mnemonic": "test test test test test test test test test test test junk",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/144'/0'/0/0",
+          "address": "rnrbiYDUYTJS4JVdSV5FtyCj4HFuRjfLKM"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/144'/1'/0/0",
+          "address": "rGc3QNr6jxACQJoCZo7PV7tur6GVGCtXXZ"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/144'/9'/0/0",
+          "address": "rG346xP8Vsf5Y8ABG1vYuwKeN8Lh375vb6"
+        }
+      ]
+    },
+    {
+      "family": "xrp-testnet",
+      "mnemonic": "test test test test test test test test test test test junk",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/1'/0'/0/0",
+          "address": "rLVBE827UgJt3Fhr3szgipftoVoxKpJj9a"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/1'/1'/0/0",
+          "address": "rsBVgRzYqybx2PuL3T6aFKUUKGR8QyXpNV"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/1'/9'/0/0",
+          "address": "rMrpSmK6KwPrP8fJ1z64yz1YYUtipNU1wC"
+        }
+      ]
+    },
+    {
+      "family": "xrp",
+      "mnemonic": "legal winner thank year wave sausage worth useful legal winner thank yellow",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/144'/0'/0/0",
+          "address": "rpaLPza5oxhJ7V8nFDwPm9F7kmZ16uc8do"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/144'/1'/0/0",
+          "address": "rajPvwPBGAmAieSmFy2hgUcvVM3KAHkvEM"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/144'/9'/0/0",
+          "address": "rN4cUHWgtiaxxb2TuXbiSMcrEaBiKppx8e"
+        }
+      ]
+    },
+    {
+      "family": "xrp-testnet",
+      "mnemonic": "legal winner thank year wave sausage worth useful legal winner thank yellow",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/1'/0'/0/0",
+          "address": "rUK4pdSnbcvzqmphHRT9dG2dHouboadEKf"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/1'/1'/0/0",
+          "address": "rrsfcbjZs64e1rxGP9oUgA3DJc2coGxbCn"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/1'/9'/0/0",
+          "address": "rso2UBxccxhhYzx7XBw2YZRiYUgd5CLm8o"
+        }
+      ]
+    },
+    {
+      "family": "xrp",
+      "mnemonic": "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic bless",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/144'/0'/0/0",
+          "address": "rsMzax8iLG3eW5PEgJSqoTSSP1E1LMRdMB"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/144'/1'/0/0",
+          "address": "rEo52icJbixjxL1KxwB1HSH8ZuKKrV1TmS"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/144'/9'/0/0",
+          "address": "rDpFzYqRPgiu2dm7Vvj1PemfBQfyTmCWR8"
+        }
+      ]
+    },
+    {
+      "family": "xrp-testnet",
+      "mnemonic": "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic bless",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/1'/0'/0/0",
+          "address": "r9Loy4MTAUSfEjjMsPZJTVng3YgJ98pAKH"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/1'/1'/0/0",
+          "address": "rDp4Cy762jHCc71jHf6vFuHjxCVabvvjjf"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/1'/9'/0/0",
+          "address": "rrpP31y3WDXyLki7CeP3fYhy5oK57qjnTp"
+        }
+      ]
+    }
+  ],
+  "addresses": {
+    "accept": [
+      {
+        "input": "rHsMGQEkVNJmpGWs8XUBoTBiAAbwxZN5v3",
+        "address": "rHsMGQEkVNJmpGWs8XUBoTBiAAbwxZN5v3"
+      },
+      {
+        "input": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+        "address": "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh"
+      },
+      {
+        "input": "XVMFQQBMhdouRqhPMuawgBMN1AVFTofPAdRsXG5RkPtUPNQ",
+        "address": "rHsMGQEkVNJmpGWs8XUBoTBiAAbwxZN5v3"
+      },
+      {
+        "input": "XVMFQQBMhdouRqhPMuawgBMN1AVFToUN3u1CU1342EmLWLX",
+        "address": "rHsMGQEkVNJmpGWs8XUBoTBiAAbwxZN5v3",
+        "tag": "0"
+      },
+      {
+        "input": "XVMFQQBMhdouRqhPMuawgBMN1AVFToHhLULG9epfqbfPuTW",
+        "address": "rHsMGQEkVNJmpGWs8XUBoTBiAAbwxZN5v3",
+        "tag": "4294967295"
+      }
+    ],
+    "reject": [
+      {
+        "input": "rHsMGQEkVNxmpGWs8XUBoTBiAAbwxZN5v3",
+        "reason": "checksum"
+      },
+      {
+        "input": "rHsMGQEkVNJmpGWs8XUBoTBiAAbwxZN5v",
+        "reason": "checksum"
+      },
+      {
+        "input": "rHsMG0EkVNJmpGWs8XUBoTBiAAbwxZN5v3",
+        "reason": "character"
+      },
+      {
+        "input": "rHsMGQEkVNJmpGWs8XUB",
+        "reason": "length"
+      },
+      {
+        "input": "XVMFQQBMhdouRqhPMuawxBMN1AVFToUKcKX86WGzmwLCzN2",
+        "reason": "checksum"
+      },
+      {
+        "input": "XVMFQQBMhdouRqhPMuawgBMN1AVFToUKcKX86WGzmwLCzN",
+        "reason": "length"
+      },
+      {
+        "input": "TVHLFWLKvbMv1LFzd6FA2Bf9MPpcy4iMZVVErBWXMFeLBfx",
+        "reason": "prefix"
+      },
+      {
+        "input": "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+        "reason": "zero"
+      },
+      {
+        "input": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+        "reason": "zero"
+      },
+      {
+        "input": "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2",
+        "reason": "prefix"
+      },
+      {
+        "input": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "reason": "prefix"
+      },
+      {
+        "input": "",
+        "reason": "prefix"
+      }
+    ]
+  },
+  "wallet": "test test test test test test test test test test test junk",
+  "transactions": [
+    {
+      "name": "one XRP",
+      "to": "rpaLPza5oxhJ7V8nFDwPm9F7kmZ16uc8do",
+      "amount": "1000000",
+      "fee": "15",
+      "sequence": 109000001,
+      "last": 109181969,
+      "tag": null,
+      "unsigned": "120000228000000024067f3541201b0681fc116140000000000f424068400000000000000f81142bfd990e78371492cddd1675c0fff985036c6da783140bfa65945c18a9a3a996ac2641f5bfaadc085e8d",
+      "signed": "120000228000000024067F3541201B0681FC116140000000000F424068400000000000000F732102D52FE3DA077EBDD47DCB866B57955084418921C633F7558F388DE622699C4F7374473045022100AB4CA7EC592BF7591A366366FC9CEB56CB3360819D5DCCC621CD7052094F6ECD02201791E2E21DC6FDF9C086D492B24527C2544B4836C33D00B8A68E5A3DE80E0E4C81142BFD990E78371492CDDD1675C0FFF985036C6DA783140BFA65945C18A9A3A996AC2641F5BFAADC085E8D",
+      "hash": "23F2093CA68D8117868EDEC8B3CD94A0F86D9D9CE434A5EE74399A063F029DAC"
+    },
+    {
+      "name": "with a destination tag",
+      "to": "rpaLPza5oxhJ7V8nFDwPm9F7kmZ16uc8do",
+      "amount": "25500000",
+      "fee": "15",
+      "sequence": 7,
+      "last": 109181969,
+      "tag": 109722468,
+      "unsigned": "120000228000000024000000072e068a3b64201b0681fc1161400000000185196068400000000000000f81142bfd990e78371492cddd1675c0fff985036c6da783140bfa65945c18a9a3a996ac2641f5bfaadc085e8d",
+      "signed": "120000228000000024000000072E068A3B64201B0681FC1161400000000185196068400000000000000F732102D52FE3DA077EBDD47DCB866B57955084418921C633F7558F388DE622699C4F73744730450221008057A9D2C35BC8BCC7B34AB3405EC6B9271A7D3BD462D48C79E3BCFCD284A93602204F78E4ACE1456DDB19A5DFE949F25CA386904B949383E9269B138CE66E2CDCAF81142BFD990E78371492CDDD1675C0FFF985036C6DA783140BFA65945C18A9A3A996AC2641F5BFAADC085E8D",
+      "hash": "22CBF66DE91C108229918B2DDB7D4EA6D6EA00C064C91D168BC066CDC53F465E"
+    },
+    {
+      "name": "the tag zero",
+      "to": "rEb8TK3gBgk5auZkwc6sHnwrGVJH8DuaLh",
+      "amount": "1",
+      "fee": "15",
+      "sequence": 1,
+      "last": 151,
+      "tag": 0,
+      "unsigned": "120000228000000024000000012e00000000201b0000009761400000000000000168400000000000000f81142bfd990e78371492cddd1675c0fff985036c6da78314a025d8b3210251c94fa3aac92e159673a140fad9",
+      "signed": "120000228000000024000000012E00000000201B0000009761400000000000000168400000000000000F732102D52FE3DA077EBDD47DCB866B57955084418921C633F7558F388DE622699C4F7374473045022100A97075142DCFBB235F1D99C34A30F89A0DDEE4DDDA73BEBFA5A00B438A703D0B0220134EC84A80DED783140E93901078659850502A93CD403EA167420B99A535E59E81142BFD990E78371492CDDD1675C0FFF985036C6DA78314A025D8B3210251C94FA3AAC92E159673A140FAD9",
+      "hash": "B87CD0096495120CE290054C6621E2ABDDDE24BA6B00313E683096FD0095F03C"
+    },
+    {
+      "name": "the largest numbers",
+      "to": "rpaLPza5oxhJ7V8nFDwPm9F7kmZ16uc8do",
+      "amount": "100000000000000000",
+      "fee": "1000000",
+      "sequence": 4294967295,
+      "last": 4294967295,
+      "tag": 4294967295,
+      "unsigned": "120000228000000024ffffffff2effffffff201bffffffff61416345785d8a00006840000000000f424081142bfd990e78371492cddd1675c0fff985036c6da783140bfa65945c18a9a3a996ac2641f5bfaadc085e8d",
+      "signed": "120000228000000024FFFFFFFF2EFFFFFFFF201BFFFFFFFF61416345785D8A00006840000000000F4240732102D52FE3DA077EBDD47DCB866B57955084418921C633F7558F388DE622699C4F737447304502210082A611B09D4A0A3A0E729FABB3DACC2A223F18514FF8AF295F366987E16388F20220366438D03589020E0533288A474949889458D4D9D99235B74DCBCA0DD3F1F75781142BFD990E78371492CDDD1675C0FFF985036C6DA783140BFA65945C18A9A3A996AC2641F5BFAADC085E8D",
+      "hash": "51F1CFBA62FC870EBC21731A497E47A324229251F082CDC8F0CA79876E299FE5"
+    }
+  ],
+  "refused": [
+    {
+      "name": "no last ledger",
+      "unsigned": "1200002280000000240000000161400000000000000568400000000000000f81142bfd990e78371492cddd1675c0fff985036c6da783140bfa65945c18a9a3a996ac2641f5bfaadc085e8d"
+    },
+    {
+      "name": "a partial payment",
+      "unsigned": "12000022800200002400000001201b0000000961400000000000000568400000000000000f81142bfd990e78371492cddd1675c0fff985036c6da783140bfa65945c18a9a3a996ac2641f5bfaadc085e8d"
+    },
+    {
+      "name": "a token",
+      "unsigned": "12000022800000002400000001201b0000000961d491c37937e0800000000000000000000000000055534400000000000bfa65945c18a9a3a996ac2641f5bfaadc085e8d68400000000000000f81142bfd990e78371492cddd1675c0fff985036c6da783140bfa65945c18a9a3a996ac2641f5bfaadc085e8d"
+    },
+    {
+      "name": "another kind",
+      "unsigned": "12001522800000002400000001201b0000000968400000000000000f81142bfd990e78371492cddd1675c0fff985036c6da783140bfa65945c18a9a3a996ac2641f5bfaadc085e8d"
+    },
+    {
+      "name": "a memo",
+      "unsigned": "12000022800000002400000001201b0000000961400000000000000568400000000000000f81142bfd990e78371492cddd1675c0fff985036c6da783140bfa65945c18a9a3a996ac2641f5bfaadc085e8df9ea7d01abe1f1"
+    },
+    {
+      "name": "a source tag",
+      "unsigned": "120000228000000023000000012400000001201b0000000961400000000000000568400000000000000f81142bfd990e78371492cddd1675c0fff985036c6da783140bfa65945c18a9a3a996ac2641f5bfaadc085e8d"
+    }
+  ]
+}

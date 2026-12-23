@@ -8,28 +8,28 @@ export type Address = string
 export type AddressProblem = 'prefix' | 'short' | 'long' | 'character' | 'checksum' | 'zero' | 'length'
 export type AddressCheck = { address: Address; memo?: string; problem?: undefined } | { address?: undefined; problem: AddressProblem; count?: number }
 
-export type Holding = { network: Network; asset: AssetId; symbol: string; name: string; decimals: number; balance: bigint; price: bigint | null; custom?: boolean; program?: string }
+export type Holding = { network: Network; asset: AssetId; symbol: string; name: string; decimals: number; balance: bigint; price: bigint | null; /** A part of the balance that the network keeps as long as the account exists. */ locked?: bigint; custom?: boolean; program?: string }
 /** `unsupported` tokens take a part of every transfer, or limit who can move them. */
 export type TokenProblem = 'none' | 'known' | 'impostor' | 'unsupported'
 export type FoundToken = { token: Token; problem: TokenProblem }
 
-export type TransferProblem = 'token-contract' | 'amount' | 'balance' | 'gas' | 'rejected' | 'expired' | 'self' | 'contract' | 'invalid' | 'frozen' | 'waiting' | 'busy' | 'min-send' | 'min-new' | 'min-left'
+export type TransferProblem = 'token-contract' | 'amount' | 'balance' | 'gas' | 'rejected' | 'expired' | 'self' | 'contract' | 'invalid' | 'frozen' | 'waiting' | 'busy' | 'min-send' | 'min-new' | 'min-left' | 'reserve' | 'tag' | 'refusal'
 export class TransferError extends Error {
   readonly problem: TransferProblem
-  /** The smallest amount that the network allows, for the problems that start with `min`. */
+  /** The smallest amount that the network allows, for the problems that start with `min`. For `reserve`, what it keeps. */
   readonly least: bigint
   constructor(problem: TransferProblem, cause?: unknown, least = 0n) { super(problem, { cause }); this.name = 'TransferError'; this.problem = problem; this.least = least }
 }
 /** What a transaction does, read from its bytes. */
 export type Transfer = { to: Address; asset: AssetId; amount: bigint; memo?: string }
 /** What the user should know about the recipient. The first three explain why the fee is higher than usual. */
-export type Note = 'activation' | 'first-token' | 'token-account' | 'unused' | 'waiting' | 'refund' | 'memo'
+export type Note = 'activation' | 'first-token' | 'token-account' | 'unused' | 'waiting' | 'refund' | 'memo' | 'new-account'
 export type Prepared = {
   /** The bytes to sign, in the text form of the family. */
   unsigned: string; transfer: Transfer
   /** In the smallest unit of the network's own coin. */
   maxFee: bigint
-  /** When the network stops accepting the transaction, by its own clock: milliseconds on TRON and TON, the number of a block on Solana. */
+  /** When the network stops accepting the transaction, by its own clock: milliseconds on TRON and TON, the number of a block on Solana and the XRP Ledger. */
   expires?: number
   /** This device's time after which the review is too old, so that a wrong clock on either side does no harm. */
   stale?: number
@@ -91,6 +91,8 @@ export interface ChainKind {
   verify(unsigned: string, signed: string, from: Owner): Promise<string>
   /** The longest memo in bytes, for networks where a transfer can carry one. */
   memo?: number
+  /** True when the memo is a number, which exchanges call a destination tag. */
+  tag?: true
   /** For networks that write one address in several ways. */
   same?(a: Address, b: Address): boolean
   /** The choice of speeds, with the minutes that each usually takes. */

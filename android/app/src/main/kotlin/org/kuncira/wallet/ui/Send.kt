@@ -146,7 +146,9 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: AddressCheck
         else -> null
     } ?: error?.takeIf { it.first == Where.AMOUNT }?.second
     val memoLimit = holding.network.family.kind.memoBytes
-    val memoLong = memoLimit != null && memo.trim().encodeToByteArray().size > memoLimit
+    // Some networks take a number instead of a text, which has a name of its own.
+    val tag = holding.network.family.kind.tag
+    val memoLong = memoLimit != null && memo.trim().let { if (tag) it.isNotEmpty() && (!it.all { c -> c in '0'..'9' } || it.length > memoLimit || it.toLong() > 0xffff_ffffL) else it.encodeToByteArray().size > memoLimit }
     val gas = error?.takeIf { it.first == Where.GAS }?.second
 
     fun review() {
@@ -167,6 +169,9 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: AddressCheck
                     TransferException.Problem.WAITING -> Where.AMOUNT to context.say(R.string.waiting_coins, *values, "n" to holding.network.family.kind.speeds.getValue(Speed.NORMAL))
                     TransferException.Problem.MIN_NEW, TransferException.Problem.MIN_LEFT, TransferException.Problem.MIN_SEND ->
                         Where.AMOUNT to context.say(when (e.problem) { TransferException.Problem.MIN_NEW -> R.string.min_new; TransferException.Problem.MIN_LEFT -> R.string.min_left; else -> R.string.min_send }, *values, "amount" to Amount.exact(e.least!!, holding.network.native.decimals, s))
+                    TransferException.Problem.RESERVE -> Where.AMOUNT to context.say(R.string.reserve, *values, "amount" to Amount.exact(e.least!!, holding.network.native.decimals, s))
+                    TransferException.Problem.TAG -> Where.ALL to context.say(R.string.tag_needed)
+                    TransferException.Problem.REFUSAL -> Where.RECIPIENT to context.say(R.string.refusal, "symbol" to holding.symbol)
                     TransferException.Problem.TOKEN_CONTRACT -> Where.RECIPIENT to context.say(R.string.token_contract)
                     TransferException.Problem.BALANCE -> Where.AMOUNT to context.say(R.string.amount_over, "amount" to Amount.show(holding.balance, holding.decimals, s), "symbol" to holding.symbol)
                     TransferException.Problem.AMOUNT -> Where.AMOUNT to context.say(R.string.amount_zero)
@@ -210,12 +215,13 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: AddressCheck
             TextAction(say(R.string.send_all), { allText = Amount.plain(holding.balance, holding.decimals).replace('.', s.decimal).also(field::setTextAndPlaceCursorAtEnd); changed() })
         }
         Column {
-            Field(recipient, { recipient = it.filterNot(Char::isWhitespace); changed() }, say(R.string.recipient), bad = badTo != null, mono = true, wrap = true, keyboard = AddressKeyboard) { RoundAction(Icon.SCAN, say(R.string.scan), { onScan(holding.network) }, colors.link) }
+            // Some addresses hold the memo as well.
+            Field(recipient, { recipient = it.filterNot(Char::isWhitespace); (holding.network.check(recipient) as? AddressCheck.Valid)?.memo?.let { found -> memo = found }; changed() }, say(R.string.recipient), bad = badTo != null, mono = true, wrap = true, keyboard = AddressKeyboard) { RoundAction(Icon.SCAN, say(R.string.scan), { onScan(holding.network) }, colors.link) }
             if (badTo != null) Hint(badTo, bad = true)
         }
         if (memoLimit != null) Column {
-            Field(memo, { memo = it; changed() }, say(R.string.memo), bad = memoLong, mono = true, keyboard = AddressKeyboard)
-            Hint(say(if (memoLong) R.string.memo_long else R.string.memo_text), bad = memoLong)
+            Field(memo, { memo = it; changed() }, say(if (tag) R.string.tag else R.string.memo), bad = memoLong, mono = true, keyboard = if (tag) KeyboardOptions(keyboardType = KeyboardType.Number) else AddressKeyboard)
+            Hint(say(if (tag) { if (memoLong) R.string.tag_wrong else R.string.tag_text } else if (memoLong) R.string.memo_long else R.string.memo_text), bad = memoLong)
         }
         if (holding.network.family.kind.speeds.isNotEmpty()) Speeds(holding.network.family.kind.speeds, speed) { speed = it; changed() }
         if (gas != null) Note(gas, bad = true)
@@ -225,7 +231,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: AddressCheck
 }
 
 /** Notes that do not explain the fee. */
-private val QUIET = setOf(Prepared.Note.UNUSED, Prepared.Note.WAITING, Prepared.Note.MEMO)
+private val QUIET = setOf(Prepared.Note.UNUSED, Prepared.Note.WAITING, Prepared.Note.MEMO, Prepared.Note.NEW_ACCOUNT)
 
 @Composable
 private fun Speeds(speeds: Map<Speed, Int>, chosen: Speed, onChoose: (Speed) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -283,10 +289,11 @@ private fun Review(model: WalletModel, holding: Holding, native: Holding, ready:
             Prepared.Note.WAITING -> R.string.note_waiting
             Prepared.Note.REFUND -> R.string.note_refund
             Prepared.Note.MEMO -> R.string.note_memo
+            Prepared.Note.NEW_ACCOUNT -> R.string.note_new_account
         }, "network" to holding.network.name, "symbol" to holding.symbol, "coin" to native.symbol), bad = note == Prepared.Note.MEMO || (high && note !in QUIET && note != Prepared.Note.REFUND), icon = if (note == Prepared.Note.REFUND) Icon.CHECK else Icon.ALERT)
         if (high && ready.notes.all { it in QUIET }) Note(say(R.string.high_fee), bad = true)
         Column {
-            transfer.memo?.let { Fact(say(R.string.memo), it) }
+            transfer.memo?.let { Fact(say(if (holding.network.family.kind.tag) R.string.tag else R.string.memo), it) }
             Fact(say(R.string.from), if (holding.network.family.kind.changes) model.accountName else "${model.accountName}, ${model.addressOn(holding.network).short}")
             Fact(say(R.string.network), holding.network.name)
             Fact(say(R.string.max_fee), fee)

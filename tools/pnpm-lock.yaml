@@ -236,6 +236,9 @@ importers:
       viem:
         specifier: 2.58.15
         version: 2.58.15(zod@3.25.76)
+      xrpl:
+        specifier: 6.0.0
+        version: 6.0.0
 
 packages:
 
@@ -766,6 +769,18 @@ packages:
   '@types/node@22.7.5':
     resolution: {integrity: sha512-jML7s2NAzMWc//QSJ1a3prpk78cOPchGvXJsC3C6R6PSMoooztvRVQEz89gmBTBY1SPMaqo5teB4uNHPdetShQ==}
 
+  '@xrplf/isomorphic@2.0.0':
+    resolution: {integrity: sha512-drvB8At4JJEO2Jg8hMcDKwHGufYODa1EBGNzGvelyJyFYwtRVcylRx2faNOgOgwn0yXeQgqR9+mytfJWiE9SWQ==}
+    engines: {node: '>=22.12.0'}
+
+  '@xrplf/mpt-crypto@0.2.0':
+    resolution: {integrity: sha512-VD1ff8yaJ9dxt1Z7x5DIIYdNvLv1tBT6aiqCed0ksACGPGbSvBVVHmenFPzdNAL6MZ6QZnKAhDTEURtdbaApqw==}
+    engines: {node: '>=22.12.0'}
+
+  '@xrplf/secret-numbers@4.0.0':
+    resolution: {integrity: sha512-8r/VuyHtPuudNceGmX34a0oZLBp4ue0zaOAFwHYs0bizoUGWcq6yroH24p9lnblWg8D5aRUa7ooQbkwxZIGmhg==}
+    engines: {node: '>=22.12.0'}
+
   abitype@1.2.3:
     resolution: {integrity: sha512-Ofer5QUnuUdTFsBRwARMoWKOH1ND5ehwYhJ3OJ/BQO+StkwQjHw0XyVh4vDttzHB7QOFhPHa/o413PJ82gU/Tg==}
     peerDependencies:
@@ -795,6 +810,9 @@ packages:
 
   bech32@2.0.0:
     resolution: {integrity: sha512-LcknSilhIGatDAsY1ak2I8VtGaHNhgMSYVxFrGLXv+xLHytaKZKcaUJJUE7qmBr7h33o5YQwP55pMI0xmkpJwg==}
+
+  bignumber.js@11.1.5:
+    resolution: {integrity: sha512-6WmzCNtUnfKpbozq+hOgWaZMMzORmYBwF1xZScyoIX3QRYWeKTtxxwDOW5tIz7C9BdjkIYHGTcelCLkXg0mndw==}
 
   bignumber.js@9.1.2:
     resolution: {integrity: sha512-2/mKyZH9K85bzOEfhXDBFZTGd1CTs+5IHpeFQo9luiBG7hghdC851Pj2WAhb6E3R6b9tZj/XKhbg4fum+Kepug==}
@@ -886,6 +904,12 @@ packages:
 
   eventemitter3@5.0.1:
     resolution: {integrity: sha512-GWkBvjiSZK87ELrYOSESUYeVIc9mvLLf/nXalMOS5dYrgZq9o5OVkbZAVM06CVxYsCwH9BDZFPlQTlPA1j4ahA==}
+
+  eventemitter3@5.0.4:
+    resolution: {integrity: sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw==}
+
+  fast-json-stable-stringify@2.1.0:
+    resolution: {integrity: sha512-lhd/wF+Lk98HZoTCtlVraHtfh5XYijIjalXck7saUtuanSDyLMxnHhSXEDJqHxD7msR8D0uCmqlkwjCV8xvwHw==}
 
   follow-redirects@1.16.3:
     resolution: {integrity: sha512-toOSoqN6d51Wjf1aOFJYcoVv1aND9rj/CwjLU0Vz40oDuSpWDayCeKe4JpL5NL0WdFvoOOCI3BRo69HahjbR1A==}
@@ -979,6 +1003,18 @@ packages:
     resolution: {integrity: sha512-cJ+oHTW1VAEa8cJslgmUZrc+sjRKgAKl3Zyse6+PV38hZe/V6Z14TbCuXcan9F9ghlz4QrFr2c92TNF82UkYHA==}
     engines: {node: '>=10'}
 
+  ripple-address-codec@6.0.0:
+    resolution: {integrity: sha512-VLyuNXLx6BX4KZksa1ZywKDNQGsyKpahST2qABvVeCbOecc4qSbrGa5K4kMRFCAzYeoDKZin9zM4Y/7IWLS93w==}
+    engines: {node: '>=22.12.0'}
+
+  ripple-binary-codec@3.0.0:
+    resolution: {integrity: sha512-tLWLDOR5riNxMlm5gi4zV+o4NrTNRvODLVErCISFMxe9J9LmgRHyfCNUyKr0yRawXGtkI4HMGHkoZz8TzolbbQ==}
+    engines: {node: '>=22.12.0'}
+
+  ripple-keypairs@4.0.0:
+    resolution: {integrity: sha512-fnHomqqT+Q3wuqH9rPsWDb8ilkuoUb4kadmxJx1O7vv5vlaBYsUedL6Quf9uBze3iYVBRc8Dj961GlxiQXiDuQ==}
+    engines: {node: '>=22.12.0'}
+
   semver@7.7.1:
     resolution: {integrity: sha512-hlq8tAfn0m/61p4BVRcPzIGr6LKiMwo4VM6dGi6pt4qcRkmNzTcWq6eCEjEh+qXjkMDvPlOFFSGwQjoEa6gyMA==}
     engines: {node: '>=10'}
@@ -1068,6 +1104,10 @@ packages:
         optional: true
       utf-8-validate:
         optional: true
+
+  xrpl@6.0.0:
+    resolution: {integrity: sha512-GLn4FXlwJTVpcr2WfmPszTCMv53d7JfOxEnS2CguUC/QRC8HRJG+QlEYdHrIHTkHjK/ItHyLuNoB3wn06x1NUw==}
+    engines: {node: '>=22.12.0'}
 
   zod@3.25.76:
     resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
@@ -1625,6 +1665,25 @@ snapshots:
     dependencies:
       undici-types: 6.19.8
 
+  '@xrplf/isomorphic@2.0.0':
+    dependencies:
+      '@noble/hashes': 2.5.0
+      eventemitter3: 5.0.4
+      ws: 8.23.1
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@xrplf/mpt-crypto@0.2.0': {}
+
+  '@xrplf/secret-numbers@4.0.0':
+    dependencies:
+      '@xrplf/isomorphic': 2.0.0
+      ripple-keypairs: 4.0.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
   abitype@1.2.3(zod@3.25.76):
     optionalDependencies:
       zod: 3.25.76
@@ -1652,6 +1711,8 @@ snapshots:
   base-x@5.0.1: {}
 
   bech32@2.0.0: {}
+
+  bignumber.js@11.1.5: {}
 
   bignumber.js@9.1.2: {}
 
@@ -1776,6 +1837,10 @@ snapshots:
 
   eventemitter3@5.0.1: {}
 
+  eventemitter3@5.0.4: {}
+
+  fast-json-stable-stringify@2.1.0: {}
+
   follow-redirects@1.16.3(debug@4.4.3):
     optionalDependencies:
       debug: 4.4.3
@@ -1877,6 +1942,32 @@ snapshots:
 
   proxy-from-env@2.1.0: {}
 
+  ripple-address-codec@6.0.0:
+    dependencies:
+      '@scure/base': 2.5.1
+      '@xrplf/isomorphic': 2.0.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  ripple-binary-codec@3.0.0:
+    dependencies:
+      '@xrplf/isomorphic': 2.0.0
+      bignumber.js: 11.1.5
+      ripple-address-codec: 6.0.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  ripple-keypairs@4.0.0:
+    dependencies:
+      '@noble/curves': 2.5.0
+      '@xrplf/isomorphic': 2.0.0
+      ripple-address-codec: 6.0.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
   semver@7.7.1: {}
 
   tiny-secp256k1@2.2.5:
@@ -1945,5 +2036,22 @@ snapshots:
   ws@8.21.0: {}
 
   ws@8.23.1: {}
+
+  xrpl@6.0.0:
+    dependencies:
+      '@scure/bip32': 2.5.0
+      '@scure/bip39': 2.5.0
+      '@xrplf/isomorphic': 2.0.0
+      '@xrplf/mpt-crypto': 0.2.0
+      '@xrplf/secret-numbers': 4.0.0
+      bignumber.js: 11.1.5
+      eventemitter3: 5.0.4
+      fast-json-stable-stringify: 2.1.0
+      ripple-address-codec: 6.0.0
+      ripple-binary-codec: 3.0.0
+      ripple-keypairs: 4.0.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
 
   zod@3.25.76: {}

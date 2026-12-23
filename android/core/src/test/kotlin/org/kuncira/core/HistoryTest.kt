@@ -56,6 +56,7 @@ class HistoryTest {
             val owner = when {
                 network.family == Family.EVM -> owner
                 network.family.kind.changes -> Address(network.family, "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V") // the example of BIP-84
+                network.family.kind.tag -> network.check("rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh").orNull!!
                 network.family.kind.memoBytes != null -> network.check("UQAzWZa6nM5mJev91wGc7VCSfBoIsYRqKJpV78N8Add9-RKY").orNull!!
                 network.family == Family.DOGECOIN -> network.check("DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L").orNull!!
                 network.family == Family.DOGECOIN_TESTNET -> network.check("nZVmfmUtKPmskB9Ds4P9GUJy9eYFqPKHqH").orNull!!

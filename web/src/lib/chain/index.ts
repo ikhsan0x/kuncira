@@ -7,9 +7,10 @@ import { type Family, type Feed, type Network, networkById, type Token } from '.
 import { solana } from './solana'
 import { ton, tonTestnet } from './ton'
 import { tron } from './tron'
+import { xrp, xrpTestnet } from './xrp'
 import type { Address, AddressCheck, Chain, ChainKind, Holding, Owner } from './types'
 
-export const KINDS: Record<Family, ChainKind> = { evm, tron, solana, bitcoin, 'bitcoin-testnet': bitcoinTestnet, litecoin, dogecoin, 'dogecoin-testnet': dogecoinTestnet, ton, 'ton-testnet': tonTestnet }
+export const KINDS: Record<Family, ChainKind> = { evm, tron, solana, bitcoin, 'bitcoin-testnet': bitcoinTestnet, litecoin, dogecoin, 'dogecoin-testnet': dogecoinTestnet, xrp, 'xrp-testnet': xrpTestnet, ton, 'ton-testnet': tonTestnet }
 export const kindOf = (network: Network) => KINDS[network.family]
 export const openChain = (network: Network, url?: string) => kindOf(network).open(network, url)
 

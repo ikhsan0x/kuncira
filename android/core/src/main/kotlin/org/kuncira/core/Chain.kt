@@ -11,14 +11,16 @@ import org.kuncira.core.bitcoin.BitcoinTestnet
 import org.kuncira.core.bitcoin.Litecoin
 import org.kuncira.core.dogecoin.Dogecoin
 import org.kuncira.core.dogecoin.DogecoinTestnet
+import org.kuncira.core.xrp.Xrp
+import org.kuncira.core.xrp.XrpTestnet
 import org.kuncira.core.evm.Evm
 import org.kuncira.core.solana.Solana
 import org.kuncira.core.ton.Ton
 import org.kuncira.core.ton.TonTestnet
 import org.kuncira.core.tron.Tron
 
-/** A coin on a network, with what the user has of it. A null [token] means the network's own coin. */
-data class Holding(val network: Network, val token: Token?, val balance: BigInteger, val price: BigInteger?) {
+/** A coin on a network, with what the user has of it. A null [token] means the network's own coin. [locked] is a part of the balance that the network keeps as long as the account exists. */
+data class Holding(val network: Network, val token: Token?, val balance: BigInteger, val price: BigInteger?, val locked: BigInteger? = null) {
     val symbol: String get() = token?.symbol ?: network.native.symbol
     val name: String get() = token?.name ?: network.native.name
     val decimals: Int get() = token?.decimals ?: network.native.decimals
@@ -34,9 +36,9 @@ data class FoundToken(val token: Token, val warning: Warning) {
     enum class Warning { NONE, KNOWN, IMPOSTOR, UNSUPPORTED }
 }
 
-/** [least] is the smallest amount that the network allows, for the problems that start with MIN. */
+/** [least] is the smallest amount that the network allows, for the problems that start with MIN. For RESERVE, it is what the network keeps. */
 class TransferException(val problem: Problem, val least: java.math.BigInteger? = null) : Exception(problem.name) {
-    enum class Problem { TOKEN_CONTRACT, AMOUNT, BALANCE, GAS, REJECTED, EXPIRED, SELF, CONTRACT, INVALID, FROZEN, WAITING, BUSY, MIN_SEND, MIN_NEW, MIN_LEFT }
+    enum class Problem { TOKEN_CONTRACT, AMOUNT, BALANCE, GAS, REJECTED, EXPIRED, SELF, CONTRACT, INVALID, FROZEN, WAITING, BUSY, MIN_SEND, MIN_NEW, MIN_LEFT, RESERVE, TAG, REFUSAL }
 }
 
 /** What an account is on a network: its address, or on networks like Bitcoin the public key that all its addresses come from. */
@@ -54,14 +56,14 @@ class Prepared(
     val unsigned: ByteArray, val transfer: Transfer,
     /** In the smallest unit of the network's own coin. */
     val maxFee: BigInteger,
-    /** When the network stops accepting the transaction, by its own clock: milliseconds on TRON and TON, the number of a block on Solana. */
+    /** When the network stops accepting the transaction, by its own clock: milliseconds on TRON and TON, the number of a block on Solana and the XRP Ledger. */
     val expires: Long? = null,
     /** This device's time after which the review is too old, so that a wrong clock on either side does no harm. */
     val stale: Long? = null,
     val notes: List<Note> = emptyList(),
 ) {
     /** What the user should know about the recipient. The first three explain why the fee is higher than usual. */
-    enum class Note { ACTIVATION, FIRST_TOKEN, TOKEN_ACCOUNT, UNUSED, WAITING, REFUND, MEMO }
+    enum class Note { ACTIVATION, FIRST_TOKEN, TOKEN_ACCOUNT, UNUSED, WAITING, REFUND, MEMO, NEW_ACCOUNT }
 }
 
 /** [text] is what the network's server accepts, and [hash] is the transaction's ID. */
@@ -111,6 +113,8 @@ interface ChainKind {
     fun scan(text: String): AddressCheck
     /** The longest memo in bytes, for networks where a transfer can carry one. */
     val memoBytes: Int? get() = null
+    /** True when the memo is a number, which exchanges call a destination tag. */
+    val tag: Boolean get() = false
     /** Some networks write one address in several ways. */
     fun same(a: Address, b: Address): Boolean = a == b
     /** The choice of speeds, with the minutes that each usually takes. */
@@ -137,6 +141,8 @@ val Family.kind: ChainKind get() = when (this) {
     Family.LITECOIN -> Litecoin
     Family.DOGECOIN -> Dogecoin
     Family.DOGECOIN_TESTNET -> DogecoinTestnet
+    Family.XRP -> Xrp
+    Family.XRP_TESTNET -> XrpTestnet
     Family.TON -> Ton
     Family.TON_TESTNET -> TonTestnet
 }

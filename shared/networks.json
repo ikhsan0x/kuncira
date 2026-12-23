@@ -760,6 +760,36 @@
       "etherscanFree": false
     },
     {
+      "id": "xrp",
+      "family": "xrp",
+      "chainId": 1481789440,
+      "name": "XRP Ledger",
+      "testnet": false,
+      "native": {
+        "name": "XRP",
+        "symbol": "XRP",
+        "decimals": 6,
+        "usdFeed": {
+          "network": "bnb",
+          "address": "0x93A67D414896A280bF8FFB3b389fE3686E014fda",
+          "description": "XRP / USD",
+          "maxAgeSeconds": 7200
+        }
+      },
+      "rpc": [
+        "https://xrplcluster.com",
+        "https://rpc.ankr.com/xrp_mainnet"
+      ],
+      "explorer": {
+        "name": "XRPL Explorer",
+        "address": "https://livenet.xrpl.org/accounts/{address}",
+        "transaction": "https://livenet.xrpl.org/transactions/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [],
+      "etherscanFree": false
+    },
+    {
       "id": "ton",
       "family": "ton",
       "chainId": 4294967057,
@@ -965,6 +995,30 @@
         "name": "SoChain",
         "address": "https://sochain.com/dogetest/address/{address}",
         "transaction": "https://sochain.com/dogetest/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [],
+      "etherscanFree": false
+    },
+    {
+      "id": "xrp-testnet",
+      "family": "xrp-testnet",
+      "chainId": 1481789441,
+      "name": "XRP Ledger Testnet",
+      "testnet": true,
+      "native": {
+        "name": "XRP",
+        "symbol": "XRP",
+        "decimals": 6,
+        "usdFeed": null
+      },
+      "rpc": [
+        "https://testnet.xrpl-labs.com"
+      ],
+      "explorer": {
+        "name": "XRPL Explorer",
+        "address": "https://testnet.xrpl.org/accounts/{address}",
+        "transaction": "https://testnet.xrpl.org/transactions/{hash}"
       },
       "l1FeeOracle": null,
       "tokens": [],

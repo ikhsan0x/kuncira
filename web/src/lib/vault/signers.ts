@@ -11,6 +11,7 @@ import { formatAddress, MAINNET, TESTNET as TON_TESTNET, type TonNet } from '../
 import { accountOfKey, signOrder } from '../chain/ton/message'
 import { fromEvm } from '../chain/tron/address'
 import { attachSignature, decodeTransaction } from '../chain/tron/transaction'
+import { accountOfKey as xrpAccount, signPayment } from '../chain/xrp/transaction'
 import { ed25519Secret } from './slip10'
 
 export type Signer = {
@@ -51,6 +52,15 @@ const likeDogecoin = (coin: Coin): Signer => {
       const key = node(seed, account)
       return signPlan(coin, readPlan(coin, addressOfKey(coin, key.publicKey!), unsigned), () => key.privateKey!.slice())
     },
+  }
+}
+
+/** One address for each account, on the path that Ledger devices use, and Trust Wallet for the first one. */
+const likeXrp = (type: number): Signer => {
+  const node = (seed: Uint8Array, account: number) => HDKey.fromMasterSeed(seed).derive(`m/44'/${type}'/${account}'/0/0`)
+  return {
+    addresses: (seed, count) => each(count, (i) => xrpAccount(node(seed, i).publicKey!)),
+    async sign(seed, account, unsigned) { const key = node(seed, account).privateKey!; try { return signPayment(unsigned, key) } finally { key.fill(0) } },
   }
 }
 
@@ -97,6 +107,9 @@ export const SIGNERS: Record<Family, Signer> = {
   litecoin: likeBitcoin(LITECOIN),
   dogecoin: likeDogecoin(DOGECOIN),
   'dogecoin-testnet': likeDogecoin(DOGECOIN_TESTNET),
+  xrp: likeXrp(144),
+  // Payments do not name their network. With another key, one of test coins can never be repeated with real ones.
+  'xrp-testnet': likeXrp(1),
   ton: likeTon(MAINNET),
   'ton-testnet': likeTon(TON_TESTNET),
 }

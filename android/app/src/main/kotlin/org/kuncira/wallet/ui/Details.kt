@@ -47,6 +47,7 @@ import org.kuncira.core.Amount
 import org.kuncira.core.Direction
 import org.kuncira.core.Family
 import org.kuncira.core.HistoryProblem
+import org.kuncira.core.Holding
 import org.kuncira.core.Network
 import org.kuncira.core.Networks
 import org.kuncira.core.Status
@@ -111,6 +112,10 @@ private fun ReceiveAt(model: WalletModel, address: Address, networks: List<Netwo
             { Action(say(R.string.share), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address.text), shareTitle)) }, it, Look.LINE, Icon.SHARE) },
         )
         if (networks.first().family.kind.changes) Note(say(R.string.new_address), icon = Icon.CHECK)
+        // A new account that the network keeps a part of.
+        networks.firstNotNullOfOrNull { n -> model.holding("${n.id}/${Holding.NATIVE}")?.takeIf { it.locked != null && it.balance.signum() == 0 } }?.let {
+            Note(say(R.string.first_deposit, "network" to it.network.name, "amount" to Amount.exact(it.locked!!, it.decimals, separators), "symbol" to it.symbol))
+        }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Say(say(if (one) R.string.only_network else R.string.one_address, "networks" to names), Modifier.semantics { heading() }, Type.strong)
             Say(say(if (one) R.string.only_network_text else R.string.one_address_text), style = Type.small, color = colors.textMuted)
@@ -132,6 +137,7 @@ fun Coin(model: WalletModel, id: String, go: (Screen) -> Unit, onBack: () -> Uni
             Say("${Amount.exact(h.balance, h.decimals, separators)} ${h.symbol}", style = Type.hero.copy(fontSize = Type.title.fontSize * 1.2f))
             val price = h.price
             Say(worth(h)?.let { say(R.string.about, "value" to it) + if (price != null) ", " + say(R.string.per_unit, "price" to dollars(price / BigInteger.valueOf(1_000_000)), "symbol" to h.symbol) else "" } ?: say(R.string.no_price), color = colors.textMuted)
+            h.locked?.takeIf { h.balance.signum() > 0 }?.let { Say(say(R.string.locked, "network" to h.network.name, "amount" to Amount.exact(it, h.decimals, separators), "symbol" to h.symbol), style = Type.small, color = colors.textMuted) }
         }
         Pair(
             { Action(say(R.string.send), { go(Screen.Send(h.id)) }, it, icon = Icon.SEND, enabled = h.balance.signum() > 0 && model.online) },
@@ -196,7 +202,7 @@ fun TransactionPage(model: WalletModel, key: String, onHome: () -> Unit) {
                 Column {
                     Fact(say(if (item.direction == Direction.IN) R.string.from else R.string.to), model.nameOf(other) ?: other.short)
                     Fact(say(R.string.network), network.name)
-                    item.memo?.let { Fact(say(R.string.memo), it) }
+                    item.memo?.let { Fact(say(if (network.family.kind.tag) R.string.tag else R.string.memo), it) }
                     Fact(say(R.string.time), showMoment(item.time))
                     item.fee?.let { Fact(say(R.string.fee), "${Amount.exact(BigInteger(it), network.native.decimals, separators)} ${network.native.symbol}") }
                     Fact(say(R.string.tx_hash), item.hash.take(6) + "…" + item.hash.takeLast(4), last = true)

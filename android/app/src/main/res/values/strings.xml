@@ -178,6 +178,15 @@
     <string name="min_send">The least you can send on {network} is {amount} {symbol}.</string>
     <string name="waiting_coins">Your coins have just arrived and cannot be sent yet. On {network} that usually takes up to {n} minutes. Try again after that.</string>
     <string name="note_waiting">Coins that have just arrived are not part of this transfer.</string>
+    <string name="tag">Destination tag</string>
+    <string name="tag_text">When you send to an exchange, copy this number from its deposit page. Without it, the coins may not reach your account.</string>
+    <string name="tag_wrong">A destination tag is a number from 0 to 4294967295.</string>
+    <string name="tag_needed">The owner of this address requires a destination tag. Ask the recipient for the number.</string>
+    <string name="note_new_account">This address has no account on {network} yet. This transfer opens it, and a small part of the {symbol} will always stay locked there.</string>
+    <string name="reserve">{network} keeps {amount} {symbol} in your account, so this amount is too large. Choose \"Send all\" to send the rest.</string>
+    <string name="locked">{network} keeps {amount} {symbol} as long as this account exists. You can send the rest.</string>
+    <string name="first_deposit">The first transfer to this address must be at least {amount} {symbol}. {network} keeps that sum as long as the account exists.</string>
+    <string name="refusal">This address does not accept {symbol} from you. Ask its owner.</string>
     <string name="memo">Memo</string>
     <string name="memo_text">When you send to an exchange, copy the memo from its deposit page. Without it, the coins may not reach your account.</string>
     <string name="memo_long">This memo is too long.</string>

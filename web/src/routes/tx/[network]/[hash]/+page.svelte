@@ -2,6 +2,7 @@
   import { page } from '$app/state'
   import { app, nameOf } from '#lib/app.svelte.ts'
   import { showExact } from '#lib/amount.ts'
+  import { kindOf } from '#lib/chain/index.ts'
   import { networkById, transactionUrl } from '#lib/chain/networks.ts'
   import { settings, showDateTime, t } from '#lib/settings.svelte.ts'
   import Bar from '#lib/ui/Bar.svelte'
@@ -26,7 +27,7 @@
     <dl class="facts">
       <div><dt>{t(item.direction === 'in' ? 'from' : 'to')}</dt><dd>{nameOf(item.other)}</dd></div>
       <div><dt>{t('network')}</dt><dd>{network.name}</dd></div>
-      {#if item.memo}<div><dt>{t('memo')}</dt><dd class="mono">{item.memo}</dd></div>{/if}
+      {#if item.memo}<div><dt>{t(kindOf(network).tag ? 'tag' : 'memo')}</dt><dd class="mono">{item.memo}</dd></div>{/if}
       <div><dt>{t('time')}</dt><dd>{showDateTime(item.time)}</dd></div>
       {#if item.fee}<div><dt>{t('fee')}</dt><dd>{showExact(BigInt(item.fee), network.native.decimals, settings.separators)} {network.native.symbol}</dd></div>{/if}
       <div><dt>{t('txHash')}</dt><dd class="mono" title={item.hash}>{item.hash.slice(0, 6)}…{item.hash.slice(-4)}</dd></div>

@@ -17,6 +17,8 @@ enum class Family {
     @SerialName("litecoin") LITECOIN,
     @SerialName("dogecoin") DOGECOIN,
     @SerialName("dogecoin-testnet") DOGECOIN_TESTNET,
+    @SerialName("xrp") XRP,
+    @SerialName("xrp-testnet") XRP_TESTNET,
     @SerialName("ton") TON,
     @SerialName("ton-testnet") TON_TESTNET,
 }

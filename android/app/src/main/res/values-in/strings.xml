@@ -178,6 +178,15 @@
     <string name="min_send">Kiriman di {network} paling sedikit {amount} {symbol}.</string>
     <string name="waiting_coins">Koin Anda baru masuk dan belum bisa dikirim. Di {network} biasanya perlu paling lama {n} menit. Coba lagi setelah itu.</string>
     <string name="note_waiting">Koin yang baru masuk belum ikut dikirim.</string>
+    <string name="tag">Destination tag</string>
+    <string name="tag_text">Kalau mengirim ke bursa, isi angka ini dari halaman setorannya. Tanpa itu, koin bisa tidak masuk ke akun Anda.</string>
+    <string name="tag_wrong">Destination tag adalah angka dari 0 sampai 4294967295.</string>
+    <string name="tag_needed">Pemilik alamat ini mewajibkan destination tag. Minta angkanya dari penerima.</string>
+    <string name="note_new_account">Alamat ini belum punya akun di {network}. Kiriman ini membukanya, dan sebagian kecil {symbol} akan selalu tertahan di sana.</string>
+    <string name="reserve">{network} menahan {amount} {symbol} di akun Anda, jadi jumlah ini terlalu besar. Pilih \"Kirim semua\" untuk mengirim sisanya.</string>
+    <string name="locked">{network} menahan {amount} {symbol} selama akun ini ada. Selebihnya bisa dikirim.</string>
+    <string name="first_deposit">Kiriman pertama ke alamat ini paling sedikit {amount} {symbol}. {network} akan menahan jumlah itu selama akun ini ada.</string>
+    <string name="refusal">Alamat ini tidak menerima {symbol} dari Anda. Tanyakan kepada pemiliknya.</string>
     <string name="memo">Memo</string>
     <string name="memo_text">Kalau mengirim ke bursa, isi memo dari halaman setorannya. Tanpa memo, koin bisa tidak masuk ke akun Anda.</string>
     <string name="memo_long">Memo ini terlalu panjang.</string>

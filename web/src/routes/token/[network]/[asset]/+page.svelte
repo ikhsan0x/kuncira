@@ -19,7 +19,8 @@
   <Bar title={t('onNetwork', { asset: h.name, network: h.network.name })} />
   <main class="page">
     <div><p class="big">{showExact(h.balance, h.decimals, settings.separators)} <span>{h.symbol}</span></p>
-      <p class="muted">{value && h.price ? `${t('about', { value: dollars(value) })}, ${t('perUnit', { price: dollars(showCents(h.price / 1000000n, settings.separators)), symbol: h.symbol })}` : t('noPrice')}</p></div>
+      <p class="muted">{value && h.price ? `${t('about', { value: dollars(value) })}, ${t('perUnit', { price: dollars(showCents(h.price / 1000000n, settings.separators)), symbol: h.symbol })}` : t('noPrice')}</p>
+      {#if h.locked && h.balance > 0n}<p class="muted">{t('locked', { network: h.network.name, amount: showExact(h.locked, h.decimals, settings.separators), symbol: h.symbol })}</p>{/if}</div>
     <div class="two">
       {#if h.balance > 0n && app.online}<a class="btn" href="#/send?{h.network.id}/{h.asset}"><Icon name="send" size={20} width={2} />{t('send')}</a>{:else}<button type="button" class="btn" disabled>{t('send')}</button>{/if}
       <a class="btn line" href="#/receive/{h.network.id}"><Icon name="recv" size={20} width={2} />{t('receive')}</a>

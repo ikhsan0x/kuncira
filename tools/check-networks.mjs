@@ -142,6 +142,21 @@ async function dogecoin(network, url) {
     need((await rpc('getrawtransaction', 'ab'.repeat(32))).error.code === -5 && (await rpc('sendrawtransaction', '0200')).error.code === -22, `${network.id}: ${url} does not explain a refusal`)
   }
 }
+async function xrp(network, url) {
+  const ask = async (method, params = {}) => {
+    const res = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(15000), headers: { origin: 'https://example.org' }, body: JSON.stringify({ method, params: [params] }) })
+    need(['*', 'https://example.org'].includes(res.headers.get('access-control-allow-origin')), `${network.id}: ${url} blocks browsers`)
+    return (await res.json()).result
+  }
+  const { state } = await ask('server_state')
+  need((state.network_id ?? (state.validated_ledger.seq > 100_000_000 ? 0 : undefined)) === (network.testnet ? 1 : 0) && state.validated_ledger.reserve_base > 0 && state.validated_ledger.reserve_inc > 0, `${network.id}: ${url} answers for another chain`)
+  // A payment that is never sent, from an account that everybody knows.
+  const Account = network.testnet ? 'rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe' : 'rEb8TK3gBgk5auZkwc6sHnwrGVJH8DuaLh'
+  const test = await ask('simulate', { tx_json: { TransactionType: 'Payment', Account, Destination: 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh', DestinationTag: 1, Amount: '1000000' } })
+  need(test.engine_result === 'tesSUCCESS', `${network.id}: ${url} cannot try a payment: ${test.engine_result ?? test.error}`)
+  need(Number((await ask('fee')).drops.open_ledger_fee) >= 10 && (await ask('account_tx', { account: Account, limit: 2 })).transactions.length > 0, `${network.id}: ${url} has no fee or no history`)
+  need((await ask('tx', { transaction: 'AB'.repeat(32) })).error === 'txnNotFound' && (await ask('submit', { tx_blob: '1200' })).error === 'invalidTransaction', `${network.id}: ${url} does not explain a refusal`)
+}
 /** The free servers of TON speak two languages, and allow about one question per second. */
 async function ton(network, url) {
   const other = new URL(url).hostname.endsWith('tonapi.io')
@@ -176,7 +191,7 @@ const later = (ms) => new Promise((r) => setTimeout(r, ms))
 await Promise.all([...networks.filter((n) => n.family === 'tron').flatMap((n) => [
   ...n.rpc.map((url) => tron(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
   ...n.history.map((url) => later(7000).then(() => tronHistory(n, url)).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
-]), ...networks.filter((n) => n.family === 'solana').flatMap((n) => n.rpc.map((url) => solana(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => /^(bitcoin|litecoin)/.test(n.family)).flatMap((n) => n.rpc.map((url) => bitcoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('dogecoin')).flatMap((n) => [...new Set([...n.rpc, ...n.history])].map((url) => dogecoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('ton')).flatMap((n) => n.rpc.map((url) => ton(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...evm.flatMap((n) => [
+]), ...networks.filter((n) => n.family === 'solana').flatMap((n) => n.rpc.map((url) => solana(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => /^(bitcoin|litecoin)/.test(n.family)).flatMap((n) => n.rpc.map((url) => bitcoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('xrp')).flatMap((n) => n.rpc.map((url) => xrp(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('dogecoin')).flatMap((n) => [...new Set([...n.rpc, ...n.history])].map((url) => dogecoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('ton')).flatMap((n) => n.rpc.map((url) => ton(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...evm.flatMap((n) => [
   ...n.rpc.map((url) => rpcServer(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message.split('\n')[0]}`))),
   contracts(n, n.rpc[0]).catch((e) => problems.push(`${n.id}: ${e.shortMessage ?? e.message}`)),
 ])])

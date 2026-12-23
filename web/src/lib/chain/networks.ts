@@ -2,7 +2,7 @@ import type { Address as EvmAddress } from 'viem'
 import data from '../../../../shared/networks.json'
 
 /** Networks of one family share addresses, transactions and code. */
-export type Family = 'evm' | 'tron' | 'solana' | 'bitcoin' | 'bitcoin-testnet' | 'litecoin' | 'dogecoin' | 'dogecoin-testnet' | 'ton' | 'ton-testnet'
+export type Family = 'evm' | 'tron' | 'solana' | 'bitcoin' | 'bitcoin-testnet' | 'litecoin' | 'dogecoin' | 'dogecoin-testnet' | 'xrp' | 'xrp-testnet' | 'ton' | 'ton-testnet'
 
 /** `network` names the EVM network on which the price feed of a coin from another family lives. */
 export type Feed = { network?: string; address: EvmAddress; description: string; maxAgeSeconds: number }
