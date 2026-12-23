@@ -33,7 +33,7 @@ fun evmAddress(phrase: List<String>, account: Int = 0): Address = Keys.addresses
 /** One local chain per network, with stand-ins for the contracts the wallet reads, as in web/e2e/chains.ts. */
 object Chains {
     val ETH: BigInteger = BigInteger.TEN.pow(18)
-    private val prices = mapOf("ETH / USD" to "3150", "USDC / USD" to "1", "USDT / USD" to "1", "BNB / USD" to "600", "MATIC / USD" to "0.5", "TRX / USD" to "0.28", "SOL / USD" to "200", "BTC / USD" to "100000", "TON / USD" to "2")
+    private val prices = mapOf("ETH / USD" to "3150", "USDC / USD" to "1", "USDT / USD" to "1", "BNB / USD" to "600", "MATIC / USD" to "0.5", "TRX / USD" to "0.28", "SOL / USD" to "200", "BTC / USD" to "100000", "TON / USD" to "2", "AVAX / USD" to "6", "HYPE / USD" to "60", "XPL / USD" to "0.02", "MON / USD" to "0.02")
     private val evm = Networks.all.filter { it.family == Family.EVM }
     private val fixtures = File(System.getProperty("kuncira.shared"), "../web/e2e/fixtures")
     private fun code(name: String) = File(fixtures, "$name.hex").readText().trim()

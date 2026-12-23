@@ -64,13 +64,16 @@ class TronNode {
     }
     private fun energy(holder: String?) = if ((tokens[holder] ?: 0) > 0) 64_285L else 130_285L
 
+    /** The app hands a transaction to every server, and real nodes notice the second time. */
+    private val taken = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     /** Finds the parties in the bytes, moves the coins, and keeps the fee. */
-    private fun take(signed: String): String {
+    @Synchronized private fun take(signed: String): String {
         val data = signed.hexToBytes()
         check(data[0] == 10.toByte()) { "raw_data comes first" }
         val (size, start) = if (data[1] >= 0) data[1].toInt() to 2 else (data[1].toInt() and 127 or (data[2].toInt() shl 7)) to 3
         val raw = data.copyOfRange(start, start + size)
         val hash = sha256(raw).toHex().drop(2)
+        if (!taken.add(hash)) return """{"code":"DUP_TRANSACTION_ERROR"}"""
         val hex = raw.toHex().drop(2)
         val parties = Regex("1541([0-9a-f]{40})").findAll(hex).map { address(it.groupValues[1]) }.toList()
         val (from, second) = parties

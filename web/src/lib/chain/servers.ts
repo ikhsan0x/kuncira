@@ -59,6 +59,8 @@ export class Servers {
   #server = (url: string): Server => ({ url, text: (path, body) => this.#text(url, path, body === undefined ? {} : { method: 'POST', body }) })
   /** Holds a whole conversation with one server, and starts again with the next one when it fails. */
   talk = <T>(use: (server: Server) => Promise<T>) => this.#any(async (url) => { await this.#ready(url); return use(this.#server(url)) })
+  /** Asks every server the same, and gives what each one said. */
+  askEach = (path: string, body?: unknown) => Promise.all(this.#urls.map(async (url) => { try { await this.#ready(url); return await this.#one(url, path, body) } catch (e) { return e as Error } }))
   /** Does the same with every server, and gives what each one said. */
   every = <T>(use: (server: Server) => Promise<T>) => Promise.all(this.#urls.map(async (url) => { try { await this.#ready(url); return await use(this.#server(url)) } catch (e) { return e as Error } }))
 

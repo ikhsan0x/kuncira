@@ -316,7 +316,7 @@ test('hides a network and leaves its servers alone', async ({ page, traffic }) =
   await setNative('base', address, ETH)
   await setNative('bnb', address, ETH)
   await go(page, '#/settings')
-  await page.getByRole('link', { name: 'Jaringan 10 dari 10' }).click()
+  await page.getByRole('link', { name: 'Jaringan 14 dari 14' }).click()
   await page.getByRole('switch', { name: 'BNB Chain' }).uncheck()
   await page.screenshot(shot('networks'))
   traffic.asked.length = 0
@@ -330,7 +330,7 @@ test('hides a network and leaves its servers alone', async ({ page, traffic }) =
   await page.getByRole('switch', { name: 'BNB Chain' }).check()
   await go(page, '#/')
   await expect(page.getByText('BNB Chain')).toBeVisible()
-  for (const name of ['Ethereum', 'Base', 'Arbitrum', 'Optimism', 'Polygon', 'TRON', 'Solana', 'Bitcoin', 'TON']) { await go(page, '#/settings/networks'); await page.getByRole('switch', { name }).uncheck() }
+  for (const name of ['Ethereum', 'Base', 'Arbitrum', 'Optimism', 'Polygon', 'TRON', 'Solana', 'Bitcoin', 'TON', 'Avalanche', 'HyperEVM', 'Plasma', 'Monad']) { await go(page, '#/settings/networks'); await page.getByRole('switch', { name }).uncheck() }
   await expect(page.getByRole('switch', { name: 'BNB Chain' })).toBeDisabled() // one always stays on
 })
 
@@ -340,7 +340,7 @@ test('uses Etherscan only after the user turns it on', async ({ page, traffic })
   const asked: string[] = []
   traffic.etherscan = (q) => {
     asked.push(q.get('chainid')!)
-    if (['8453', '10', '56'].includes(q.get('chainid')!)) return { status: '0', message: 'NOTOK', result: 'Free API access is not supported for this chain. Please upgrade your api plan for full chain coverage.' }
+    if (['8453', '10', '56', '43114', '999'].includes(q.get('chainid')!)) return { status: '0', message: 'NOTOK', result: 'Free API access is not supported for this chain. Please upgrade your api plan for full chain coverage.' }
     const row = { hash: `0x${'ab'.repeat(32)}`, from: FRIEND, to: address, value: String(ETH / 5n), timeStamp: '1766000000', isError: '0', input: '0x' }
     return { status: '1', message: 'OK', result: q.get('chainid') === '1' && q.get('action') === 'txlist' ? [row] : [] }
   }
@@ -349,8 +349,8 @@ test('uses Etherscan only after the user turns it on', async ({ page, traffic })
   await page.getByLabel('API key Etherscan').fill('A'.repeat(34))
   await page.getByRole('button', { name: 'Simpan dan nyalakan' }).click()
   await expect(page.getByRole('link', { name: /Diterima.*\+0,2 ETH/ })).toBeVisible()
-  await expect(page.getByText('Transaksi masuk di Base, Optimism, dan BNB Chain tidak tercakup')).toBeVisible()
-  expect(new Set(asked).size).toBe(6)
+  await expect(page.getByText('Transaksi masuk di Base, Optimism, BNB Chain, Avalanche, dan HyperEVM tidak tercakup')).toBeVisible()
+  await expect.poll(() => new Set(asked).size).toBe(10)
   await page.screenshot(shot('history-full'))
 })
 

@@ -69,19 +69,35 @@ export async function verifySigned(unsigned: Hex, signed: Hex, from: Address): P
   return keccak256(signed)
 }
 
-export async function broadcast(client: PublicClient, signed: Hex) {
-  try { await client.sendRawTransaction({ serializedTransaction: signed }) } catch (e) {
-    const text = String((e as { details?: string }).details ?? (e as Error).message)
-    if (/already known|already imported|known transaction/i.test(text)) return
-    const unsure = /timed? ?out|failed to fetch|http request failed|network/i.test(text) && !/nonce|insufficient|underpriced|gas/i.test(text)
-    if (!unsure) throw new Refused(text.slice(0, 160), { cause: e })
-    throw e
-  }
+/** What nodes say when they looked at a transaction and will not take it. Anything else is a problem of the server. */
+const REFUSAL = /insufficient|nonce|underpriced|intrinsic|exceeds|fee cap|fee too low|max ?fee|invalid sender|chain ?id|signature|decod|rlp|out of gas|gas (limit|required)/i
+const BUSY = /rate.?limit|too many|limit exceeded|exceeds defined limit|quota|unavailable|timed? ?out/i
+const text = (e: unknown) => String((e as { details?: string }).details ?? (e as Error).message)
+const isKnown = async (client: PublicClient, hash: Hex) => (await client.request({ method: 'eth_getTransactionByHash', params: [hash] })) !== null
+
+/** Hands the transaction to every server. It is refused only when all of them refuse, because one that failed may still have passed it on. */
+export async function broadcast(each: PublicClient[], signed: Hex) {
+  const verdicts = await Promise.all(each.map(async (client) => {
+    try { await client.sendRawTransaction({ serializedTransaction: signed }); return null } catch (e) {
+      const reason = text(e)
+      if (/already known|already imported|known transaction/i.test(reason)) return null
+      return REFUSAL.test(reason) && !BUSY.test(reason) ? new Refused(reason.slice(0, 160), { cause: e }) : (e as Error)
+    }
+  }))
+  if (verdicts.some((v) => v === null)) return
+  // A used number can also mean that this very transaction is already in a block.
+  if (verdicts.some((v) => /nonce/i.test(v!.message)) && (await Promise.all(each.map((c) => isKnown(c, keccak256(signed)).catch(() => false)))).some(Boolean)) return
+  throw verdicts.find((v) => !(v instanceof Refused)) ?? verdicts[0]!
 }
 
-export async function readOutcome(client: PublicClient, hash: Hex): Promise<Outcome> {
+/** After this time, a transfer that no server knows is given up. Sending it again uses the same number, so only one of the two can ever be carried out. */
+const PATIENCE = 60 * 60_000
+export async function readOutcome(client: PublicClient, each: PublicClient[], hash: Hex, time: number): Promise<Outcome> {
   const receipt = await client.getTransactionReceipt({ hash }).catch((e: Error) => { if (e.name === 'TransactionReceiptNotFoundError') return null; throw e })
-  if (!receipt) return { status: 'pending' }
+  if (!receipt) {
+    const lost = Date.now() > time + PATIENCE && (await Promise.all(each.map((c) => isKnown(c, hash)))).every((known) => !known)
+    return lost ? { status: 'failed', fee: 0n } : { status: 'pending' }
+  }
   const l1 = (receipt as { l1Fee?: bigint | string | null }).l1Fee
   return { status: receipt.status === 'success' ? 'success' : 'failed', fee: receipt.gasUsed * receipt.effectiveGasPrice + (l1 ? BigInt(l1) : 0n) }
 }

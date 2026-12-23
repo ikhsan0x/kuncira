@@ -1,8 +1,9 @@
 import { encodeFunctionData, erc20Abi, type Hex, serializeTransaction } from 'viem'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { checkRpcUrl } from '../src/lib/chain/endpoint'
 import { fetchHistory, mergeHistory } from '../src/lib/chain/etherscan'
 import { networkById } from '../src/lib/chain/networks'
+import { evm } from '../src/lib/chain/evm'
 import { readTransfer, verifySigned } from '../src/lib/chain/evm/transfer'
 import txs from '../../shared/test-vectors/transactions.json'
 
@@ -39,6 +40,46 @@ describe('transfer', () => {
     ]
     for (const tx of bad) expect(() => readTransfer(serializeTransaction(tx))).toThrow()
     expect(readTransfer(serializeTransaction({ ...base, data: transfer }))).toMatchObject({ to: other, amount: 5n })
+  })
+})
+
+describe('servers', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  const [signed, id] = [txs.vectors[0]!.signed, txs.vectors[0]!.hash]
+  type Rule = (method: string) => unknown
+  let worlds = 0
+  /** Two servers. A rule gives the result of a method, an error to report, or nothing when the server does not answer. */
+  function open(...rules: Rule[]) {
+    const urls = rules.map((_, i) => `https://s${i}.example/${worlds}`)
+    worlds++
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      const ask = JSON.parse(String(init.body)) as { id: number; method: string }
+      const answer = ask.method === 'eth_chainId' ? '0x1' : rules[urls.indexOf(String(url).replace(/\/$/, ''))]!(ask.method)
+      if (answer === undefined) throw new TypeError('fetch failed')
+      return new Response(JSON.stringify({ jsonrpc: '2.0', id: ask.id, ...(answer instanceof Error ? { error: { code: -32000, message: answer.message } } : { result: answer }) }))
+    }))
+    return evm.open({ ...eth, rpc: urls })
+  }
+  const sends = (answer: unknown, known: unknown = null): Rule => (method) => (method === 'eth_sendRawTransaction' ? answer : method === 'eth_getTransactionByHash' ? known : null)
+  const send = async (...rules: Rule[]) => (await open(...rules)).broadcast(signed).then(() => 'sent', (e: Error) => (e.name === 'Refused' ? 'refused' : 'unsure'))
+  it('calls a transfer refused only when every server refuses it', { timeout: 20_000 }, async () => {
+    const [poor, busy, used] = [new Error('insufficient funds for gas * price + value'), new Error('Request exceeds defined limit.'), new Error('nonce too low')]
+    expect(await send(sends(id), sends(poor))).toBe('sent')
+    expect(await send(sends(poor), sends(new Error('already known')))).toBe('sent')
+    expect(await send(sends(poor), sends(poor))).toBe('refused')
+    expect(await send(sends(undefined), sends(poor))).toBe('unsure') // it may have arrived
+    expect(await send(sends(undefined), sends(busy))).toBe('unsure')
+    expect(await send(sends(new Error('screening unavailable')), sends(poor))).toBe('unsure')
+    expect(await send(sends(used), sends(used))).toBe('refused')
+    expect(await send(sends(used), sends(used, { hash: id }))).toBe('sent') // it was faster than the answer
+  })
+  it('gives up on a transfer that no server knows', { timeout: 20_000 }, async () => {
+    const after = async (minutes: number, ...rules: Rule[]) => (await open(...rules)).outcome({ hash: id, time: Date.now() - minutes * 60_000 }).then((o) => o.status, () => 'unsure')
+    expect(await after(59, sends(id), sends(id))).toBe('pending')
+    expect(await after(61, sends(id), sends(id))).toBe('failed')
+    expect(await after(61, sends(id), sends(id, { hash: id }))).toBe('pending')
+    expect(await after(61, sends(id), sends(id, undefined))).toBe('failed')
+    expect(await after(61, sends(id), sends(id, new Error('rate limit')))).toBe('unsure')
   })
 })
 

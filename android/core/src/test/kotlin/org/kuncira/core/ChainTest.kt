@@ -165,14 +165,55 @@ class ChainTest {
         answer = { if ("eth_estimateGas" in it) result("\"0x895440\"") else null }
         val all = Balances(bad).read(me, emptyList())
         assertEquals(TransferException.Problem.REJECTED, runCatching { Transfers(bad).prepare(me, contract, all[0], all[0], BigInteger.ONE) }.exceptionOrNull().let { (it as TransferException).problem })
-        // A server that refuses for its own reasons is skipped, but a refused transaction is final.
+        // A server that refuses for its own reasons is skipped.
         answer = { if ("eth_chainId" in it) null else """{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"Archive requests require a personal token"}}""" }
         val both = Rpc(base.copy(rpc = listOf(server.url("/").toString(), url)))
         assertEquals(ETH, Balances(both).read(me, emptyList()).first().balance)
         val poor = wallet()
         val spent = evm(poor).let { Keys.sign(poor, 0, it, Transaction(8453, 0, BigInteger.ONE, ETH, BigInteger.valueOf(21_000), me, BigInteger.ONE).unsigned()) }
-        assertTrue(runCatching { Transfers(both).broadcast(spent.text) }.exceptionOrNull() is RefusedException)
+        assertTrue(runCatching { Transfers(rpc).broadcast(spent.text) }.exceptionOrNull() is RefusedException)
+        assertTrue(runCatching { Transfers(both).broadcast(spent.text) }.exceptionOrNull() is java.io.IOException) // only one of the two looked at it
         server.close()
+    }
+
+    /** Two servers. A rule gives the answer to a method as JSON, or null when the server does not answer. */
+    private fun <T> servers(vararg rules: (String) -> String?, use: suspend (Transfers) -> T): T {
+        val running = rules.map { rule -> MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val method = Regex("\"method\":\"(\\w+)\"").find(request.body!!.utf8())!!.groupValues[1]
+                    val answer = if (method == "eth_chainId") "\"result\":\"0x2105\"" else rule(method)
+                    return if (answer == null) MockResponse(code = 503) else MockResponse(body = "{\"jsonrpc\":\"2.0\",\"id\":1,$answer}")
+                }
+            }
+            start()
+        } }
+        try { return runBlocking { use(Transfers(Rpc(base.copy(rpc = running.map { it.url("/").toString() })))) } } finally { running.forEach { it.close() } }
+    }
+    private val nothing = "\"result\":null"
+    private fun error(text: String) = "\"error\":{\"code\":-32000,\"message\":\"$text\"}"
+    private fun sends(answer: String?, known: String? = nothing): (String) -> String? = { when (it) { "eth_sendRawTransaction" -> answer; "eth_getTransactionByHash" -> known; else -> nothing } }
+
+    @Test fun callsATransferRefusedOnlyWhenEveryServerRefusesIt() {
+        val (yes, poor, used) = listOf("\"result\":\"0x1\"", error("insufficient funds for gas * price + value"), error("nonce too low"))
+        fun send(vararg rules: (String) -> String?) = servers(*rules) { try { it.broadcast("0x1234"); "sent" } catch (_: RefusedException) { "refused" } catch (_: java.io.IOException) { "unsure" } }
+        assertEquals("sent", send(sends(yes), sends(poor)))
+        assertEquals("sent", send(sends(poor), sends(error("already known"))))
+        assertEquals("refused", send(sends(poor), sends(poor)))
+        assertEquals("unsure", send(sends(null), sends(poor))) // it may have arrived
+        assertEquals("unsure", send(sends(null), sends(error("Request exceeds defined limit."))))
+        assertEquals("unsure", send(sends(error("screening unavailable")), sends(poor)))
+        assertEquals("refused", send(sends(used), sends(used)))
+        assertEquals("sent", send(sends(used), sends(used, yes))) // it was faster than the answer
+    }
+
+    @Test fun givesUpOnATransferThatNoServerKnows() {
+        fun after(minutes: Int, vararg rules: (String) -> String?) = servers(*rules) { it.outcome("0x12", System.currentTimeMillis() - minutes * 60_000L) }
+        val lost = Outcome.Done(false, BigInteger.ZERO)
+        assertEquals(Outcome.Pending, after(59, sends(null), sends(null)))
+        assertEquals(lost, after(61, sends(null), sends(null)))
+        assertEquals(Outcome.Pending, after(61, sends(null), sends(null, "\"result\":{}")))
+        assertEquals(Outcome.Pending, after(61, sends(null), sends(null, null)))
     }
 
     @Test fun acceptsOnlySafeServerAddresses() {

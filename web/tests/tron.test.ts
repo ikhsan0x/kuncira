@@ -135,6 +135,13 @@ describe('one network', () => {
     expect(await send({ code: 'CONTRACT_VALIDATE_ERROR', message: '6e6f' })).toBe('Refused')
     expect(await send({ code: 'SERVER_BUSY' })).toBe('Error')
     expect(await send({ Error: 'limit' })).toBe('Error')
+    // One server took it and lost the connection, and the other one sees that the coins are gone.
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.startsWith('https://a.') && url.includes('broadcast')) throw new TypeError('fetch failed')
+      return new Response(JSON.stringify(url.includes('broadcast') ? { code: 'CONTRACT_VALIDATE_ERROR' } : {}))
+    }))
+    const both = openTron(network, new Servers(['https://a.example', 'https://b.example'], async () => {}))
+    expect(await both.broadcast('0x00').catch((e: Error) => e.name)).toBe('TypeError')
   })
   it('takes the end of a transaction from its bytes, also when a server is ahead of time', async () => {
     const ahead = Date.now() + 5 * 3_600_000

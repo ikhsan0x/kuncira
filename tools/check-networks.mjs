@@ -106,10 +106,11 @@ async function bitcoin(network, url) {
 async function ton(network, url) {
   const other = new URL(url).hostname.endsWith('tonapi.io')
   let free = 0
-  const ask = async (path, body) => {
+  const ask = async (path, body, again = 3) => {
     await later(Math.max(0, free - Date.now())); free = Date.now() + 1300
     const res = await fetch(url + path, { method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(15000), headers: { origin: 'https://example.org', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) })
     need(['*', 'https://example.org'].includes(res.headers.get('access-control-allow-origin')), `${network.id}: ${url} blocks browsers`)
+    if (res.status === 429 && again) { await later(3000); return ask(path, body, again - 1) }
     return { status: res.status, answer: await res.json() }
   }
   if (other) need(((await ask('/v2/blockchain/masterchain-head')).answer.global_id >>> 0) === network.chainId, `${network.id}: ${url} answers for another chain`)

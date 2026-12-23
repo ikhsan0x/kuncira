@@ -2,6 +2,9 @@ package org.kuncira.core.evm
 
 import java.io.IOException
 import java.math.BigInteger
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -32,16 +35,21 @@ class Rpc(val network: Network, custom: String? = null, private val http: Http =
 
     suspend fun call(method: String, vararg params: JsonElement): JsonElement {
         var last: IOException? = null
-        for (url in urls) try {
-            if (url !in checked) {
-                val chain = quantity(send(url, "eth_chainId", emptyList())).longValueExact()
-                if (chain != network.chainId) throw WrongNetworkException("Expected chain ${network.chainId}, got $chain")
-                checked = checked + url
-            }
-            return send(url, method, params.toList())
-        } catch (e: IOException) { last = e } catch (e: IllegalArgumentException) { last = IOException("The answer makes no sense", e) } catch (e: ArithmeticException) { last = IOException("The answer makes no sense", e) }
+        for (url in urls) try { return ask(url, method, params.toList()) } catch (e: IOException) { last = e }
         throw last ?: IOException("No server")
     }
+    /** Asks every server, and gives what each one said. */
+    suspend fun every(method: String, vararg params: JsonElement): List<Result<JsonElement>> = coroutineScope {
+        urls.map { async { try { Result.success(ask(it, method, params.toList())) } catch (e: IOException) { Result.failure(e) } catch (e: RpcException) { Result.failure(e) } } }.awaitAll()
+    }
+    private suspend fun ask(url: String, method: String, params: List<JsonElement>): JsonElement = try {
+        if (url !in checked) {
+            val chain = quantity(send(url, "eth_chainId", emptyList())).longValueExact()
+            if (chain != network.chainId) throw WrongNetworkException("Expected chain ${network.chainId}, got $chain")
+            checked = checked + url
+        }
+        send(url, method, params)
+    } catch (e: IllegalArgumentException) { throw IOException("The answer makes no sense", e) } catch (e: ArithmeticException) { throw IOException("The answer makes no sense", e) }
 
     private suspend fun send(url: String, method: String, params: List<JsonElement>): JsonElement {
         val body = buildJsonObject { put("jsonrpc", "2.0"); put("id", 1); put("method", method); put("params", JsonArray(params)) }
@@ -49,7 +57,7 @@ class Rpc(val network: Network, custom: String? = null, private val http: Http =
         (answer["error"] as? JsonObject)?.let { error ->
             val text = error["message"]?.jsonPrimitive?.contentOrNull ?: "Unknown error"
             val code = error["code"]?.jsonPrimitive?.intOrNull ?: 0
-            if (code == 3 || ABOUT_THE_TRANSACTION.containsMatchIn(text)) throw RpcException(code, text)
+            if (code == 3 || (ABOUT_THE_TRANSACTION.containsMatchIn(text) && !BUSY.containsMatchIn(text))) throw RpcException(code, text)
             throw IOException(text) // limits, plans and missing data are problems of this server, so another one may still answer
         }
         return answer["result"] ?: throw IOException("The answer is empty")
@@ -65,7 +73,8 @@ class Rpc(val network: Network, custom: String? = null, private val http: Http =
     } catch (e: IllegalArgumentException) { throw IOException("The answer makes no sense", e) } catch (e: ArithmeticException) { throw IOException("The answer makes no sense", e) }
 
     companion object {
-        private val ABOUT_THE_TRANSACTION = Regex("revert|insufficient|nonce|underpriced|already known|known transaction|intrinsic|exceeds|fee cap|invalid sender|opcode|out of gas|gas required", RegexOption.IGNORE_CASE)
+        private val ABOUT_THE_TRANSACTION = Regex("revert|insufficient|nonce|underpriced|already known|known transaction|intrinsic|exceeds|fee cap|fee too low|max ?fee|invalid sender|chain ?id|signature|decod|rlp|opcode|out of gas|gas (limit|required)", RegexOption.IGNORE_CASE)
+        private val BUSY = Regex("rate.?limit|too many|limit exceeded|exceeds defined limit|quota|unavailable|timed? ?out", RegexOption.IGNORE_CASE)
         internal fun quantity(value: JsonElement): BigInteger {
             val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw IOException("Expected a number")
             require(text.startsWith("0x") && text.length in 3..66) { "Expected a number" }

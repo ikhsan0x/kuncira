@@ -30,6 +30,8 @@ internal class Servers(
     suspend fun ready() = any { }
     /** Holds a whole conversation with one server, and starts again with the next one when it fails. */
     suspend fun <T> talk(use: suspend (Server) -> T): T = any { use(Server(it, http)) }
+    /** Asks every server the same, and gives what each one said. */
+    suspend fun askEach(path: String, body: JsonObject? = null): List<Result<JsonObject>> = coroutineScope { urls.map { async { try { Result.success(on(it) { url -> one(url, path, body) }) } catch (e: IOException) { Result.failure(e) } } }.awaitAll() }
     /** Does the same with every server, and gives what each one said. */
     suspend fun <T> every(use: suspend (Server) -> T): List<Result<T>> = coroutineScope { urls.map { async { try { Result.success(on(it) { url -> use(Server(url, http)) }) } catch (e: IOException) { Result.failure(e) } } }.awaitAll() }
 

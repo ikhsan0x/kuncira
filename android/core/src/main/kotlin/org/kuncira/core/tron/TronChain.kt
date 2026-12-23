@@ -135,14 +135,17 @@ internal class TronChain(private val network: Network, private val servers: Serv
     }
 
     override suspend fun broadcast(signed: Signed) {
-        val answer = servers.ask("/wallet/broadcasthex", buildJsonObject { put("transaction", signed.text) })
-        val code = answer.text("code").orEmpty()
-        if (answer.text("result") == "true" || code == "SUCCESS" || code == "DUP_TRANSACTION_ERROR") return
-        val message = answer.text("message").orEmpty().let { runCatching { it.hexToBytes().decodeToString() }.getOrDefault(it) }
-        val text = "$code $message".trim().take(160)
-        // These mean that the node checked the transaction. Anything else is a problem of the node.
-        if (code in REFUSALS) throw RefusedException(text)
-        throw IOException(text)
+        val verdicts = servers.askEach("/wallet/broadcasthex", buildJsonObject { put("transaction", signed.text) }).map { result ->
+            val answer = result.getOrElse { return@map it }
+            val code = answer.text("code").orEmpty()
+            if (answer.text("result") == "true" || code == "SUCCESS" || code == "DUP_TRANSACTION_ERROR") return
+            val message = answer.text("message").orEmpty().let { runCatching { it.hexToBytes().decodeToString() }.getOrDefault(it) }
+            val text = "$code $message".trim().take(160)
+            // These mean that the node checked the transaction. Anything else is a problem of the node.
+            if (code in REFUSALS) RefusedException(text) else IOException(text)
+        }
+        // It is refused only when every server refuses, because one that failed may still have passed it on.
+        throw verdicts.firstOrNull { it !is RefusedException } ?: verdicts.first()
     }
 
     override suspend fun outcome(hash: String, time: Long, expires: Long?, owner: Address?): Outcome {

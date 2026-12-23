@@ -14,13 +14,13 @@ export const evm: ChainKind = {
   read: (unsigned) => readTransfer(unsigned as Hex),
   verify: (unsigned, signed, from) => verifySigned(unsigned as Hex, signed as Hex, from as EvmAddress),
   async open(network, url) {
-    const client = await connect(network, url)
+    const { client, each } = await connect(network, url)
     return {
       holdings: (owner, custom) => readHoldings(client, network, owner as EvmAddress, custom),
       lookup: (contract) => lookupToken(client, network, contract as EvmAddress),
       prepare: (request) => prepareTransfer({ client, network, ...request, from: request.from as EvmAddress, to: request.to as EvmAddress }),
-      broadcast: (signed) => broadcast(client, signed as Hex),
-      outcome: ({ hash }) => readOutcome(client, hash as Hex),
+      broadcast: (signed) => broadcast(each, signed as Hex),
+      outcome: ({ hash, time }) => readOutcome(client, each, hash as Hex, time),
       prices: (feeds) => readPrices(client, feeds),
     }
   },

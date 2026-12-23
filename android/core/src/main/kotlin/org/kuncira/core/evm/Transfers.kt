@@ -16,6 +16,9 @@ import org.kuncira.core.RefusedException
 import org.kuncira.core.Transfer
 import org.kuncira.core.TransferException
 import org.kuncira.core.evm.Rpc.Companion.orNull
+import org.kuncira.core.hexToBytes
+import org.kuncira.core.keccak256
+import org.kuncira.core.toHex
 
 /** What [unsigned] does. It fails for anything but a plain transfer of a coin or a token. */
 internal fun readTransfer(unsigned: ByteArray): Transfer {
@@ -70,20 +73,30 @@ internal class Transfers(private val rpc: Rpc) {
         return Prepared(unsigned, transfer, maxFee)
     }
 
+    /** Hands the transaction to every server. It is refused only when all of them refuse, because one that failed may still have passed it on. */
     suspend fun broadcast(signed: String) {
-        try { rpc.call("eth_sendRawTransaction", JsonPrimitive(signed)) } catch (e: RpcException) {
-            if (!Regex("already known|known transaction", RegexOption.IGNORE_CASE).containsMatchIn(e.message.orEmpty())) throw RefusedException(e.message.orEmpty())
-        }
+        val verdicts = rpc.every("eth_sendRawTransaction", JsonPrimitive(signed)).map { it.exceptionOrNull() }
+        if (verdicts.any { it == null || Regex("already known|already imported|known transaction", RegexOption.IGNORE_CASE).containsMatchIn(it.message.orEmpty()) }) return
+        // A used number can also mean that this very transaction is already in a block.
+        if (verdicts.any { "nonce" in it?.message.orEmpty().lowercase() } && known(keccak256(signed.hexToBytes()).toHex()).any { it.getOrDefault(false) }) return
+        throw verdicts.firstOrNull { it is IOException } ?: RefusedException(verdicts.first()!!.message.orEmpty().take(160))
     }
+    /** Which servers know a transaction. */
+    private suspend fun known(hash: String): List<Result<Boolean>> = rpc.every("eth_getTransactionByHash", JsonPrimitive(hash)).map { answer -> answer.map { it.orNull != null } }
 
-    suspend fun outcome(hash: String): Outcome {
-        val receipt = rpc.call("eth_getTransactionReceipt", JsonPrimitive(hash)).orNull as? JsonObject ?: return Outcome.Pending
+    suspend fun outcome(hash: String, time: Long = System.currentTimeMillis()): Outcome {
+        val receipt = rpc.call("eth_getTransactionReceipt", JsonPrimitive(hash)).orNull as? JsonObject ?: run {
+            val lost = System.currentTimeMillis() > time + PATIENCE && known(hash).all { it.isSuccess && it.getOrNull() == false }
+            return if (lost) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
+        }
         fun field(name: String) = receipt[name]?.orNull?.let(Rpc::quantity)
         val fee = (field("gasUsed") ?: BigInteger.ZERO) * (field("effectiveGasPrice") ?: BigInteger.ZERO) + (field("l1Fee") ?: BigInteger.ZERO)
         return Outcome.Done(receipt["status"]?.jsonPrimitive?.content == "0x1", fee)
     }
 
     private companion object {
+        /** After this time, a transfer that no server knows is given up. Sending it again uses the same number, so only one of the two can ever be carried out. */
+        const val PATIENCE = 60 * 60_000L
         val SIMPLE: BigInteger = BigInteger.valueOf(21_000)
         /** Far above any plain transfer, also on rollups. A server that asks for more is broken or dishonest. */
         val MAX_GAS: BigInteger = BigInteger.valueOf(5_000_000)

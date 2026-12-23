@@ -107,7 +107,7 @@ class ManageTest : AppTest() {
     @Test fun receivesWithAnAddressThatCanBeCopied() {
         val me = opened()
         press(R.string.receive)
-        press(R.string.and_more, "network" to "Ethereum", "n" to 5)
+        press(R.string.and_more, "network" to "Ethereum", "n" to 9)
         see(say(R.string.one_address, "networks" to "Ethereum, Base, Arbitrum"))
         shot("AndTerima")
         press(R.string.copy)

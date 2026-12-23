@@ -11,7 +11,7 @@ The name comes from *kunci*, the Indonesian word for "key".
 
 Kuncira is in development. The web app and the Android app work, but they have not been audited and there is no release yet, so any download that claims to be Kuncira is not ours. Use them only with test coins for now.
 
-The web app installs, opens offline and can be self-hosted. The Android app is native, needs Android 11 or newer, and keeps the wallet behind the phone's fingerprint or screen lock. Both support Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, TRON, Solana, Bitcoin and TON, in Indonesian and English.
+The web app installs, opens offline and can be self-hosted. The Android app is native, needs Android 11 or newer, and keeps the wallet behind the phone's fingerprint or screen lock. Both support Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche, HyperEVM, Plasma, Monad, TRON, Solana, Bitcoin and TON, in Indonesian and English.
 
 ## Stay safe
 

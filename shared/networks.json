@@ -326,6 +326,230 @@
       "etherscanFree": false
     },
     {
+      "id": "avalanche",
+      "family": "evm",
+      "chainId": 43114,
+      "name": "Avalanche",
+      "testnet": false,
+      "native": {
+        "name": "Avalanche",
+        "symbol": "AVAX",
+        "decimals": 18,
+        "usdFeed": {
+          "address": "0x0A77230d17318075983913bC2145DB16C7366156",
+          "description": "AVAX / USD",
+          "maxAgeSeconds": 7200
+        }
+      },
+      "rpc": [
+        "https://avalanche-c-chain-rpc.publicnode.com",
+        "https://api.avax.network/ext/bc/C/rpc"
+      ],
+      "explorer": {
+        "name": "Snowscan",
+        "address": "https://snowscan.xyz/address/{address}",
+        "transaction": "https://snowscan.xyz/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [
+        {
+          "symbol": "USDC",
+          "onchainSymbol": "USDC",
+          "name": "USD Coin",
+          "decimals": 6,
+          "address": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
+          "issuer": "Circle",
+          "usdFeed": {
+            "address": "0xF096872672F44d6EBA71458D74fe67F9a77a23B9",
+            "description": "USDC / USD",
+            "maxAgeSeconds": 90000
+          }
+        },
+        {
+          "symbol": "USDT",
+          "onchainSymbol": "USDt",
+          "name": "Tether USD",
+          "decimals": 6,
+          "address": "0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7",
+          "issuer": "Tether",
+          "usdFeed": {
+            "address": "0xEBE676ee90Fe1112671f19b6B7459bC678B67e8a",
+            "description": "USDT / USD",
+            "maxAgeSeconds": 90000
+          }
+        }
+      ],
+      "etherscanFree": false
+    },
+    {
+      "id": "hyperevm",
+      "family": "evm",
+      "chainId": 999,
+      "name": "HyperEVM",
+      "testnet": false,
+      "native": {
+        "name": "Hyperliquid",
+        "symbol": "HYPE",
+        "decimals": 18,
+        "usdFeed": {
+          "address": "0xa5a72eF19F82A579431186402425593a559ed352",
+          "description": "HYPE / USD",
+          "maxAgeSeconds": 90000
+        }
+      },
+      "rpc": [
+        "https://rpc.hyperliquid.xyz/evm",
+        "https://hyperliquid.drpc.org"
+      ],
+      "explorer": {
+        "name": "HyperEVMScan",
+        "address": "https://hyperevmscan.io/address/{address}",
+        "transaction": "https://hyperevmscan.io/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [
+        {
+          "symbol": "USDC",
+          "onchainSymbol": "USDC",
+          "name": "USD Coin",
+          "decimals": 6,
+          "address": "0xb88339CB7199b77E23DB6E890353E22632Ba630f",
+          "issuer": "Circle",
+          "usdFeed": {
+            "address": "0xA0Adc43ce7AfE3EE7d7eac3C994E178D0620223B",
+            "description": "USDC / USD",
+            "maxAgeSeconds": 90000
+          }
+        },
+        {
+          "symbol": "USDT0",
+          "onchainSymbol": "USD₮0",
+          "name": "USDT0",
+          "decimals": 6,
+          "address": "0xB8CE59FC3717ada4C02eaDF9682A9e934F625ebb",
+          "issuer": "USDT0",
+          "usdFeed": {
+            "address": "0x9114446540B4f8E0E310041981f7c1Be6181Ed07",
+            "description": "USDT / USD",
+            "maxAgeSeconds": 90000
+          }
+        }
+      ],
+      "etherscanFree": false
+    },
+    {
+      "id": "plasma",
+      "family": "evm",
+      "chainId": 9745,
+      "name": "Plasma",
+      "testnet": false,
+      "native": {
+        "name": "Plasma",
+        "symbol": "XPL",
+        "decimals": 18,
+        "usdFeed": {
+          "address": "0xF932477C37715aE6657Ab884414Bd9876FE3f750",
+          "description": "XPL / USD",
+          "maxAgeSeconds": 90000
+        }
+      },
+      "rpc": [
+        "https://rpc.plasma.to",
+        "https://plasma.gateway.tenderly.co"
+      ],
+      "explorer": {
+        "name": "PlasmaScan",
+        "address": "https://plasmascan.to/address/{address}",
+        "transaction": "https://plasmascan.to/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [
+        {
+          "symbol": "USDT0",
+          "onchainSymbol": "USDT0",
+          "name": "USDT0",
+          "decimals": 6,
+          "address": "0xB8CE59FC3717ada4C02eaDF9682A9e934F625ebb",
+          "issuer": "USDT0",
+          "usdFeed": {
+            "address": "0x70b77FcdbE2293423e41AdD2FB599808396807BC",
+            "description": "USDT / USD",
+            "maxAgeSeconds": 90000
+          }
+        },
+        {
+          "symbol": "USDC",
+          "onchainSymbol": "USDC",
+          "name": "USD Coin",
+          "decimals": 6,
+          "address": "0x2d661C89D812261039AF9764eceaAee884f5F67F",
+          "issuer": "Circle",
+          "usdFeed": {
+            "address": "0xe3D6f313aeebC2d4ff780C2850f5cA95c85fAFA4",
+            "description": "USDC / USD",
+            "maxAgeSeconds": 90000
+          }
+        }
+      ],
+      "etherscanFree": true
+    },
+    {
+      "id": "monad",
+      "family": "evm",
+      "chainId": 143,
+      "name": "Monad",
+      "testnet": false,
+      "native": {
+        "name": "Monad",
+        "symbol": "MON",
+        "decimals": 18,
+        "usdFeed": {
+          "address": "0xBcD78f76005B7515837af6b50c7C52BCf73822fb",
+          "description": "MON / USD",
+          "maxAgeSeconds": 7200
+        }
+      },
+      "rpc": [
+        "https://rpc.monad.xyz",
+        "https://monad-mainnet.drpc.org"
+      ],
+      "explorer": {
+        "name": "MonadScan",
+        "address": "https://monadscan.com/address/{address}",
+        "transaction": "https://monadscan.com/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [
+        {
+          "symbol": "USDC",
+          "onchainSymbol": "USDC",
+          "name": "USD Coin",
+          "decimals": 6,
+          "address": "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
+          "issuer": "Circle",
+          "usdFeed": {
+            "address": "0xf5F15f188AbCB0d165D1Edb7f37F7d6fA2fCebec",
+            "description": "USDC / USD",
+            "maxAgeSeconds": 7200
+          }
+        },
+        {
+          "symbol": "USDT0",
+          "onchainSymbol": "USDT0",
+          "name": "USDT0",
+          "decimals": 6,
+          "address": "0xe7cd86e13AC4309349F30B3435a9d337750fC82D",
+          "issuer": "USDT0",
+          "usdFeed": {
+            "address": "0x1a1Be4c184923a6BFF8c27cfDf6ac8bDE4DE00FC",
+            "description": "USDT / USD",
+            "maxAgeSeconds": 7200
+          }
+        }
+      ],
+      "etherscanFree": true
+    },
+    {
       "id": "tron",
       "family": "tron",
       "chainId": 728126428,

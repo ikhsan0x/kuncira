@@ -58,6 +58,7 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 - A TON transfer names the end of its validity, ten minutes after the network's own time, and a counter that works only once. The app asks every server for the counter and uses the lowest one. So a dishonest server cannot hold a transfer back, call it refused, and pass it on after the user has sent it again.
 - Exchanges on TON recognise a deposit by its memo. The memo field is always visible, a memo in a scanned code is kept, and the app warns when the recipient is known to need one.
 - Addresses with a wrong checksum, a wrong length, or the zero address **must** be refused.
+- A signed transfer goes to all servers of the network. It counts as refused only when every one of them refuses, because a server that failed may still have passed it on. A transfer that no server knows after an hour is given up on EVM networks. Sending it again uses the same number, so only one of the two can ever be carried out.
 - Amounts are integers in base units. Input with too many decimals is refused, never rounded.
 - The account key drawing helps people recognise an account. It carries very little information and **must not** be presented as proof that two addresses are equal.
 
@@ -87,7 +88,7 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 - Bitcoin accounts have many addresses. The app shows a new one after each use, and sends change to a separate branch, as BIP-84 describes. This hides the account from other people, but not from the balance server, which is asked about all of the addresses together. An own server avoids this.
 - The extended public key of a Bitcoin account would show all of its addresses. It **must not** be sent to a server or shown in the app.
 - TON's free servers allow about one question per second, so the app shares its questions between two of them, and both see the account. For a transfer without a memo, TonAPI is asked whether the recipient needs one. With an own server, only that server is asked.
-- Full history of the EVM networks uses Etherscan. It is off by default and needs the user's own API key, because a key inside an open-source app is public. Etherscan's free plan covers Ethereum, Arbitrum and Polygon, not Base, Optimism or BNB Chain.
+- Full history of the EVM networks uses Etherscan. It is off by default and needs the user's own API key, because a key inside an open-source app is public. Etherscan's free plan covers Ethereum, Arbitrum, Polygon, Plasma and Monad, not Base, Optimism, BNB Chain, Avalanche or HyperEVM.
 
 ## Not covered in the first version
 

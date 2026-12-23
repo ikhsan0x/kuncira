@@ -122,13 +122,17 @@ export function openTron(network: Network, servers: Servers, history?: Servers):
     },
     prepare,
     async broadcast(signed) {
-      const answer = await servers.ask('/wallet/broadcasthex', { transaction: signed.slice(2) })
-      const code = String(answer.code ?? '')
-      if (answer.result === true || code === 'SUCCESS' || code === 'DUP_TRANSACTION_ERROR') return
-      const text = `${code} ${readable(String(answer.message ?? ''))}`.trim().slice(0, 160)
-      // These mean that the node checked the transaction. Anything else is a problem of the node.
-      if (/^(SIGERROR|CONTRACT_VALIDATE_ERROR|CONTRACT_EXE_ERROR|BANDWITH_ERROR|TAPOS_ERROR|TOO_BIG_TRANSACTION_ERROR|TRANSACTION_EXPIRATION_ERROR)$/.test(code)) throw new Refused(text)
-      throw new Error(text)
+      const verdicts = (await servers.askEach('/wallet/broadcasthex', { transaction: signed.slice(2) })).map((answer) => {
+        if (answer instanceof Error) return answer
+        const code = String(answer.code ?? '')
+        if (answer.result === true || code === 'SUCCESS' || code === 'DUP_TRANSACTION_ERROR') return null
+        const text = `${code} ${readable(String(answer.message ?? ''))}`.trim().slice(0, 160)
+        // These mean that the node checked the transaction. Anything else is a problem of the node.
+        return /^(SIGERROR|CONTRACT_VALIDATE_ERROR|CONTRACT_EXE_ERROR|BANDWITH_ERROR|TAPOS_ERROR|TOO_BIG_TRANSACTION_ERROR|TRANSACTION_EXPIRATION_ERROR)$/.test(code) ? new Refused(text) : new Error(text)
+      })
+      // It is refused only when every server refuses, because one that failed may still have passed it on.
+      if (verdicts.some((v) => v === null)) return
+      throw verdicts.find((v) => !(v instanceof Refused)) ?? verdicts[0]!
     },
     async outcome({ hash, expires }): Promise<Outcome> {
       // Both clocks must have passed the end that is written in the transaction, because a server could hold it back and lie about the time.
