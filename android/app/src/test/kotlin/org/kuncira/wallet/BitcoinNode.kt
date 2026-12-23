@@ -4,10 +4,10 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 
-/** The Bitcoin test node of the web app, which checks every transaction itself. Every wallet of a test starts with an empty one. */
-class BitcoinNode {
+/** The Bitcoin or Litecoin test node of the web app, which checks every transaction itself. Every wallet of a test starts with an empty one. */
+class BitcoinNode(private val id: String) {
     private var fresh = true
-    private fun open(path: String) = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
+    private fun open(path: String) = URI("http://127.0.0.1:${portOf(id)}$path").toURL().openConnection() as HttpURLConnection
     private fun start() { if (fresh) { fresh = false; open("/test/reset").inputStream.close() } }
 
     /** The status and the text of an answer. A null [body] asks with GET. */
@@ -24,8 +24,9 @@ class BitcoinNode {
     }
 
     private companion object {
-        val port: Int by lazy {
-            val process = ProcessBuilder("node", "e2e/bitcoin-server.ts").directory(File(System.getProperty("kuncira.shared"), "../web")).redirectError(ProcessBuilder.Redirect.to(File("/dev/null"))).start()
+        private val ports = java.util.concurrent.ConcurrentHashMap<String, Int>()
+        fun portOf(id: String): Int = ports.getOrPut(id) {
+            val process = ProcessBuilder("node", "e2e/bitcoin-server.ts", id).directory(File(System.getProperty("kuncira.shared"), "../web")).redirectError(ProcessBuilder.Redirect.to(File("/dev/null"))).start()
             Runtime.getRuntime().addShutdownHook(Thread { process.destroy() })
             process.inputStream.bufferedReader().readLine().toInt()
         }

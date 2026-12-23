@@ -12,8 +12,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
 import org.kuncira.core.Address
 import org.kuncira.core.Chain
 import org.kuncira.core.Direction
@@ -36,9 +34,8 @@ import org.kuncira.core.Token
 import org.kuncira.core.Transfer
 import org.kuncira.core.TransferException
 import org.kuncira.core.TransferException.Problem
-import org.kuncira.core.json
 
-/** One network of Bitcoin's kind, through the interface of block explorers like mempool.space (Esplora). */
+/** One network of Bitcoin's kind, through the interface of block explorers. */
 internal class BitcoinChain(private val coin: Coin, private val network: Network, private val servers: Servers, private val flip: () -> Boolean = SecureRandom()::nextBoolean) : Chain {
     private class Slot { val busy = Mutex(); @Volatile var ledger = Ledger() }
     private val slots = ConcurrentHashMap<Address, Slot>()
@@ -64,15 +61,12 @@ internal class BitcoinChain(private val coin: Coin, private val network: Network
 
     /** A whole earlier transaction. Its hash proves that the server did not change it. */
     private suspend fun earlier(txid: String): String = raws[txid] ?: servers.talk { server ->
-        server.text("/tx/$txid/hex").trim().also { if (parseTransaction(it).txid.toString() != txid) throw IOException("The server changed a transaction") }
+        withoutMweb(Explorer.of(server).raw(txid)).also { if (parseTransaction(it).txid.toString() != txid) throw IOException("The server changed a transaction") }
     }.also { raws[txid] = it }
 
     private suspend fun rate(speed: Speed): Long = servers.talk { server ->
-        val (blocks, floor) = SPEEDS.getValue(speed)
-        val estimates = json.decodeFromString<Map<String, JsonPrimitive>>(server.text("/fee-estimates")).mapKeys { it.key.toInt() }
-        // The estimate for the nearest number of blocks that is not larger.
-        val key = estimates.keys.filter { it <= blocks }.maxOrNull() ?: estimates.keys.minOrNull()
-        val rate = estimates[key]?.doubleOrNull?.takeIf { it > 0 && it * 1000 <= MAX_RATE } ?: throw IOException("The fee could not be read")
+        val (blocks, floor) = coin.speeds.getValue(speed)
+        val rate = Explorer.of(server).rate(blocks).takeIf { it > 0 && it * 1000 <= MAX_RATE } ?: throw IOException("The fee could not be read")
         maxOf(ceil(rate * 1000).toLong(), floor)
     }
 
@@ -84,13 +78,13 @@ internal class BitcoinChain(private val coin: Coin, private val network: Network
         val price = async { rate(options.speed) }
         val rate = price.await()
         // A server may not know yet what this wallet sent a moment ago, and then its coins would look free.
-        val ledger = account.await().let { known -> known.with(options.pending.filter { it !in known.txs }.map { id -> async { servers.every { Ledger.one(it, id) }.mapNotNull { it.getOrNull() } } }.awaitAll().flatten()) }
+        val ledger = account.await().let { known -> known.with(options.pending.filter { it !in known.txs }.map { id -> async { servers.every { Explorer.of(it).one(id) }.mapNotNull { it.getOrNull() } } }.awaitAll().flatten()) }
         val script = checkNotNull(coin.scriptOf(to.text))
-        val least = Selection.dust(script)
+        val least = Selection.dust(coin, script)
         if (amount != null && amount < BigInteger.valueOf(least)) fail(Problem.MIN_SEND, least)
 
         val (settled, waiting) = ledger.coins().partition { it.settled }
-        val choice = Selection.choose(settled, { it.value }, amount?.toLong(), script.size, rate) ?: fail(if (waiting.isNotEmpty()) Problem.WAITING else Problem.GAS)
+        val choice = Selection.choose(coin, settled, { it.value }, amount?.toLong(), script.size, rate) ?: fail(if (waiting.isNotEmpty()) Problem.WAITING else Problem.GAS)
         if (choice.amount < least) fail(Problem.MIN_SEND, least)
 
         val chosen = choice.inputs.sortedWith(compareBy({ it.txid }, { it.vout }))
@@ -113,7 +107,7 @@ internal class BitcoinChain(private val coin: Coin, private val network: Network
     }
 
     override suspend fun broadcast(signed: Signed) {
-        val verdicts = servers.every { it.text("/tx", signed.text) }.map { answer ->
+        val verdicts = servers.every { Explorer.of(it).send(signed.text) }.map { answer ->
             val error = answer.exceptionOrNull()
             val reason = (error as? HttpException)?.takeIf { it.code == 400 }?.let { REFUSAL.find(it.body)?.value }
             if (reason == null) error else if (Regex("already|known", RegexOption.IGNORE_CASE).containsMatchIn(reason)) null else RefusedException(reason.take(160))
@@ -123,7 +117,7 @@ internal class BitcoinChain(private val coin: Coin, private val network: Network
     }
 
     override suspend fun outcome(hash: String, time: Long, expires: Long?, owner: Address?): Outcome {
-        val answers = servers.every { Ledger.one(it, hash) }
+        val answers = servers.every { Explorer.of(it).one(hash) }
         answers.firstNotNullOfOrNull { a -> a.getOrNull()?.takeIf { it.confirmed } }?.let { return Outcome.Done(true, BigInteger.valueOf(it.fee)) }
         val unknown = answers.all { it.isSuccess && it.getOrNull() == null }
         return if (unknown && System.currentTimeMillis() > time + PATIENCE) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
@@ -133,16 +127,16 @@ internal class BitcoinChain(private val coin: Coin, private val network: Network
         val ledger = try { ledger(owner, 30_000) } catch (_: IOException) { return HistoryPage(emptyList(), 0, HistoryProblem.OFFLINE) }
         var hidden = 0
         val items = ledger.newest().mapNotNull { t ->
-            val mine = t.vout.filter { it.address in ledger.spots }
-            val others = t.vout.filter { it.address.isNotEmpty() && it.address !in ledger.spots }
-            val paid = t.vin.any { it.address in ledger.spots }
+            val mine = t.outputs.filter { it.address in ledger.spots }
+            val others = t.outputs.filter { it.address.isNotEmpty() && it.address !in ledger.spots }
+            val paid = t.inputs.any { it.address in ledger.spots }
             val got = mine.sumOf { it.value }
-            if (!paid && got < Selection.SMALLEST) { hidden++; return@mapNotNull null }
+            if (!paid && got < coin.smallest) { hidden++; return@mapNotNull null }
             val direction = if (!paid) Direction.IN else if (others.isNotEmpty()) Direction.OUT else Direction.SELF
-            val other = when (direction) { Direction.OUT -> others.first().address; Direction.IN -> t.vin.find { it.address.isNotEmpty() }?.address; Direction.SELF -> null }
+            val other = when (direction) { Direction.OUT -> others.first().address; Direction.IN -> t.inputs.find { it.address.isNotEmpty() }?.address; Direction.SELF -> null }
             HistoryItem(
                 t.id, network.id, direction, other ?: mine.firstOrNull()?.address.orEmpty(), Holding.NATIVE, network.native.symbol, network.native.decimals, (if (direction == Direction.OUT) others.sumOf { it.value } else got).toString(),
-                if (t.confirmed) t.status.time * 1000 else System.currentTimeMillis(), if (t.confirmed) Status.SUCCESS else Status.PENDING, if (paid) t.fee.toString() else null,
+                if (t.confirmed) t.time else System.currentTimeMillis(), if (t.confirmed) Status.SUCCESS else Status.PENDING, if (paid) t.fee.toString() else null,
             )
         }
         return HistoryPage(items.take(200), hidden)
@@ -153,8 +147,6 @@ internal class BitcoinChain(private val coin: Coin, private val network: Network
         const val LIFETIME = 10 * 60_000L
         /** Nodes forget a transaction that waits this long. Before that, one that no server knows may still arrive. */
         const val PATIENCE = 14 * 24 * 3_600_000L
-        /** For each speed: the number of blocks to aim for, and a floor in thousandths of a satoshi for each virtual byte. */
-        val SPEEDS = mapOf(Speed.SLOW to (144 to 200L), Speed.NORMAL to (6 to 500L), Speed.FAST to (2 to 1000L))
         /** Above any fee that was ever needed. A server that asks for more is broken or dishonest. */
         const val MAX_RATE = 3_000_000
         /** What Bitcoin Core answers when it will not take a transaction. */

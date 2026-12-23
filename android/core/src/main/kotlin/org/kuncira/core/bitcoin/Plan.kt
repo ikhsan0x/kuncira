@@ -24,6 +24,22 @@ private fun ByteArray.plainHex() = toHex().drop(2)
 /** Fails when anything is left over, so that one text always means one transaction. */
 internal fun parseTransaction(hex: String): Transaction = Transaction.read(hex).also { require(Transaction.write(it).plainHex() == hex) { "Not a transaction" } }
 
+/**
+ * Payments out of Litecoin's private side (MWEB) are marked in a way that libraries do not know: a bit beside the one for signatures, and
+ * more data before the lock time. The ID does not cover either of them, so both can be left out.
+ */
+internal fun withoutMweb(hex: String): String {
+    val b = hex.hexToBytes()
+    require(b.size > 10) { "Not a transaction" }
+    if (b[4].toInt() != 0 || b[5].toInt() and 8 == 0) return hex
+    val data = java.nio.ByteBuffer.wrap(b, 6, b.size - 10).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+    fun skip(n: Int) { require(n in 0..data.remaining()) { "Not a transaction" }; data.position(data.position() + n) }
+    fun count(): Int { require(data.hasRemaining()) { "Not a transaction" }; return when (val n = data.get().toInt() and 255) { 253 -> { require(data.remaining() > 1) { "Not a transaction" }; data.getShort().toInt() and 65535 }; 254, 255 -> throw IllegalArgumentException("Not a transaction"); else -> n } }
+    repeat(count()) { skip(36); skip(count()); skip(4) }
+    repeat(count()) { skip(8); skip(count()) }
+    return (b.copyOf(4) + b.copyOfRange(6, data.position()) + b.copyOfRange(b.size - 4, b.size)).plainHex()
+}
+
 /** A transaction together with everything that proves what it does. The wallet signs a plan only after it has read it back. */
 @Serializable
 internal class Plan(

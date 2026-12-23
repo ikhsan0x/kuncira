@@ -35,7 +35,7 @@ test('receives on new addresses and sends Bitcoin @both', async ({ page, traffic
   // The second payment has not been recorded yet, so it cannot be spent.
   await page.getByLabel('Jumlah').fill('0,004')
   await page.getByRole('button', { name: 'Lanjut' }).click()
-  await expect(page.getByText('masih menunggu dicatat di Bitcoin')).toBeVisible()
+  await expect(page.getByText('Di Bitcoin biasanya perlu paling lama 60 menit')).toBeVisible()
   await page.getByLabel('Jumlah').fill('0,0025')
   const review = page.getByRole('region', { name: 'Periksa dulu' })
   const fees: string[] = []

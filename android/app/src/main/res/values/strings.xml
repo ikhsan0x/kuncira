@@ -176,8 +176,8 @@
     <string name="one_of">{list}, or {last}</string>
     <string name="one_of_two">{list} or {last}</string>
     <string name="min_send">The least you can send on {network} is {amount} {symbol}.</string>
-    <string name="waiting_coins">Your coins are still waiting to be recorded on {network}, which usually takes 10 to 60 minutes. Try again after that.</string>
-    <string name="note_waiting">Coins that are still waiting to be recorded are not part of this transfer.</string>
+    <string name="waiting_coins">Your coins have just arrived and cannot be sent yet. On {network} that usually takes up to {n} minutes. Try again after that.</string>
+    <string name="note_waiting">Coins that have just arrived are not part of this transfer.</string>
     <string name="memo">Memo</string>
     <string name="memo_text">When you send to an exchange, copy the memo from its deposit page. Without it, the coins may not reach your account.</string>
     <string name="memo_long">This memo is too long.</string>

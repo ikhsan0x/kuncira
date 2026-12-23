@@ -176,8 +176,8 @@
     <string name="one_of">{list}, atau {last}</string>
     <string name="one_of_two">{list} atau {last}</string>
     <string name="min_send">Kiriman di {network} paling sedikit {amount} {symbol}.</string>
-    <string name="waiting_coins">Koin Anda masih menunggu dicatat di {network}, biasanya 10 sampai 60 menit. Coba lagi setelah itu.</string>
-    <string name="note_waiting">Koin yang masih menunggu dicatat di jaringan belum ikut dikirim.</string>
+    <string name="waiting_coins">Koin Anda baru masuk dan belum bisa dikirim. Di {network} biasanya perlu paling lama {n} menit. Coba lagi setelah itu.</string>
+    <string name="note_waiting">Koin yang baru masuk belum ikut dikirim.</string>
     <string name="memo">Memo</string>
     <string name="memo_text">Kalau mengirim ke bursa, isi memo dari halaman setorannya. Tanpa memo, koin bisa tidak masuk ke akun Anda.</string>
     <string name="memo_long">Memo ini terlalu panjang.</string>

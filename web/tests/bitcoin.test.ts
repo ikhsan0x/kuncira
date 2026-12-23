@@ -1,16 +1,14 @@
 import { mnemonicToSeedSync } from '@scure/bip39'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { BitcoinNode, Core } from '../e2e/bitcoin'
+import { describe, expect, it, vi } from 'vitest'
 import { forgetAccounts, KINDS, otherKind } from '../src/lib/chain'
-import { bitcoinServers, openBitcoin } from '../src/lib/chain/bitcoin/chain'
 import { addressAt, BITCOIN, scriptAt, TESTNET } from '../src/lib/chain/bitcoin/coin'
 import { parse, type Plan, readPlan, signPlan, verifySigned, writePlan } from '../src/lib/chain/bitcoin/plan'
 import { select } from '../src/lib/chain/bitcoin/select'
 import { networkById, type Family } from '../src/lib/chain/networks'
 import { Refused, type TransferRequest } from '../src/lib/chain/types'
-import { newMnemonic } from '../src/lib/vault/entropy'
 import { SIGNERS } from '../src/lib/vault/signers'
 import vectors from '../../shared/test-vectors/bitcoin.json'
+import { type Change, worldsOf } from './bitcoin-world'
 
 const network = networkById('bitcoin')!
 const kind = KINDS.bitcoin
@@ -42,7 +40,7 @@ describe('shared vectors', () => {
   })
   it('coin selection', () => {
     for (const v of vectors.selections) {
-      const made = select(v.values.map((n) => ({ value: BigInt(n) })), v.target === 'all' ? 'all' : BigInt(v.target), new Uint8Array(v.script), BigInt(v.rate))
+      const made = select(BITCOIN, v.values.map((n) => ({ value: BigInt(n) })), v.target === 'all' ? 'all' : BigInt(v.target), new Uint8Array(v.script), BigInt(v.rate))
       expect(made && { inputs: made.inputs.map((i) => Number(i.value)), amount: Number(made.amount), fee: Number(made.fee), change: Number(made.change) }, v.name).toEqual(v.result)
     }
   })
@@ -89,44 +87,7 @@ describe('shared vectors', () => {
 
 // --- a node that checks every transaction, and Bitcoin Core when it is installed ---
 
-const program = process.env.KUNCIRA_BITCOIN_CORE
-let core: Core | undefined
-beforeAll(async () => { if (program) core = await Core.start(program) }, 60_000)
-afterAll(async () => { await core?.stop() })
-afterEach(() => { vi.unstubAllGlobals(); forgetAccounts() })
-
-type Change = (path: string, answer: { status: number; body: string }, host: string) => { status: number; body: string } | Error
-let worlds = 0
-/** A new wallet and two servers of one network. `change` can alter any answer, to play a dishonest or broken server. */
-function world(change: Change = (_, a) => a, urls = ['a.example', 'b.example']) {
-  const node = new BitcoinNode('bitcoin', core)
-  const asked: string[] = []
-  vi.stubGlobal('fetch', vi.fn(async (input: string, init: RequestInit) => {
-    if (input.startsWith('http://127.0.0.1')) return realFetch(input, init)
-    const url = new URL(input)
-    const path = url.pathname.replace(/^\/w\d+/, '')
-    asked.push(`${url.host}${path}`)
-    const answer = change(path, await node.answer(path, url.searchParams, init.body as string | undefined), url.host)
-    if (answer instanceof Error) throw answer
-    return new Response(answer.body, { status: answer.status })
-  }))
-  const id = ++worlds
-  const chain = openBitcoin(BITCOIN, network, bitcoinServers(network, urls.map((u) => `https://${u}/w${id}`)))
-  const seed = mnemonicToSeedSync(newMnemonic(12))
-  const [mine, other] = SIGNERS.bitcoin.addresses(seed, 2) as [string, string]
-  const at = (index: number, who = mine) => kind.receive!(who, index)
-  const balance = async () => (await chain.holdings(mine, []))[0]!.balance
-  const prepare = async (change: Partial<TransferRequest> = {}) => { const [native] = await chain.holdings(mine, []); return chain.prepare({ from: mine, to: at(0, other), holding: native!, native: native!, amount: 50_000n, ...change }) }
-  const send = async (prepared: Awaited<ReturnType<typeof prepare>>) => {
-    const signed = await SIGNERS.bitcoin.sign(seed, 0, prepared.unsigned)
-    const hash = await kind.verify(prepared.unsigned, signed, mine)
-    await chain.broadcast(signed)
-    return { hash, signed }
-  }
-  return { node, chain, asked, mine, other, at, balance, prepare, send }
-}
-const realFetch = globalThis.fetch
-const now = Date.now
+const { world, tick } = worldsOf('bitcoin', process.env.KUNCIRA_BITCOIN_CORE)
 
 describe('an account', () => {
   it('collects coins from many addresses, and moves on to a new one', async () => {
@@ -139,7 +100,7 @@ describe('an account', () => {
     forgetAccounts()
     expect([await w.balance(), w.chain.next!(w.mine)]).toEqual([123_000n, 40])
     await w.node.fund(w.at(59), 7000n)
-    vi.spyOn(Date, 'now').mockImplementation(() => now() + 5000)
+    tick(5000)
     expect([await w.balance(), w.chain.next!(w.mine)]).toEqual([1_130_000n, 61])
     vi.restoreAllMocks()
   })
@@ -176,7 +137,7 @@ describe('transfers', () => {
     expect(kind.read(first.unsigned, w.mine)).toEqual(first.transfer)
     const { hash } = await w.send(first)
     expect(await w.chain.outcome({ hash, time: Date.now() })).toEqual({ status: 'pending' })
-    vi.spyOn(Date, 'now').mockImplementation(() => now() + 5000)
+    tick(5000)
     // The own change counts at once, and can be spent before a block has it.
     expect(await w.balance()).toBe(70_000n - 60_000n - 838n)
     const second = await w.prepare({ amount: 'all', speed: 'slow' })
@@ -184,7 +145,7 @@ describe('transfers', () => {
     await w.send(second)
     await w.node.mine()
     expect(await w.chain.outcome({ hash, time: Date.now() })).toEqual({ status: 'success', fee: 838n })
-    vi.spyOn(Date, 'now').mockImplementation(() => now() + 60_000)
+    tick(60_000)
     expect(await w.balance()).toBe(0n)
     const { items } = await w.chain.history!(w.mine, [])
     expect(items.map((i) => [i.direction, i.amount, i.status, i.fee ?? null, i.other === w.at(0, w.other)])).toEqual([
@@ -196,7 +157,7 @@ describe('transfers', () => {
     const w = world()
     for (const [i, { address }] of vectors.addresses.accept.slice(0, 5).entries()) {
       await w.node.fund(w.at(i), 100_000n)
-      vi.spyOn(Date, 'now').mockImplementation(() => now() + (i + 1) * 10_000)
+      tick((i + 1) * 10_000)
       const p = await w.prepare({ to: address, amount: 20_000n, speed: 'fast' })
       await w.send(p)
       expect(w.node.balance(address)).toBe(20_000n)
@@ -208,19 +169,29 @@ describe('transfers', () => {
     const problem = (change: Partial<TransferRequest>) => w.prepare(change).then(() => 'none', (e) => [e.problem, e.least].filter(Boolean).join() || e.message)
     expect(await problem({})).toBe('balance')
     await w.node.fund(w.at(0), 60_000n, false)
-    vi.spyOn(Date, 'now').mockImplementation(() => now() + 10_000)
+    tick(10_000)
     expect(await problem({})).toBe('waiting') // from someone who could still take it back
     await w.node.mine()
-    vi.spyOn(Date, 'now').mockImplementation(() => now() + 20_000)
+    tick(20_000)
     expect(await problem({})).toBe('none')
     expect(await problem({ amount: 0n })).toBe('amount')
     expect(await problem({ amount: 60_001n })).toBe('balance')
     expect(await problem({ amount: 60_000n })).toBe('gas')
     expect(await problem({ amount: 293n })).toBe('min-send,294')
     await w.node.fund(w.at(1), 5000n, false)
-    vi.spyOn(Date, 'now').mockImplementation(() => now() + 30_000)
+    tick(30_000)
     expect((await w.prepare({ amount: 'all' })).notes).toEqual(['waiting'])
     vi.restoreAllMocks()
+  })
+  it('lets new coins of a miner rest', async () => {
+    const w = world()
+    await w.node.fund(w.at(0), 90_000n, true, 'miner')
+    const problem = () => w.prepare().then(() => 'none', (e) => e.problem ?? e.message)
+    await w.node.mine(98)
+    expect([await w.balance(), await problem()]).toEqual([90_000n, 'waiting'])
+    await w.node.mine()
+    tick(10_000)
+    expect(await problem()).toBe('none')
   })
   it('does not spend the same coin twice when a server falls behind', async () => {
     let behind = false

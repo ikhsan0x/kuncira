@@ -2,7 +2,7 @@
 import { HDKey } from '@scure/bip32'
 import { Address as Codec, OutScript, p2wpkh } from '@scure/btc-signer'
 import type { Family } from '../networks'
-import type { Address, AddressCheck } from '../types'
+import type { Address, AddressCheck, Speed } from '../types'
 
 export type Coin = {
   family: Family; name: string
@@ -13,9 +13,23 @@ export type Coin = {
   /** The number of the coin in the path of its keys: m/84'/type'/account'. */
   type: number
   network: { bech32: string; pubKeyHash: number; scriptHash: number; wif: number }
+  /** The usual minutes from one block to the next. */
+  minutes: number
+  /** For each speed: the number of blocks to aim for, and the least fee in thousandths of the smallest unit for each virtual byte. */
+  speeds: Record<Speed, [blocks: number, floor: number]>
+  /** Nodes do not pass on outputs that are smaller than this for each byte that it takes to make and spend them. */
+  dust: bigint
+  /** Anything smaller is not worth its fee, and is often sent only to follow an account. It must not be below the limit for change. */
+  smallest: bigint
 }
-export const BITCOIN: Coin = { family: 'bitcoin', name: 'Bitcoin', start: 'bc1, 1, 3', scheme: 'bitcoin', type: 0, network: { bech32: 'bc', pubKeyHash: 0x00, scriptHash: 0x05, wif: 0x80 } }
-export const TESTNET: Coin = { family: 'bitcoin-testnet', name: 'Bitcoin Testnet', start: 'tb1, m, n, 2', scheme: 'bitcoin', type: 1, network: { bech32: 'tb', pubKeyHash: 0x6f, scriptHash: 0xc4, wif: 0xef } }
+const bitcoin = { scheme: 'bitcoin', minutes: 10, speeds: { slow: [144, 200], normal: [6, 500], fast: [2, 1000] }, dust: 3n, smallest: 1000n } satisfies Partial<Coin>
+export const BITCOIN: Coin = { family: 'bitcoin', name: 'Bitcoin', start: 'bc1, 1, 3', type: 0, network: { bech32: 'bc', pubKeyHash: 0x00, scriptHash: 0x05, wif: 0x80 }, ...bitcoin }
+export const TESTNET: Coin = { family: 'bitcoin-testnet', name: 'Bitcoin Testnet', start: 'tb1, m, n, 2', type: 1, network: { bech32: 'tb', pubKeyHash: 0x6f, scriptHash: 0xc4, wif: 0xef }, ...bitcoin }
+/** Older Litecoin addresses can also begin with 3, exactly like those of Bitcoin. They are refused, because nobody could tell which of the two is meant. */
+export const LITECOIN: Coin = {
+  family: 'litecoin', name: 'Litecoin', start: 'ltc1, L, M', scheme: 'litecoin', type: 2, network: { bech32: 'ltc', pubKeyHash: 0x30, scriptHash: 0x32, wif: 0xb0 },
+  minutes: 2.5, speeds: { slow: [24, 1000], normal: [6, 1500], fast: [2, 2500] }, dust: 30n, smallest: 3000n,
+}
 
 /** Receiving addresses are on branch 0, and change comes back on branch 1. */
 export type Branch = 0 | 1
@@ -57,7 +71,7 @@ export function checkCoin(coin: Coin, input: string): AddressCheck {
   if (modern && text === text.toUpperCase()) text = text.toLowerCase()
   if (modern ? !/^[0-9a-z]+$/.test(text) : !/^[1-9A-HJ-NP-Za-km-z]*$/.test(text)) return { problem: text && !modern && !coin.start.split(', ').some((s) => text.startsWith(s)) ? 'prefix' : 'character' }
   if (!modern && !coin.start.split(', ').some((s) => text.startsWith(s))) return { problem: 'prefix' }
-  if (modern ? text.length < 42 : text.length < 26) return { problem: 'length' }
+  if (modern ? text.length < coin.network.bech32.length + 40 : text.length < 26) return { problem: 'length' }
   try {
     const script = scriptOf(coin, text)
     // Newer kinds of address are refused until the wallet knows what they mean.

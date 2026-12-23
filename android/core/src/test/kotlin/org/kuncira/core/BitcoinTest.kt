@@ -1,31 +1,21 @@
 package org.kuncira.core
 
 import fr.acinq.bitcoin.MnemonicCode
-import java.io.File
 import java.io.IOException
 import java.math.BigInteger
-import java.net.URI
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import org.junit.After
-import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.kuncira.core.bitcoin.Account
 import org.kuncira.core.bitcoin.BITCOIN
@@ -35,27 +25,10 @@ import org.kuncira.core.bitcoin.Spot
 import org.kuncira.core.bitcoin.TESTNET
 import org.kuncira.core.bitcoin.parseTransaction
 
-private val file = Json.parseToJsonElement(File(System.getProperty("kuncira.shared"), "test-vectors/bitcoin.json").readText()).jsonObject
-private fun JsonObject.str(key: String) = getValue(key).jsonPrimitive.content
-private fun JsonObject.num(key: String) = getValue(key).jsonPrimitive.long
-private fun JsonObject.list(key: String) = getValue(key).jsonArray.map { it.jsonObject }.also { check(it.isNotEmpty()) }
-private fun sat(n: Long): BigInteger = BigInteger.valueOf(n)
+private val file = vectors("bitcoin")
 
 /** The same cases as web/tests/bitcoin.test.ts, with the same test node. Set KUNCIRA_BITCOIN_CORE to let Bitcoin Core check every transfer too. */
-class BitcoinTest {
-    companion object {
-        private var process: Process? = null
-        private val nodePort: Int? by lazy {
-            val web = File(System.getProperty("kuncira.shared"), "../web")
-            if (!File(web, "node_modules/bitcoinjs-lib").exists()) return@lazy null
-            val started = ProcessBuilder("node", "e2e/bitcoin-server.ts").directory(web).redirectError(ProcessBuilder.Redirect.DISCARD).start().also { process = it }
-            started.inputStream.bufferedReader().readLine()?.toInt()
-        }
-        @AfterClass @JvmStatic fun stop() { process?.run { outputStream.close(); waitFor() } }
-    }
-
-    private val network = Networks.byId("bitcoin")!!
-    private val kind = Family.BITCOIN.kind
+class BitcoinTest : BitcoinWorlds("bitcoin") {
     private val phrase = file.str("wallet").split(" ")
     private val owner = Keys.addresses(phrase, 1).single().getValue(Family.BITCOIN)
 
@@ -92,7 +65,7 @@ class BitcoinTest {
 
     @Test fun coinSelection() {
         for (v in file.list("selections")) {
-            val made = Selection.choose(v.getValue("values").jsonArray.map { it.jsonPrimitive.long }, { it }, v.str("target").toLongOrNull(), v.num("script").toInt(), v.num("rate"))
+            val made = Selection.choose(BITCOIN, v.getValue("values").jsonArray.map { it.jsonPrimitive.long }, { it }, v.str("target").toLongOrNull(), v.num("script").toInt(), v.num("rate"))
             val want = v.getValue("result").let { if (it is JsonNull) null else it.jsonObject }
             assertEquals(v.str("name"), want?.let { w -> listOf(w.getValue("inputs").jsonArray.map { it.jsonPrimitive.long }, w.num("amount"), w.num("fee"), w.num("change")) }, made?.let { listOf(it.inputs, it.amount, it.fee, it.change) })
         }
@@ -137,49 +110,6 @@ class BitcoinTest {
     }
 
     // --- a node that checks every transaction ---
-
-    private fun test(action: String, vararg p: Pair<String, Any>): String =
-        URI("http://127.0.0.1:$nodePort/test/$action?" + p.joinToString("&") { "${it.first}=${it.second}" }).toURL().openStream().use { it.readBytes().decodeToString() }
-
-    private val servers = mutableListOf<MockWebServer>()
-    @After fun close() { servers.forEach { it.close() }; forgetAccounts() }
-
-    /** A new wallet, an empty node and two servers in front of it. [change] can replace any answer of the server with that number, to play a dishonest or broken one. */
-    private inner class World(var change: (Int, String, String) -> Pair<Int, String>? = { _, _, _ -> null }) {
-        val phrase = Phrase.create(12)
-        val mine: Address
-        val other: Address
-        private val http = Http()
-        private val urls: List<String>
-        var chain: Chain
-        init {
-            assumeTrue("the web app's packages are not installed", nodePort != null)
-            test("reset")
-            val (a, b) = Keys.addresses(phrase, 2).map { it.getValue(Family.BITCOIN) }
-            mine = a; other = b
-            urls = List(2) { n -> MockWebServer().apply {
-                dispatcher = object : Dispatcher() {
-                    override fun dispatch(request: RecordedRequest): MockResponse {
-                        val (target, body) = request.target to request.body?.utf8()?.takeIf { request.method == "POST" }
-                        val (code, text) = try { 200 to runBlocking { http.run { if (body == null) get("http://127.0.0.1:$nodePort$target", emptyMap(), true) else send("http://127.0.0.1:$nodePort$target", body) } } } catch (e: HttpException) { e.code to e.body }
-                        val (shown, answer) = change(n, target.substringBefore('?'), text) ?: (code to text)
-                        return MockResponse(code = shown, body = answer)
-                    }
-                }
-                start()
-                servers += this
-            }.url("/").toString() }
-            chain = network.copy(rpc = urls).open()
-        }
-        /** Forgets what was read, as after opening the wallet again. */
-        fun again() { chain = network.copy(rpc = urls).open() }
-        fun at(index: Int, who: Address = mine) = kind.receive(who, index)
-        fun fund(index: Int, amount: Long, confirmed: Boolean = true) = test("fund", "address" to at(index).text, "amount" to amount, "confirmed" to confirmed)
-        fun held(address: Address) = test("balance", "address" to address.text).toLong()
-        suspend fun balance() = chain.holdings(mine, emptyList()).single().balance.toLong()
-        suspend fun prepare(amount: Long? = 50_000, to: Address = at(0, other), options: SendOptions = SendOptions()): Prepared = chain.holdings(mine, emptyList()).single().let { chain.prepare(mine, to, it, it, amount?.let(::sat), options) }
-        suspend fun send(prepared: Prepared): String = Keys.sign(phrase, 0, mine, prepared.unsigned).also { chain.broadcast(it) }.hash
-    }
 
     @Test fun collectsCoinsFromManyAddresses() = runBlocking {
         World().run {
@@ -275,6 +205,18 @@ class BitcoinTest {
             fund(1, 5000, confirmed = false)
             again()
             assertEquals(listOf(Prepared.Note.WAITING), prepare(null).notes)
+        }
+    }
+
+    @Test fun letsNewCoinsOfAMinerRest() = runBlocking {
+        World().run {
+            fund(0, 90_000, payer = "miner")
+            test("mine", "blocks" to 98)
+            assertEquals(90_000L, balance())
+            assertEquals(TransferException.Problem.WAITING, (runCatching { prepare() }.exceptionOrNull() as TransferException).problem)
+            test("mine")
+            again()
+            assertEquals(sat(50_000), prepare().transfer.amount)
         }
     }
 

@@ -1,6 +1,6 @@
 import type { ChainKind } from '../types'
 import { bitcoinServers, openBitcoin } from './chain'
-import { addressAt, BITCOIN, checkCoin, type Coin, ownsAddress, TESTNET } from './coin'
+import { addressAt, BITCOIN, checkCoin, type Coin, LITECOIN, ownsAddress, TESTNET } from './coin'
 import { readPlan, verifySigned } from './plan'
 
 const make = (coin: Coin): ChainKind => ({
@@ -12,7 +12,7 @@ const make = (coin: Coin): ChainKind => ({
   verify: async (unsigned, signed, owner) => verifySigned(coin, owner, unsigned, signed),
   receive: (owner, index) => addressAt(coin, owner, 0, index),
   owns: (owner, address, count) => checkCoin(coin, address).address === address && ownsAddress(coin, owner, address, count),
-  speeds: { slow: 1440, normal: 60, fast: 20 },
+  speeds: { slow: coin.speeds.slow[0] * coin.minutes, normal: coin.speeds.normal[0] * coin.minutes, fast: coin.speeds.fast[0] * coin.minutes },
   open: async (network, url) => {
     const servers = bitcoinServers(network, url ? [url] : network.rpc)
     await servers.ready()
@@ -21,3 +21,4 @@ const make = (coin: Coin): ChainKind => ({
 })
 export const bitcoin = make(BITCOIN)
 export const bitcoinTestnet = make(TESTNET)
+export const litecoin = make(LITECOIN)

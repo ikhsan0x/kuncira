@@ -48,7 +48,7 @@ class BitcoinTest : AppTest() {
         // The second payment has not been recorded yet, so it cannot be spent.
         typeAmount("0,004")
         press(R.string.next)
-        see(R.string.waiting_coins, "network" to "Bitcoin")
+        see(R.string.waiting_coins, "network" to "Bitcoin", "n" to 60)
         typeAmount("0,0025")
         press(R.string.speed_fast)
         press(R.string.next)

@@ -2,7 +2,7 @@
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { type Hex, hexToBytes, parseTransaction, serializeTransaction, sha256, toHex } from 'viem'
 import { HDKey, hdKeyToAccount, privateKeyToAddress, sign } from 'viem/accounts'
-import { BITCOIN, type Coin, TESTNET } from '../chain/bitcoin/coin'
+import { BITCOIN, type Coin, LITECOIN, TESTNET } from '../chain/bitcoin/coin'
 import { readPlan, signPlan } from '../chain/bitcoin/plan'
 import type { Family } from '../chain/networks'
 import { fromBytes } from '../chain/solana/address'
@@ -82,6 +82,7 @@ export const SIGNERS: Record<Family, Signer> = {
   },
   bitcoin: likeBitcoin(BITCOIN),
   'bitcoin-testnet': likeBitcoin(TESTNET),
+  litecoin: likeBitcoin(LITECOIN),
   ton: likeTon(MAINNET),
   'ton-testnet': likeTon(TON_TESTNET),
 }

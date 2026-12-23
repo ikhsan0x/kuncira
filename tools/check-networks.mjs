@@ -82,24 +82,34 @@ async function solana(network, url) {
     need(text.includes(token.onchainSymbol), `${network.id} ${token.symbol}: symbol differs`)
   })
 }
-/** Bitcoin has no interface that wallets share, so the apps use the one of block explorers (Esplora). It answers with plain text or JSON. */
+/** Bitcoin has no interface that wallets share, so the apps use those of block explorers: Esplora, or Blockbook, whose addresses end with /v2. */
 async function bitcoin(network, url) {
-  const ask = async (path, body) => {
+  const book = url.endsWith('/v2')
+  const ask = async (path, body, again = 5) => {
     const res = await fetch(url + path, { method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(15000), headers: { origin: 'https://example.org' }, body })
+    if (res.status === 429 && again) { await later(1500); return ask(path, body, again - 1) }
     need(['*', 'https://example.org'].includes(res.headers.get('access-control-allow-origin')), `${network.id}: ${url} blocks browsers`)
     return { status: res.status, text: (await res.text()).trim() }
   }
-  const genesis = (await ask('/block-height/0')).text
+  const json = async (path) => JSON.parse((await ask(path)).text)
+  const genesis = book ? (await json('/block-index/0')).blockHash : (await ask('/block-height/0')).text
   need(genesis === network.genesis && genesis.endsWith(network.chainId.toString(16)), `${network.id}: ${url} answers for another chain`)
-  const fees = JSON.parse((await ask('/fee-estimates')).text)
-  need(['2', '6', '144'].every((n) => fees[n] > 0), `${network.id}: ${url} has no fees`)
+  if (book) need(Number((await json('/estimatefee/6')).result) > 0 && (await json('')).blockbook.bestHeight > 0, `${network.id}: ${url} has no fees or no height`)
+  else {
+    const fees = await ask('/fee-estimates')
+    const known = fees.status === 404 ? await json('/v1/fees/recommended') : JSON.parse(fees.text)
+    need((fees.status === 404 ? ['fastestFee', 'hourFee', 'economyFee'] : ['2', '6', '144']).every((n) => known[n] > 0), `${network.id}: ${url} has no fees`)
+    need(Number((await ask('/blocks/tip/height')).text) > 0, `${network.id}: ${url} has no height`)
+  }
   // The first payment of every chain is in its first block after the genesis block.
-  const [block] = [(await ask('/block-height/1')).text]
-  const [id] = JSON.parse((await ask(`/block/${block}/txids`)).text)
-  const { vout, status } = JSON.parse((await ask(`/tx/${id}`)).text)
-  need(status.confirmed && vout.length > 0 && /^[0-9a-f]+$/.test((await ask(`/tx/${id}/hex`)).text), `${network.id}: ${url} cannot show a transaction`)
-  need((await ask(`/tx/${'ab'.repeat(32)}`)).status === 404, `${network.id}: ${url} knows a transaction that does not exist`)
-  const { status: refused, text } = await ask('/tx', '0200')
+  const block = book ? (await json('/block-index/1')).blockHash : (await ask('/block-height/1')).text
+  const id = book ? (await json(`/block/${block}`)).txs[0].txid : (await json(`/block/${block}/txids`))[0]
+  const found = await json(`/tx/${id}`)
+  need(found.vout.length > 0 && (book ? found.confirmations > 0 && found.blockHeight === 1 : found.status.confirmed) && /^[0-9a-f]+$/.test(book ? found.hex : (await ask(`/tx/${id}/hex`)).text), `${network.id}: ${url} cannot show a transaction`)
+  const missing = await ask(`/tx/${'ab'.repeat(32)}`)
+  need(book ? missing.status === 400 && missing.text.includes('not found') : missing.status === 404, `${network.id}: ${url} knows a transaction that does not exist`)
+  if (book) { const list = await json(`/address/${found.vout[0].addresses[0]}?details=txs&pageSize=25&page=1`); need(list.txs > 0 && list.transactions.length > 0 && list.totalPages > 0, `${network.id}: ${url} cannot list transactions`) }
+  const { status: refused, text } = await ask(book ? '/sendtx/' : '/tx', '0200')
   need(refused === 400 && text.includes('-22'), `${network.id}: ${url} does not explain a refusal`)
 }
 /** The free servers of TON speak two languages, and allow about one question per second. */
@@ -136,7 +146,7 @@ const later = (ms) => new Promise((r) => setTimeout(r, ms))
 await Promise.all([...networks.filter((n) => n.family === 'tron').flatMap((n) => [
   ...n.rpc.map((url) => tron(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
   ...n.history.map((url) => later(7000).then(() => tronHistory(n, url)).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
-]), ...networks.filter((n) => n.family === 'solana').flatMap((n) => n.rpc.map((url) => solana(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('bitcoin')).flatMap((n) => n.rpc.map((url) => bitcoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('ton')).flatMap((n) => n.rpc.map((url) => ton(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...evm.flatMap((n) => [
+]), ...networks.filter((n) => n.family === 'solana').flatMap((n) => n.rpc.map((url) => solana(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => /^(bitcoin|litecoin)/.test(n.family)).flatMap((n) => n.rpc.map((url) => bitcoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('ton')).flatMap((n) => n.rpc.map((url) => ton(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...evm.flatMap((n) => [
   ...n.rpc.map((url) => rpcServer(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message.split('\n')[0]}`))),
   contracts(n, n.rpc[0]).catch((e) => problems.push(`${n.id}: ${e.shortMessage ?? e.message}`)),
 ])])

@@ -691,6 +691,38 @@
       "etherscanFree": false
     },
     {
+      "id": "litecoin",
+      "family": "litecoin",
+      "chainId": 2114240482,
+      "name": "Litecoin",
+      "testnet": false,
+      "genesis": "12a765e31ffd4059bada1e25190f6e98c99d9714d334efa41a195a7e7e04bfe2",
+      "native": {
+        "name": "Litecoin",
+        "symbol": "LTC",
+        "decimals": 8,
+        "usdFeed": {
+          "network": "bnb",
+          "address": "0x74E72F37A8c415c8f1a98Ed42E78Ff997435791D",
+          "description": "LTC / USD",
+          "maxAgeSeconds": 7200
+        }
+      },
+      "rpc": [
+        "https://litecoinspace.org/api",
+        "https://litecoinblockexplorer.net/api/v2"
+      ],
+      "pace": 15,
+      "explorer": {
+        "name": "Litecoin Space",
+        "address": "https://litecoinspace.org/address/{address}",
+        "transaction": "https://litecoinspace.org/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [],
+      "etherscanFree": false
+    },
+    {
       "id": "ton",
       "family": "ton",
       "chainId": 4294967057,

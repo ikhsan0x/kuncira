@@ -25,6 +25,21 @@ const plain = (raw: Raw) => RawTx.encode({ ...raw, segwitFlag: false, witnesses:
 /** The ID of a transaction, which signatures do not change. */
 export const idOf = (raw: Raw) => toHex(sha256(sha256(plain(raw), 'bytes'), 'bytes').reverse())
 
+/**
+ * Payments out of Litecoin's private side (MWEB) are marked in a way that libraries do not know: a bit beside the one for signatures, and
+ * more data before the lock time. The ID does not cover either of them, so both can be left out.
+ */
+export function withoutMweb(text: string): string {
+  const b = fromHex(text)
+  if (b[4] !== 0 || !(b[5]! & 8)) return text
+  let at = 6
+  const skip = (n: number) => { at += n; if (at > b.length - 4) throw new Error('Not a transaction') }
+  const count = () => { const n = b[at]!; const size = n < 253 ? 0 : n === 253 ? 2 : 4; skip(1 + size); return size ? b.slice(at - size, at).reduceRight((sum, digit) => sum * 256 + digit, 0) : n }
+  for (let n = count(); n > 0; n--) { skip(36); skip(count()); skip(4) }
+  for (let n = count(); n > 0; n--) { skip(8); skip(count()) }
+  return toHex(Uint8Array.of(...b.slice(0, 4), ...b.slice(6, at), ...b.slice(-4)))
+}
+
 type Request = { inputs: { txid: string; vout: number; path: [Branch, number]; from: string }[]; outputs: { script: Uint8Array; value: bigint }[]; change: Plan['change'] }
 export function writePlan({ inputs, outputs, change }: Request): string {
   const raw = {

@@ -14,6 +14,7 @@ enum class Family {
     @SerialName("solana") SOLANA,
     @SerialName("bitcoin") BITCOIN,
     @SerialName("bitcoin-testnet") BITCOIN_TESTNET,
+    @SerialName("litecoin") LITECOIN,
     @SerialName("ton") TON,
     @SerialName("ton-testnet") TON_TESTNET,
 }
@@ -42,7 +43,7 @@ data class Network(
     val shortHistory: Boolean = false,
     /** Seconds between two questions about a transaction that waits, when blocks are slow. */
     val pace: Long = 0,
-    /** The first block, which proves which network of Solana, Bitcoin or TON a server is on. */
+    /** The first block, which proves which network of Solana, Bitcoin, Litecoin or TON a server is on. */
     val genesis: String? = null,
 ) {
     fun transactionUrl(hash: String) = explorer.transaction.replace("{hash}", hash)

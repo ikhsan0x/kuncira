@@ -203,8 +203,9 @@ class App {
     this.#watch()
   }
   async addAccount() {
+    // The addresses come first, so that a new name is never shown while the app still uses the old account.
+    this.addresses = await this.#vault.addresses(this.data.accounts.length + 1)
     this.data.accounts.push({ name: t('accountN', { n: this.data.accounts.length + 1 }) })
-    this.addresses = await this.#vault.addresses(this.data.accounts.length)
     await this.use(this.data.accounts.length - 1)
   }
   async rename(index: number, name: string) {

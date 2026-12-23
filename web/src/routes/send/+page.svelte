@@ -77,7 +77,7 @@
       if (problem === 'gas') error = { field: 'amount', text: t('gasNone', values), gas: true }
       else if (problem === 'self' || problem === 'contract' || problem === 'invalid') error = { field: 'to', text: t(problem === 'self' ? 'selfTransfer' : problem === 'contract' ? 'contractRecipient' : 'invalidRecipient', values) }
       else if (problem === 'busy') error = { text: t('sendBusy') }
-      else if (problem === 'waiting') error = { field: 'amount', text: t('waitingCoins', values) }
+      else if (problem === 'waiting') error = { field: 'amount', text: t('waitingCoins', { ...values, n: kindOf(h.network).speeds!.normal }) }
       else if (problem === 'min-new' || problem === 'min-left' || problem === 'min-send') error = { field: 'amount', text: t(problem === 'min-new' ? 'minNew' : problem === 'min-left' ? 'minLeft' : 'minSend', { ...values, amount: showExact((e as TransferError).least, h.network.native.decimals, settings.separators) }) }
       else if (problem === 'token-contract') error = { field: 'to', text: t('tokenContract') }
       else if (problem === 'balance') error = { field: 'amount', text: t('amountOver', { ...values, symbol: h.symbol }) }

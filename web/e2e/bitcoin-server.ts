@@ -1,15 +1,16 @@
-// Opens the Bitcoin test node over HTTP, for the tests of the Android app. Paths that start with /test change its state.
+// Opens the Bitcoin and Litecoin test nodes over HTTP, for the tests of the Android app. Paths that start with /test change its state.
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { BitcoinNode, Core } from './bitcoin.ts'
+import { BitcoinNode, Core, type Payer } from './bitcoin.ts'
 
-const program = process.env.KUNCIRA_BITCOIN_CORE
-const core = program ? await Core.start(program) : undefined
-let node = new BitcoinNode('bitcoin', core)
+const id = process.argv[2] ?? 'bitcoin'
+const program = process.env[id === 'litecoin' ? 'KUNCIRA_LITECOIN_CORE' : 'KUNCIRA_BITCOIN_CORE']
+const core = program ? await Core.start(program, id === 'litecoin' ? 18601 : 18600) : undefined
+let node = new BitcoinNode(id, core)
 const actions: Record<string, (p: URLSearchParams) => unknown> = {
-  reset: () => { node = new BitcoinNode('bitcoin', core) },
-  fund: (p) => node.fund(p.get('address')!, BigInt(p.get('amount')!), p.get('confirmed') !== 'false'),
-  mine: () => node.mine(),
+  reset: () => { node = new BitcoinNode(id, core) },
+  fund: (p) => node.fund(p.get('address')!, BigInt(p.get('amount')!), p.get('confirmed') !== 'false', (p.get('payer') ?? 'other') as Payer),
+  mine: (p) => node.mine(Number(p.get('blocks') ?? 1)),
   balance: (p) => node.balance(p.get('address')!),
   bulk: (p) => { node.bulk = p.get('on') === 'true' },
   page: (p) => { node.page = Number(p.get('size')) },
@@ -21,8 +22,10 @@ const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost')
     const action = actions[url.pathname.replace('/test/', '')]
     // The test network is always empty.
-    const test = url.pathname.startsWith('/testnet4/')
-    const answer = action ? { status: 200, body: String(await action(url.searchParams) ?? '') } : await (test ? new BitcoinNode('bitcoin-testnet4') : node).answer(test ? url.pathname.slice(9) : url.pathname, url.searchParams, request.method === 'POST' ? body : undefined)
+    const [, start = '', path] = /^(\/testnet4|\/api\/v2)?(.*)$/.exec(url.pathname)!
+    const post = request.method === 'POST' ? body : undefined
+    const answer = action ? { status: 200, body: String(await action(url.searchParams) ?? '') }
+      : start === '/api/v2' ? await node.answerBook(path!, url.searchParams, post) : await (start ? new BitcoinNode('bitcoin-testnet4') : node).answer(path!, url.searchParams, post)
     response.writeHead(answer.status).end(answer.body)
   })
 })

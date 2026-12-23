@@ -9,7 +9,6 @@ import org.kuncira.core.Http
 import org.kuncira.core.Network
 import org.kuncira.core.Servers
 import org.kuncira.core.Signed
-import org.kuncira.core.Speed
 import org.kuncira.core.WrongNetworkException
 import org.kuncira.core.hdNode
 import org.kuncira.core.key
@@ -18,7 +17,7 @@ import org.kuncira.core.key
 internal class BitcoinKind(private val coin: Coin) : ChainKind {
     override val label = coin.label
     override val start = coin.start
-    override val speeds = mapOf(Speed.SLOW to 1440, Speed.NORMAL to 60, Speed.FAST to 20)
+    override val speeds = coin.speeds.mapValues { (it.value.first * coin.minutes).toInt() }
     override val changes get() = true
 
     override fun check(text: String): AddressCheck = coin.check(text)
@@ -40,8 +39,9 @@ internal class BitcoinKind(private val coin: Coin) : ChainKind {
     }
 
     override fun open(network: Network, url: String?, http: Http): Chain = BitcoinChain(coin, network, Servers(http, url?.let(::listOf) ?: network.rpc) { _, server ->
-        if (server.text("/block-height/0").trim() != network.genesis) throw WrongNetworkException("Not ${network.name}")
+        if (Explorer.of(server).genesis() != network.genesis) throw WrongNetworkException("Not ${network.name}")
     })
 }
 internal val Bitcoin = BitcoinKind(BITCOIN)
 internal val BitcoinTestnet = BitcoinKind(TESTNET)
+internal val Litecoin = BitcoinKind(LITECOIN)

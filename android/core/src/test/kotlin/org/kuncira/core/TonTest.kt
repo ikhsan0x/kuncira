@@ -39,9 +39,7 @@ import org.kuncira.core.ton.readBag
 import org.kuncira.core.ton.toBag
 
 private val file = Json.parseToJsonElement(File(System.getProperty("kuncira.shared"), "test-vectors/ton.json").readText()).jsonObject
-private fun JsonObject.str(key: String) = getValue(key).jsonPrimitive.content
 private fun JsonObject.maybe(key: String) = getValue(key).jsonPrimitive.contentOrNull
-private fun JsonObject.list(key: String) = getValue(key).jsonArray.map { it.jsonObject }.also { check(it.isNotEmpty()) }
 private val ONE: BigInteger = BigInteger.TEN.pow(9)
 private fun units(n: Long): BigInteger = BigInteger.valueOf(n)
 

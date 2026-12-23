@@ -33,7 +33,7 @@ fun evmAddress(phrase: List<String>, account: Int = 0): Address = Keys.addresses
 /** One local chain per network, with stand-ins for the contracts the wallet reads, as in web/e2e/chains.ts. */
 object Chains {
     val ETH: BigInteger = BigInteger.TEN.pow(18)
-    private val prices = mapOf("ETH / USD" to "3150", "USDC / USD" to "1", "USDT / USD" to "1", "BNB / USD" to "600", "MATIC / USD" to "0.5", "TRX / USD" to "0.28", "SOL / USD" to "200", "BTC / USD" to "100000", "TON / USD" to "2", "AVAX / USD" to "6", "HYPE / USD" to "60", "XPL / USD" to "0.02", "MON / USD" to "0.02")
+    private val prices = mapOf("ETH / USD" to "3150", "USDC / USD" to "1", "USDT / USD" to "1", "BNB / USD" to "600", "MATIC / USD" to "0.5", "TRX / USD" to "0.28", "SOL / USD" to "200", "BTC / USD" to "100000", "LTC / USD" to "80", "TON / USD" to "2", "AVAX / USD" to "6", "HYPE / USD" to "60", "XPL / USD" to "0.02", "MON / USD" to "0.02")
     private val evm = Networks.all.filter { it.family == Family.EVM }
     private val fixtures = File(System.getProperty("kuncira.shared"), "../web/e2e/fixtures")
     private fun code(name: String) = File(fixtures, "$name.hex").readText().trim()
@@ -84,7 +84,8 @@ object Chains {
         var etherscan: ((Map<String, String>) -> String)? = null
         val tron = TronNode()
         val solana = SolanaNode()
-        val bitcoin = BitcoinNode()
+        val bitcoin = BitcoinNode("bitcoin")
+        val litecoin = BitcoinNode("litecoin")
         val ton = TonNode()
         /** What was asked, by network, to see who learns the address. */
         val asked = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
@@ -101,7 +102,8 @@ object Chains {
             if (network == null || id in down) throw IOException("${url.host} is not reachable")
             val body = okio.Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
             val path = (url.host + url.encodedPath).removePrefix(base) + url.encodedQuery?.let { "?$it" }.orEmpty()
-            asked += network.id to if (network.native.symbol == "BTC") path else body
+            asked += network.id to if (network.native.symbol in setOf("BTC", "LTC")) path else body
+            if (network.native.symbol == "LTC") return@addInterceptor litecoin.answer((if (base.endsWith("/v2")) "/api/v2" else "") + path, body.takeIf { chain.request().method == "POST" }).let { (code, text) -> chain.answer(text, code) }
             if (network.native.symbol == "BTC") return@addInterceptor bitcoin.answer((if (network.testnet) "/testnet4" else "") + path, body.takeIf { chain.request().method == "POST" }).let { (code, text) -> chain.answer(text, code) }
             if (network.native.symbol == "TON") return@addInterceptor ton.answer("${network.id}/${url.host}", path, body.takeIf { it.isNotEmpty() }).let { (code, text) -> chain.answer(text, code) }
             if (network.family == Family.SOLANA) return@addInterceptor chain.answer(solana.answer(network, body))

@@ -164,7 +164,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: AddressCheck
                     TransferException.Problem.CONTRACT -> Where.RECIPIENT to context.say(R.string.contract_recipient, "symbol" to holding.symbol)
                     TransferException.Problem.INVALID -> Where.RECIPIENT to context.say(R.string.invalid_recipient, *values)
                     TransferException.Problem.BUSY -> Where.ALL to context.say(R.string.send_busy)
-                    TransferException.Problem.WAITING -> Where.AMOUNT to context.say(R.string.waiting_coins, *values)
+                    TransferException.Problem.WAITING -> Where.AMOUNT to context.say(R.string.waiting_coins, *values, "n" to holding.network.family.kind.speeds.getValue(Speed.NORMAL))
                     TransferException.Problem.MIN_NEW, TransferException.Problem.MIN_LEFT, TransferException.Problem.MIN_SEND ->
                         Where.AMOUNT to context.say(when (e.problem) { TransferException.Problem.MIN_NEW -> R.string.min_new; TransferException.Problem.MIN_LEFT -> R.string.min_left; else -> R.string.min_send }, *values, "amount" to Amount.exact(e.least!!, holding.network.native.decimals, s))
                     TransferException.Problem.TOKEN_CONTRACT -> Where.RECIPIENT to context.say(R.string.token_contract)

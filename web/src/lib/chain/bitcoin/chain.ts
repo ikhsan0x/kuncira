@@ -1,23 +1,22 @@
-// One network of Bitcoin's kind, through the interface of block explorers like mempool.space (Esplora).
+// One network of Bitcoin's kind, through the interface of block explorers.
 import { WrongNetwork } from '../endpoint'
 import type { Network } from '../networks'
-import { HttpError, type Server, Servers, serversFor } from '../servers'
+import { HttpError, Servers, serversFor } from '../servers'
 import { type Chain, type HistoryItem, type Prepared, Refused, type Speed, TransferError, type TransferRequest } from '../types'
 import { type Branch, type Coin, scriptAt, scriptOf } from './coin'
-import { idOf, parse, readPlan, writePlan } from './plan'
-import { dustOf, select, SMALLEST } from './select'
-import { one, sync, Wallet } from './wallet'
+import { explorerOf } from './explorer'
+import { idOf, parse, readPlan, withoutMweb, writePlan } from './plan'
+import { dustOf, select } from './select'
+import { sync, Wallet } from './wallet'
 
 const LIFETIME = 10 * 60_000
 /** Nodes forget a transaction that waits this long. Before that, one that no server knows may still arrive. */
 const PATIENCE = 14 * 24 * 3_600_000
-/** For each speed: the number of blocks to aim for, and a floor in thousandths of a satoshi for each virtual byte. */
-const SPEEDS: Record<Speed, [blocks: string, floor: number]> = { slow: ['144', 200], normal: ['6', 500], fast: ['2', 1000] }
 /** Above any fee that was ever needed. A server that asks for more is broken or dishonest. */
 const MAX_RATE = 3_000_000
 
 export const bitcoinServers = (network: Network, urls: string[]) => serversFor(`${network.id} ${network.genesis}`, urls, () => new Servers(urls, async (_, server) => {
-  if ((await server.text('/block-height/0')).trim() !== network.genesis) throw new WrongNetwork(`Not ${network.name}`)
+  if (await explorerOf(server).genesis() !== network.genesis) throw new WrongNetwork(`Not ${network.name}`)
 }))
 
 let wallets = new WeakMap<Servers, Map<string, Wallet>>()
@@ -37,17 +36,14 @@ export function openBitcoin(coin: Coin, network: Network, servers: Servers, flip
   const earlier = async (txid: string) => {
     let raw = raws.get(txid)
     if (!raw) {
-      raw = (await servers.talk(async (server) => { const text = (await server.text(`/tx/${txid}/hex`)).trim(); if (idOf(parse(text)) !== txid) throw new Error('The server changed a transaction'); return text }))
+      raw = await servers.talk(async (server) => { const text = withoutMweb(await explorerOf(server).raw(txid)); if (idOf(parse(text)) !== txid) throw new Error('The server changed a transaction'); return text })
       raws.set(txid, raw)
     }
     return raw
   }
   const rateFor = (speed: Speed) => servers.talk(async (server) => {
-    const [blocks, floor] = SPEEDS[speed]
-    const estimates = JSON.parse(await server.text('/fee-estimates')) as Record<string, unknown>
-    // The estimate for the nearest number of blocks that is not larger.
-    const key = Object.keys(estimates).map(Number).filter((n) => n <= Number(blocks)).sort((a, b) => b - a)[0] ?? Object.keys(estimates).map(Number).sort((a, b) => a - b)[0]
-    const rate = Math.ceil(Number(estimates[String(key)]) * 1000)
+    const [blocks, floor] = coin.speeds[speed]
+    const rate = Math.ceil(await explorerOf(server).rate(blocks))
     if (!Number.isFinite(rate) || rate <= 0 || rate > MAX_RATE) throw new Error('The fee could not be read')
     return Math.max(rate, floor)
   })
@@ -58,15 +54,15 @@ export function openBitcoin(coin: Coin, network: Network, servers: Servers, flip
     const wallet = walletOf(from)
     const [rate] = await Promise.all([rateFor(speed), sync(servers, coin, from, wallet, 5000)])
     // A server may not know yet what this wallet sent a moment ago, and then its coins would look free.
-    await Promise.all(pending.filter((id) => !wallet.txs.has(id)).map(async (id) => { for (const t of await servers.every((s) => one(s, id))) if (t && !(t instanceof Error)) wallet.txs.set(id, t) }))
+    await Promise.all(pending.filter((id) => !wallet.txs.has(id)).map(async (id) => { for (const t of await servers.every((s) => explorerOf(s).one(id))) if (t && !(t instanceof Error)) wallet.txs.set(id, t) }))
     const script = scriptOf(coin, to)
-    const least = dustOf(script)
+    const least = dustOf(coin, script)
     if (amount !== 'all' && amount < least) throw new TransferError('min-send', undefined, least)
 
     const all = wallet.coins()
     const settled = all.filter((c) => c.settled)
     const waiting = all.filter((c) => !c.settled).reduce((n, c) => n + c.value, 0n)
-    const choice = select(settled, amount, script, BigInt(rate))
+    const choice = select(coin, settled, amount, script, BigInt(rate))
     if (!choice) throw new TransferError(waiting > 0n ? 'waiting' : 'gas')
     if (choice.amount < least) throw new TransferError('min-send', undefined, least)
 
@@ -97,9 +93,9 @@ export function openBitcoin(coin: Coin, network: Network, servers: Servers, flip
     lookup: async () => null,
     prepare,
     async broadcast(signed) {
-      const answers = await servers.every((server) => server.text('/tx', signed))
+      const answers = await servers.every(async (server) => { await explorerOf(server).send(signed); return null })
       const verdicts = answers.map((a) => {
-        if (typeof a === 'string') return null
+        if (!a) return null
         const reason = a instanceof HttpError && a.status === 400 ? /-2[2567]\b.*/.exec(a.body)?.[0] : undefined
         return reason ? (/already|known/i.test(reason) ? null : new Refused(reason.slice(0, 160))) : a
       })
@@ -108,12 +104,10 @@ export function openBitcoin(coin: Coin, network: Network, servers: Servers, flip
       throw verdicts.find((v) => !(v instanceof Refused)) ?? verdicts[0]!
     },
     async outcome({ hash, time }) {
-      const answers = await servers.every(async (server: Server) => JSON.parse(await server.text(`/tx/${hash}`)) as { txid?: string; fee?: number; status?: { confirmed?: boolean } })
-      const found = answers.filter((a) => !(a instanceof Error) && a.txid === hash) as { fee: number; status?: { confirmed?: boolean } }[]
-      const settled = found.find((t) => t.status?.confirmed)
-      if (settled) return { status: 'success', fee: BigInt(settled.fee) }
-      const unknown = answers.every((a) => a instanceof HttpError && a.status === 404)
-      return unknown && Date.now() > time + PATIENCE ? { status: 'failed', fee: 0n } : { status: 'pending' }
+      const answers = await servers.every((server) => explorerOf(server).one(hash))
+      const settled = answers.find((t) => t && !(t instanceof Error) && t.confirmed)
+      if (settled && !(settled instanceof Error)) return { status: 'success', fee: settled.fee }
+      return answers.every((t) => t === null) && Date.now() > time + PATIENCE ? { status: 'failed', fee: 0n } : { status: 'pending' }
     },
     async history(owner) {
       const wallet = walletOf(owner)
@@ -124,7 +118,7 @@ export function openBitcoin(coin: Coin, network: Network, servers: Servers, flip
         const mine = (list: { address: string; value: bigint }[]) => list.filter((p) => wallet.spots.has(p.address))
         const others = t.outputs.filter((o) => !wallet.spots.has(o.address) && o.address)
         const [paid, got] = [mine(t.inputs).length > 0, mine(t.outputs).reduce((n, o) => n + o.value, 0n)]
-        if (!paid && got < SMALLEST) { hidden++; continue }
+        if (!paid && got < coin.smallest) { hidden++; continue }
         const direction = !paid ? 'in' : others.length ? 'out' : 'self'
         const amount = direction === 'out' ? others.reduce((n, o) => n + o.value, 0n) : got
         const other = direction === 'out' ? others[0]!.address : direction === 'in' ? t.inputs.find((i) => i.address)?.address : undefined

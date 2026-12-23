@@ -8,6 +8,7 @@ import kotlinx.coroutines.coroutineScope
 import org.kuncira.core.bitcoin.Account
 import org.kuncira.core.bitcoin.Bitcoin
 import org.kuncira.core.bitcoin.BitcoinTestnet
+import org.kuncira.core.bitcoin.Litecoin
 import org.kuncira.core.evm.Evm
 import org.kuncira.core.solana.Solana
 import org.kuncira.core.ton.Ton
@@ -131,6 +132,7 @@ val Family.kind: ChainKind get() = when (this) {
     Family.SOLANA -> Solana
     Family.BITCOIN -> Bitcoin
     Family.BITCOIN_TESTNET -> BitcoinTestnet
+    Family.LITECOIN -> Litecoin
     Family.TON -> Ton
     Family.TON_TESTNET -> TonTestnet
 }

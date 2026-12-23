@@ -9,18 +9,16 @@ internal class Selection<T>(val inputs: List<T>, val amount: Long, val fee: Long
         private const val OUTPUT = 36L
         private const val CHANGE_SCRIPT = 22
         private const val MAX_INPUTS = 100
-        /** Anything smaller is not worth its fee, and is often sent only to follow an account. */
-        const val SMALLEST = 1000L
 
         private fun fee(inputs: Int, scripts: List<Int>, rate: Long): Long = ((FRAME + INPUT * inputs + scripts.sumOf { OUTPUT + it * 4 }) * rate + 3999) / 4000
 
-        /** Nodes do not pass on outputs that cost more to spend than they hold. The limit depends on the kind of address. */
-        fun dust(script: ByteArray): Long = when (script.size) { 22 -> 294; 34 -> 330; 23 -> 540; else -> 546 }
+        /** The least that an address can be sent. Coins of the newer kinds, whose scripts have 22 or 34 bytes, take less room to spend. */
+        fun dust(coin: Coin, script: ByteArray): Long = (9 + script.size + if (script.size == 22 || script.size == 34) 67 else 148) * coin.dust
 
         /** Null when the coins do not cover the amount and the fee. A null [target] spends everything. The [rate] is in thousandths of a satoshi for each virtual byte, so that all numbers are whole. */
-        fun <T> choose(coins: List<T>, value: (T) -> Long, target: Long?, scriptSize: Int, rate: Long): Selection<T>? {
+        fun <T> choose(coin: Coin, coins: List<T>, value: (T) -> Long, target: Long?, scriptSize: Int, rate: Long): Selection<T>? {
             val cost = INPUT * rate / 4000
-            val useful = coins.filter { value(it) >= SMALLEST && value(it) > cost }.sortedByDescending(value).take(MAX_INPUTS)
+            val useful = coins.filter { value(it) >= coin.smallest && value(it) > cost }.sortedByDescending(value).take(MAX_INPUTS)
             if (target == null) {
                 val (total, fee) = useful.sumOf(value) to fee(useful.size, listOf(scriptSize), rate)
                 return if (useful.isNotEmpty() && total > fee) Selection(useful, total - fee, fee, 0) else null
@@ -32,7 +30,7 @@ internal class Selection<T>(val inputs: List<T>, val amount: Long, val fee: Long
             val fee = fee(inputs.size, listOf(scriptSize, CHANGE_SCRIPT), rate)
             val change = total - target - fee
             // Change that is not worth spending later is left to the miners.
-            return if (change >= SMALLEST && change > cost) Selection(inputs, target, fee, change) else Selection(inputs, target, total - target, 0)
+            return if (change >= coin.smallest && change > cost) Selection(inputs, target, fee, change) else Selection(inputs, target, total - target, 0)
         }
     }
 }

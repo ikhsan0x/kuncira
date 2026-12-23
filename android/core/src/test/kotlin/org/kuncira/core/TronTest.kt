@@ -34,8 +34,6 @@ import org.kuncira.core.tron.tronAddress
 import org.kuncira.core.tron.tronAddressOf
 
 private val file = Json.parseToJsonElement(File(System.getProperty("kuncira.shared"), "test-vectors/tron.json").readText()).jsonObject
-private fun JsonObject.str(key: String) = getValue(key).jsonPrimitive.content
-private fun JsonObject.list(key: String) = getValue(key).jsonArray.map { it.jsonObject }.also { check(it.isNotEmpty()) }
 private fun tron(text: String) = checkTron(text).orNull!!
 
 /** The same cases as web/tests/tron.test.ts, on the same shared vectors. */

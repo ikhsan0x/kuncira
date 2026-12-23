@@ -36,8 +36,6 @@ import org.kuncira.core.solana.solanaAddress
 import org.kuncira.core.solana.tokenAccount
 
 private val file = Json.parseToJsonElement(File(System.getProperty("kuncira.shared"), "test-vectors/solana.json").readText()).jsonObject
-private fun JsonObject.str(key: String) = getValue(key).jsonPrimitive.content
-private fun JsonObject.list(key: String) = getValue(key).jsonArray.map { it.jsonObject }.also { check(it.isNotEmpty()) }
 private val SOL: BigInteger = BigInteger.TEN.pow(9)
 private fun units(n: Long): BigInteger = BigInteger.valueOf(n)
 

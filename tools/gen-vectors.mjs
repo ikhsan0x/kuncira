@@ -113,7 +113,7 @@ save('amounts.json', {
 
 save('tron.json', tron.generate(PHRASES))
 save('solana.json', await solana.generate(PHRASES))
-save('bitcoin.json', bitcoin.generate(PHRASES))
+for (const coin of ['bitcoin', 'litecoin']) save(`${coin}.json`, bitcoin.generate(PHRASES, coin))
 save('ton.json', await ton.generate(PHRASES))
 
 const keyOwners = [...PHRASES.map((p) => account(p, 0).address), LOW, '0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF']

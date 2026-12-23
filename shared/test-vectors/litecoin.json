@@ -1,0 +1,777 @@
+{
+  "about": "Litecoin accounts, addresses, coin selection and transactions. An account is its extended public key. \"unsigned\" is the plan that the apps show, check and sign, and \"hash\" the ID of the signed transaction. These phrases are public: never send funds to them.",
+  "source": "https://github.com/litecoin-project/litecoin/blob/master/src/chainparams.cpp and https://github.com/litecoin-project/lips/blob/master/lip-0002.mediawiki",
+  "accounts": [
+    {
+      "family": "litecoin",
+      "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/84'/2'/0'",
+          "publicKey": "xpub6CjGURuDpczf6uNrCCwfhVizn5J3hsWcvZ2m6GAdmAjZnoWJPrx6TFPjGSftc2o5fvox6ubQjSXmjjaHZjwYMH7SGFpHHb9Jg24zBf66mbE",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1qjmxnz78nmc8nq77wuxh25n2es7rzm5c2rkk4wh"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qwlezpr3890hcp6vva9twqh27mr6edadreqvhnn"
+            },
+            {
+              "index": 2,
+              "address": "ltc1qc6aucuznvhh9uvux246x24vf9y9ncfk729m92s"
+            },
+            {
+              "index": 25,
+              "address": "ltc1qwgreq708mvlw9p5lyf5puzvs5qzf8umt3m6clx"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1qyeljcy9v88jg8sqvnqh0m5q390xruc5r98q9yy"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qzenvkhkqqazfanrjs6htluwlm2sdwt0sgc3jh8"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "path": "m/84'/2'/1'",
+          "publicKey": "xpub6CjGURuDpczf9srNKJCyWaqx8LZ4655RskFwmcPHWiteWdWHTE9f1yh2e968FaJWttw4toSC5ng56Na4kFQXD3hRyqoSXGJRU3XqZWxK4gb",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1q6he42udnkdx2m5dctfyjs2z9xl76xcdshd5htt"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qnm5e3ugapp4lr3etprgf3g4smkd7mdzye5nm55"
+            },
+            {
+              "index": 2,
+              "address": "ltc1q8zplxqlry67caazqn4l5qkrs0ww30xlnpjk466"
+            },
+            {
+              "index": 25,
+              "address": "ltc1q2kwkpdqmyks3q2j5amzzfenvm2ml0q2lkn6jdy"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1q3zz60rtrsdl44l5544ey0ems3ws0svy4x0lkst"
+            },
+            {
+              "index": 1,
+              "address": "ltc1q9mk58ut8j6hu7g5za243klay44emdnq5n0zpyw"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "path": "m/84'/2'/9'",
+          "publicKey": "xpub6CjGURuDpczfWBcSDUkZuMjzWVs86WRkUmhQaqfNumvTGRFJcgtmdsswQqb9zWUiSq7R5G1FwTtCfyiDCHVCqzdCBt8NfafqpzhH8uwaRLD",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1qqwz3pjwmj0qcmest3erytlfqfejsj9fc2r99yc"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qls2g0kdj5l8j5rz7jsxvaldhsl99mgrky9kfzl"
+            },
+            {
+              "index": 2,
+              "address": "ltc1q2xf30yxwgre8ec9yg45tlcgy7pzz2sj6xv5ex3"
+            },
+            {
+              "index": 25,
+              "address": "ltc1qpdnhnqqudftxczw4deflj3ezvu4t3v4yp4lxge"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1q5u3px3fx5vk4p7s2nph7lf5pf45g654s49camh"
+            },
+            {
+              "index": 1,
+              "address": "ltc1q7ag9y9u6h9j337srexgzpz3umagp0xc3mgtzrh"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "litecoin",
+      "mnemonic": "test test test test test test test test test test test junk",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/84'/2'/0'",
+          "publicKey": "xpub6C5Bi8NcXLPPwPqkT65jhUNLvZQvfRPun9VVsqCMZptjgyXk4fVCyESt5Jqt8MvtguHbwt8v4pn6JvAi3gBoyrM1ZsWFQ1oN2aubj2RhmhG",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1q9kptqash0ft2jf6vrpwgj0c3lwldx6akpmw5t8"
+            },
+            {
+              "index": 1,
+              "address": "ltc1q59y279gwjjcpv0m65m6kwyv4snfyvng50u9pza"
+            },
+            {
+              "index": 2,
+              "address": "ltc1q02e88xlw8avv9wa23yj67jtlr4ksxp2eh3vwya"
+            },
+            {
+              "index": 25,
+              "address": "ltc1qgjfe5mfq23exdxprtd6q54ylz8pn53pe5705zw"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1q5wjxcnckav6mycdltyg58ydc6ld6y0hl32gdjf"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qcljc9dvkhv8u2v55xrhwqaqfyjhs3suckhwft3"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "path": "m/84'/2'/1'",
+          "publicKey": "xpub6C5Bi8NcXLPPxHqj6hU89fGwRMCcQcyC5Rqj733U3uZWmKWL7dMwzUQixJUaAGQoZhXfGo8VLr3ZLS7fDaFPrWgzZ3PH1UUj2nzk9iCQkPP",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1q9h3rult8mgyalal3h9zm3cy86qc5m2gudrek0s"
+            },
+            {
+              "index": 1,
+              "address": "ltc1q3rhz7utdx07txv798jvh0s87rjmd8x4kcvcwf8"
+            },
+            {
+              "index": 2,
+              "address": "ltc1qcl8x2hmajav0s5yzk4kdrcemd6gr7kfsryr0q5"
+            },
+            {
+              "index": 25,
+              "address": "ltc1qyrpylzcueme6s0dayg7lgj5l6ama42mnrmhp5f"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1q6guh46a4dven3ddgx3y5j8e9hj80fldj4dl777"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qegunaecjnkx9vl96r3tfz24jnrcmd2uuhztf24"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "path": "m/84'/2'/9'",
+          "publicKey": "xpub6C5Bi8NcXLPQKKHgeYS17bjCPMxkF1TpsfpoX4CEi9VaSTv7HESJJmswEkGY6PLMtwTxvfjhAaVf8CwUYcDbFg2J18CthY2DLwRvXq3eunu",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1qe7573l36v8mnxpwt33j9tevhwfxgguwmhaac3h"
+            },
+            {
+              "index": 1,
+              "address": "ltc1q8d9az2z9m0q7tghuxsw0sf27zd4j64562yx4qc"
+            },
+            {
+              "index": 2,
+              "address": "ltc1qmzp4xgxhxqu8krrz8h6u3qf0x333t6r658fv8h"
+            },
+            {
+              "index": 25,
+              "address": "ltc1qsqzt2xfr0yksrms3depq8cn432eda5qj8nwkcc"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1q56esmmg228xzf0eac6mljkyvxnadv574zsftgg"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qw80ndp42kn3fvy2ayr0cj9rnh7lcfwwpmhz0nm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "litecoin",
+      "mnemonic": "legal winner thank year wave sausage worth useful legal winner thank yellow",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/84'/2'/0'",
+          "publicKey": "xpub6Bv2jbjfWp25KRCJWz8xSn2Y8soq8KVmh2PB6NVfXenzEHddcxjfb9hLCowGgj2jXXi2TEDPKQhtcciXkt6Q5rHEw9WPZDKJ5uPjwDtxhkp",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1qg0457yp54vvw74mdkrqhkvp2fyu387x2c8zs43"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qyphatmk7eyt42trujmw7xv6hm6xtn02nrwz3dc"
+            },
+            {
+              "index": 2,
+              "address": "ltc1q2pukppfle0lfshrgvk5p9f3u3egj3zm5umndjl"
+            },
+            {
+              "index": 25,
+              "address": "ltc1q26ukvrxj6ufnt30gg429wm9q4pntdy65p0qj7n"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1qrm7kp5g2z4ua97n4t2dz8uc4nkvvner2fq038z"
+            },
+            {
+              "index": 1,
+              "address": "ltc1q9y6c9uy06r0h8vpydyd6x68j8zwpe8uz4r0zqr"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "path": "m/84'/2'/1'",
+          "publicKey": "xpub6Bv2jbjfWp25MjrLbhnKs8P7GoJQ9Ph9QsMLiEMjECTpYqxoLFLxJpvBMXbuGxALCAkiPoLY3nkdGx5fJTnDxHE3rK4YcyZDptd6Bqxp4Zc",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1qlf4jpqqqnurmvu8sjqr63xvgahcll6ehnxfz7r"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qjqakqzq77phn6z8hysdghxrmej760cvjnn9au5"
+            },
+            {
+              "index": 2,
+              "address": "ltc1qq0gx3wxy6zajersfcrram0a3yxyfw3emyzrjkt"
+            },
+            {
+              "index": 25,
+              "address": "ltc1qnafz93jt3k40cw78dkj3nkrf7rtd70tzxxxa92"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1qszny937zcc78eh50z3cprv200l9r4xv2jles9j"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qm3r247gjk48p2umdhnz0peertza0dsvuz7rayy"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "path": "m/84'/2'/9'",
+          "publicKey": "xpub6Bv2jbjfWp25hmBwr5vo8cQsUFKA8VfesTmL8pGYEeH5hNXXPgTbNyqn7us2apnivBijb6baWagdHtjDPfHqsDRLC3e7QAmmZjpdU7q9wzn",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1qdfp86362zj2dcztak6tg6y0s7gg5nzxfeqcvmr"
+            },
+            {
+              "index": 1,
+              "address": "ltc1q58p4ld8tdjj0mqvugjm8m4asalksdt42e6g205"
+            },
+            {
+              "index": 2,
+              "address": "ltc1qcsl7fzpumdgzqmftseuz5qu06hk0kc8sa69vdv"
+            },
+            {
+              "index": 25,
+              "address": "ltc1qx6smm99vmkufwzcgqm20um6sqgzaakr4fwdavq"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1qm79y2s98fd5l5jk9mjj6dfn0nvxws04y2nvgq9"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qumtf85dk9mapx3jtvmettxrvqfpv2cxwt3ld06"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "family": "litecoin",
+      "mnemonic": "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic bless",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/84'/2'/0'",
+          "publicKey": "xpub6D1zGTe9ZP2BSU1MDo7XdqRwE5ERMfuTwkhYRp53hXRsPw3k7SfWv6xVLCzjPDmUwPmNTW7r2RLojTZbu8BdL9NWw6FyuQZnfRMwRfyM4MY",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1qtua53ms925fm4jfs0fuz0crspvqcy7tuqhgh5y"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qulchtzv9hf43xh50r5gjk7f45yjgn4ff44t4x5"
+            },
+            {
+              "index": 2,
+              "address": "ltc1qhht36yv8l3t8trxlsc3m3vzczj34c2l0de96d2"
+            },
+            {
+              "index": 25,
+              "address": "ltc1qg5rfztw4xt9wn3mdn328wxyw7pkkm5z8zxnstw"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1q7c7uck2ncyvvh0dak65c4mh3skxe0zhcanxunr"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qr0qrqj2rzhmcm2mn0hckle2kd73cvv49e32k65"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "path": "m/84'/2'/1'",
+          "publicKey": "xpub6D1zGTe9ZP2BVSckAoCnYAZnDaySkdHaHqUvLqynuEeLMR9PBJMpReASby8NaFmsjVdf8AqfpZEKg9TMkgdbrHzq9zsk6PoxfM43u9PPetm",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1qwlhrj677whr7e66ya04f68veldnsyz7hxpr0zc"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qfn8clxavj9hv7tadh7alwkckw79cuaykgm5rx5"
+            },
+            {
+              "index": 2,
+              "address": "ltc1qwuxj84df3a6tlq7e9vdq3cjrv78ujx5y4hxs87"
+            },
+            {
+              "index": 25,
+              "address": "ltc1qmdtqyttsdhfgsttw9rcq0avet3zet7eqcaj4tx"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1q508y9tlx5u2zme0qeqdd2wclk9hl0sn0xn2v3l"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qgdptnl5tpn4qc60x64tsrnwjm7a4qps2lhmjlh"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "path": "m/84'/2'/9'",
+          "publicKey": "xpub6D1zGTe9ZP2BqKxuy32d84oDzfDHt3RKPRWzvsf6oGz7tviAPYQW9KjU7tS8a7rhzoJfzUotAXU8ZFj3YNzRd72X6F5hELFjR1R41vpP8TE",
+          "receive": [
+            {
+              "index": 0,
+              "address": "ltc1qh50z4f539v2ffg2ddn0ndeuy64986mdvwx5x6c"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qdhdxdehjkve8g04mpltl2pen07zd3sak2caymn"
+            },
+            {
+              "index": 2,
+              "address": "ltc1q39q5ffjn9ydeghajyuwfum8scsd9q6xn6spd93"
+            },
+            {
+              "index": 25,
+              "address": "ltc1qpaz47m0gr0yp25dkw9adje3x7f8q4kj93ytv2f"
+            }
+          ],
+          "change": [
+            {
+              "index": 0,
+              "address": "ltc1qprhpskx5uxahnv9mrr6fknf59w0kxs2umgdxu5"
+            },
+            {
+              "index": 1,
+              "address": "ltc1qzr4zd8af4vy9ud0rrnz29hr7vd4q5ulz7xw348"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "addresses": {
+    "accept": [
+      {
+        "input": "ltc1qg0457yp54vvw74mdkrqhkvp2fyu387x2c8zs43",
+        "address": "ltc1qg0457yp54vvw74mdkrqhkvp2fyu387x2c8zs43"
+      },
+      {
+        "input": "LRR5RcN9qWZAguJ6xSqJHL8qqghYoWyQyD",
+        "address": "LRR5RcN9qWZAguJ6xSqJHL8qqghYoWyQyD"
+      },
+      {
+        "input": "MPGiCJUgEFRXaSGeVmuedvxnw5iE9cLhxZ",
+        "address": "MPGiCJUgEFRXaSGeVmuedvxnw5iE9cLhxZ"
+      },
+      {
+        "input": "ltc1qse0dv58vjzgplvv0xaywk9clt80c0scuw0at06pd9j5zenz6nxzqv9v8yt",
+        "address": "ltc1qse0dv58vjzgplvv0xaywk9clt80c0scuw0at06pd9j5zenz6nxzqv9v8yt"
+      },
+      {
+        "input": "ltc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxq4arnzx",
+        "address": "ltc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxq4arnzx"
+      },
+      {
+        "input": "ltc1qjmxnz78nmc8nq77wuxh25n2es7rzm5c2rkk4wh",
+        "address": "ltc1qjmxnz78nmc8nq77wuxh25n2es7rzm5c2rkk4wh"
+      },
+      {
+        "input": "LM2WMpR1Rp6j3Sa59cMXMs1SPzj9eXpGc1",
+        "address": "LM2WMpR1Rp6j3Sa59cMXMs1SPzj9eXpGc1"
+      },
+      {
+        "input": "MGxNPPB7eBoWPUaprtX9v9CXJZoD2465zN",
+        "address": "MGxNPPB7eBoWPUaprtX9v9CXJZoD2465zN"
+      },
+      {
+        "input": "LTC1QJMXNZ78NMC8NQ77WUXH25N2ES7RZM5C2RKK4WH",
+        "address": "ltc1qjmxnz78nmc8nq77wuxh25n2es7rzm5c2rkk4wh"
+      }
+    ],
+    "reject": [
+      {
+        "input": "ltc1qjmxnz78nmc8nq77wuxh25n2es7rzm5c2rkk4wv",
+        "reason": "checksum"
+      },
+      {
+        "input": "ltc1qjmxnz78nmc8nq77uxh25n2es7rzm5c2rkk4wh",
+        "reason": "length"
+      },
+      {
+        "input": "ltc1qJMXNZ78NMC8NQ77WUXH25N2ES7RZM5C2RKK4WH",
+        "reason": "character"
+      },
+      {
+        "input": "LM2WMpR1Rp6j3Sa59cMXMs1SPzj9eXpGc2",
+        "reason": "checksum"
+      },
+      {
+        "input": "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy",
+        "reason": "prefix"
+      },
+      {
+        "input": "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2",
+        "reason": "prefix"
+      },
+      {
+        "input": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+        "reason": "prefix"
+      },
+      {
+        "input": "tltc1qw508d6qejxtdg4y5r3zarvary0c5xw7klfsuq0",
+        "reason": "prefix"
+      },
+      {
+        "input": "ltcmweb1qqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvaqse2w",
+        "reason": "prefix"
+      },
+      {
+        "input": "ltc1gpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyyslmsxze",
+        "reason": "checksum"
+      },
+      {
+        "input": "ltc1pqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqzsfkcv2p",
+        "reason": "checksum"
+      },
+      {
+        "input": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "reason": "prefix"
+      },
+      {
+        "input": "",
+        "reason": "prefix"
+      }
+    ]
+  },
+  "wallet": "test test test test test test test test test test test junk",
+  "selections": [
+    {
+      "name": "the smallest coin that is enough",
+      "values": [
+        500000,
+        60000,
+        90000
+      ],
+      "target": 50000,
+      "script": 22,
+      "rate": 1000,
+      "result": {
+        "inputs": [
+          60000
+        ],
+        "amount": 50000,
+        "fee": 141,
+        "change": 9859
+      }
+    },
+    {
+      "name": "small coins are left alone",
+      "values": [
+        2940,
+        2999,
+        3000,
+        50000
+      ],
+      "target": "all",
+      "script": 22,
+      "rate": 1000,
+      "result": {
+        "inputs": [
+          50000,
+          3000
+        ],
+        "amount": 52822,
+        "fee": 178,
+        "change": 0
+      }
+    },
+    {
+      "name": "change below the limit goes to the miners",
+      "values": [
+        53000
+      ],
+      "target": 50000,
+      "script": 22,
+      "rate": 1000,
+      "result": {
+        "inputs": [
+          53000
+        ],
+        "amount": 50000,
+        "fee": 3000,
+        "change": 0
+      }
+    },
+    {
+      "name": "the least change that is kept",
+      "values": [
+        53141
+      ],
+      "target": 50000,
+      "script": 22,
+      "rate": 1000,
+      "result": {
+        "inputs": [
+          53141
+        ],
+        "amount": 50000,
+        "fee": 141,
+        "change": 3000
+      }
+    },
+    {
+      "name": "one litoshi less",
+      "values": [
+        53140
+      ],
+      "target": 50000,
+      "script": 22,
+      "rate": 1000,
+      "result": {
+        "inputs": [
+          53140
+        ],
+        "amount": 50000,
+        "fee": 3140,
+        "change": 0
+      }
+    },
+    {
+      "name": "one litoshi too little",
+      "values": [
+        50109
+      ],
+      "target": 50000,
+      "script": 22,
+      "rate": 1000,
+      "result": null
+    }
+  ],
+  "plans": [
+    {
+      "name": "one input, with change",
+      "to": "ltc1qg0457yp54vvw74mdkrqhkvp2fyu387x2c8zs43",
+      "amount": "40000",
+      "fee": "333",
+      "inputs": [
+        {
+          "txid": "72f9fd1b41ed1f910a094bd280c99ef9868eaef63ee22d8badbcc1166610ec23",
+          "vout": 1,
+          "path": [
+            0,
+            0
+          ],
+          "value": "100000",
+          "from": "0100000001158b928afe55dcb795a444c972f1240b4d80ecd650df519c0dcae793dc3d2e90000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788aca0860100000000001600142d82b076177a56a9274c185c893f11fbbed36bb600000000"
+        }
+      ],
+      "change": [
+        1,
+        0
+      ],
+      "unsigned": "{\"tx\":\"020000000123ec106616c1bcad8b2de23ef6ae8e86f99ec980d24b090a911fed411bfdf9720100000000fdffffff02409c00000000000016001443eb4f1034ab18ef576db0c17b302a493913f8ca13e9000000000000160014a3a46c4f16eb35b261bf59114391b8d7dba23eff00000000\",\"inputs\":[{\"path\":[0,0],\"from\":\"0100000001158b928afe55dcb795a444c972f1240b4d80ecd650df519c0dcae793dc3d2e90000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788aca0860100000000001600142d82b076177a56a9274c185c893f11fbbed36bb600000000\"}],\"change\":[1,0]}",
+      "signed": "0200000000010123ec106616c1bcad8b2de23ef6ae8e86f99ec980d24b090a911fed411bfdf9720100000000fdffffff02409c00000000000016001443eb4f1034ab18ef576db0c17b302a493913f8ca13e9000000000000160014a3a46c4f16eb35b261bf59114391b8d7dba23eff02483045022100a6de9794a287ca35a96a6deff09fef0df173f954c85b9c15b03f02a87c56ae3f02202c4906c969abcfb66028e6a5bbba0f2589154f7583d5c05c3051e06eb098cbb30121035e36e66b0b74a4a7c2d91bd02e5f64db0317e95587341343c56e717afc09bc9100000000",
+      "hash": "ec78155c4c85bdaaaf9913817913bf4a61343ec0b508eb1eecbb498eb99dd796"
+    },
+    {
+      "name": "change comes first",
+      "to": "LRR5RcN9qWZAguJ6xSqJHL8qqghYoWyQyD",
+      "amount": "40000",
+      "fee": "334",
+      "inputs": [
+        {
+          "txid": "7500dcf8f5301178644963c111d0b84f350b867be0cbf2c0829ed11880902a10",
+          "vout": 1,
+          "path": [
+            0,
+            3
+          ],
+          "value": "100000",
+          "from": "0100000001828325d6898a850bd908ec834b46c3c3c39f9bb99c8fc873242a7ea5caf61adb000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788aca086010000000000160014f6884b30fbc1453235924e846c67b9cd9788dc1c00000000"
+        }
+      ],
+      "change": [
+        0,
+        4
+      ],
+      "unsigned": "{\"tx\":\"0200000001102a908018d19e82c0f2cbe07b860b354fb8d011c1634964781130f5f8dc00750100000000fdffffff0212e900000000000016001499669f516a3b08b3f6744f739415f5d9a324f6f1409c0000000000001976a91443eb4f1034ab18ef576db0c17b302a493913f8ca88ac00000000\",\"inputs\":[{\"path\":[0,3],\"from\":\"0100000001828325d6898a850bd908ec834b46c3c3c39f9bb99c8fc873242a7ea5caf61adb000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788aca086010000000000160014f6884b30fbc1453235924e846c67b9cd9788dc1c00000000\"}],\"change\":[0,4]}",
+      "signed": "02000000000101102a908018d19e82c0f2cbe07b860b354fb8d011c1634964781130f5f8dc00750100000000fdffffff0212e900000000000016001499669f516a3b08b3f6744f739415f5d9a324f6f1409c0000000000001976a91443eb4f1034ab18ef576db0c17b302a493913f8ca88ac02473044022030bf5f6666483090045e90e1c09974b99ec980c517c95f212e740e1755b32eeb02204867324c1f5ecb46f1e6afe21741f0e389e57ec4e5a61335ffdef19ba3d2a58d0121037c4dd8c1f79e1ceb6d934cb32b1d4dd687b825616c11ea9f7218ba5a2a359d3a00000000",
+      "hash": "01ac90272a6cf3c1de3aab40b8f2c7a7763bd9d74111dd8e1c97f431d269ad70"
+    },
+    {
+      "name": "three inputs from both branches",
+      "to": "MPGiCJUgEFRXaSGeVmuedvxnw5iE9cLhxZ",
+      "amount": "60000",
+      "fee": "335",
+      "inputs": [
+        {
+          "txid": "47b77c7b58333895fb7d90eb12eadcb598ab092371b4b644d3488456362f4108",
+          "vout": 1,
+          "path": [
+            0,
+            0
+          ],
+          "value": "30000",
+          "from": "01000000010a4e7fa0eace6f1cd807f4f38b7e17c4c1942f98e0d88af85b0c9e06e9127def000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac30750000000000001600142d82b076177a56a9274c185c893f11fbbed36bb600000000"
+        },
+        {
+          "txid": "90dc852b8831204801e53c97223c2c61cee4707ecb448e6eec1b40cd5527ccf7",
+          "vout": 0,
+          "path": [
+            1,
+            7
+          ],
+          "value": "20000",
+          "from": "0100000000010145d3f8c71dec22e1659171fcc4ba7cc3e4936fa63240c294de38c628faff545c000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff01204e000000000000160014b72ac8ad98bf6d478dd4bc54832b9658a7b9e9dd024703030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303032102020202020202020202020202020202020202020202020202020202020202020200000000"
+        },
+        {
+          "txid": "f5a3d32059ffd1e6fea7ae8013c3366182ed3433d22d11435c27fb79554364f1",
+          "vout": 1,
+          "path": [
+            0,
+            25
+          ],
+          "value": "15000",
+          "from": "01000000013e8cee1ad5a7c341863c2f856c8c730ebb09ca77fe001649a214d0e4fc61bdde000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac983a00000000000016001444939a6d2054726698235b740a549f11c33a443900000000"
+        }
+      ],
+      "change": [
+        1,
+        1
+      ],
+      "unsigned": "{\"tx\":\"020000000308412f36568448d344b6b4712309ab98b5dcea12eb907dfb953833587b7cb7470100000000fdfffffff7cc2755cd401bec6e8e44cb7e70e4ce612c3c22973ce501482031882b85dc900000000000fdfffffff164435579fb275c43112dd23334ed826136c31380aea7fee6d1ff5920d3a3f50100000000fdffffff0260ea00000000000017a914a89d4db7839845ff291455618b234624c7983b3e873912000000000000160014c7e582b596bb0fc5329430eee0740924af08c39800000000\",\"inputs\":[{\"path\":[0,0],\"from\":\"01000000010a4e7fa0eace6f1cd807f4f38b7e17c4c1942f98e0d88af85b0c9e06e9127def000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac30750000000000001600142d82b076177a56a9274c185c893f11fbbed36bb600000000\"},{\"path\":[1,7],\"from\":\"0100000000010145d3f8c71dec22e1659171fcc4ba7cc3e4936fa63240c294de38c628faff545c000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff01204e000000000000160014b72ac8ad98bf6d478dd4bc54832b9658a7b9e9dd024703030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303032102020202020202020202020202020202020202020202020202020202020202020200000000\"},{\"path\":[0,25],\"from\":\"01000000013e8cee1ad5a7c341863c2f856c8c730ebb09ca77fe001649a214d0e4fc61bdde000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac983a00000000000016001444939a6d2054726698235b740a549f11c33a443900000000\"}],\"change\":[1,1]}",
+      "signed": "0200000000010308412f36568448d344b6b4712309ab98b5dcea12eb907dfb953833587b7cb7470100000000fdfffffff7cc2755cd401bec6e8e44cb7e70e4ce612c3c22973ce501482031882b85dc900000000000fdfffffff164435579fb275c43112dd23334ed826136c31380aea7fee6d1ff5920d3a3f50100000000fdffffff0260ea00000000000017a914a89d4db7839845ff291455618b234624c7983b3e873912000000000000160014c7e582b596bb0fc5329430eee0740924af08c39802483045022100bac4ae9aefae3f32b4aad235498e198cc52f61a42c66294a6e47df68615e704a0220313848ef056e7d65f1bf4de51002ce2b9a2b095d7c910fecc25e39c5868723ef0121035e36e66b0b74a4a7c2d91bd02e5f64db0317e95587341343c56e717afc09bc9102483045022100c2a9e819f5201a160e0c1f16129bb45ab1affce8c1795749646507f6eb8fb91c0220633eaa47be81be51c3a6ae8a74a031f7a049049de50a70485914d3ccfea0a8b0012103623deec9cb85d59fd065ab8a7a9503d64b479509d9e2263fec13e2f64c354c19024830450221009758dde8b28699cb7a0829fbdf44d91b08aae8970f280ad190cf47cc6437c210022072d969dc0625a2059d39d3c19c0b677346fcece717e6c623f8a90e0e4f1f3d72012102267ba93a004ea401eb2aa1bbbb1e5aac71b253e2b1b79890835b583db8339b1e00000000",
+      "hash": "3b210356b08513b70500c0bf4e1ee8dcc9c6e71ef2fae08d74b257f341d5053b"
+    },
+    {
+      "name": "no change",
+      "to": "ltc1qse0dv58vjzgplvv0xaywk9clt80c0scuw0at06pd9j5zenz6nxzqv9v8yt",
+      "amount": "49000",
+      "fee": "1000",
+      "inputs": [
+        {
+          "txid": "351d0bda12f81db4deb7a99f697c4a53f07c5e87a8509aa1d5043d40288cfe67",
+          "vout": 1,
+          "path": [
+            0,
+            1
+          ],
+          "value": "50000",
+          "from": "0100000001baebd730bf3b790261004c2501a886128ca4ba6d02843e3e49254f79aa76f6ba000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac50c3000000000000160014a148af150e94b0163f7aa6f567119584d2464d1400000000"
+        }
+      ],
+      "change": null,
+      "unsigned": "{\"tx\":\"020000000167fe8c28403d04d5a19a50a8875e7cf0534a7c699fa9b7deb41df812da0b1d350100000000fdffffff0168bf000000000000220020865ed650ec90901fb18f3748eb171f59df87c31c73fab7e82d2ca82ccc5a998400000000\",\"inputs\":[{\"path\":[0,1],\"from\":\"0100000001baebd730bf3b790261004c2501a886128ca4ba6d02843e3e49254f79aa76f6ba000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac50c3000000000000160014a148af150e94b0163f7aa6f567119584d2464d1400000000\"}],\"change\":null}",
+      "signed": "0200000000010167fe8c28403d04d5a19a50a8875e7cf0534a7c699fa9b7deb41df812da0b1d350100000000fdffffff0168bf000000000000220020865ed650ec90901fb18f3748eb171f59df87c31c73fab7e82d2ca82ccc5a99840248304502210096a03d22b1773a72c8ff6b90349fe2d45f5643e2ed2fceaa230b45655dd7c7d00220071a68a1fbd2206a0dfd334bccb06c1af16a8ba8cd72ef89d7151d70f49548440121022f149dd11dd96f6c9825fbd6541b620b6c41b3b5df10abf734dfa2c5cceb77d500000000",
+      "hash": "6841484102d0e1cf880e2d4ddbb4a92601c170cb9933069187414dea04b8154c"
+    },
+    {
+      "name": "to a Taproot address",
+      "to": "ltc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxq4arnzx",
+      "amount": "2099999999000000",
+      "fee": "1000000",
+      "inputs": [
+        {
+          "txid": "7be72deab6823ad468e0f1f54438eed519054e0b7e69690f27e0f2a95886e1f1",
+          "vout": 1,
+          "path": [
+            1,
+            0
+          ],
+          "value": "2100000000000000",
+          "from": "0100000001afda271d134139a9e61a21e709f0550eaf06a422564ab5411e74cf4f0bebf232000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac0040075af0750700160014a3a46c4f16eb35b261bf59114391b8d7dba23eff00000000"
+        }
+      ],
+      "change": null,
+      "unsigned": "{\"tx\":\"0200000001f1e18658a9f2e0270f69697e0b4e0519d5ee3844f5f1e068d43a82b6ea2de77b0100000000fdffffff01c0fdf759f0750700225120a60869f0dbcf1dc659c9cecbaf8050135ea9e8cdc487053f1dc6880949dc684c00000000\",\"inputs\":[{\"path\":[1,0],\"from\":\"0100000001afda271d134139a9e61a21e709f0550eaf06a422564ab5411e74cf4f0bebf232000000006a47010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010121020202020202020202020202020202020202020202020202020202020202020202ffffffff0288130000000000001976a914070707070707070707070707070707070707070788ac0040075af0750700160014a3a46c4f16eb35b261bf59114391b8d7dba23eff00000000\"}],\"change\":null}",
+      "signed": "02000000000101f1e18658a9f2e0270f69697e0b4e0519d5ee3844f5f1e068d43a82b6ea2de77b0100000000fdffffff01c0fdf759f0750700225120a60869f0dbcf1dc659c9cecbaf8050135ea9e8cdc487053f1dc6880949dc684c02483045022100e82f4a202f7ed3c695688533510f31ae12d5f793020fc8e428943f4a4b4e61c8022028b09aa6ae7101ff787c48f61068d80486382847bda969009d291dd504e9301e012103d6efba62f8ce97e4cf6d790ae34ebd381e1608f0c53175d72c36a7c4a93e9b2000000000",
+      "hash": "6acd06489623e1c1991422afa859fa42a06995c00bb569d8bbee188f29555187"
+    }
+  ],
+  "mweb": [
+    {
+      "name": "a payment out of the private side",
+      "raw": "020000000008018aee90af24f35e6d66a4c7967c14872aa27699a4a736d0d954f6065e06e9d09b0000000000ffffffff0262b0c1a4112c000022582090b2322ec466c836d62c486b25f0a784d4782b1274df559f23711816c1519d878083902f000000001600147ee35717c732cc959bbb86480da783766be347910000000000",
+      "id": "949f3fbe50b29bc8e0e3981f63defce50a44f0475fde599d704f03f9142d81f7"
+    },
+    {
+      "name": "signatures and data of the private side",
+      "raw": "0200000000090123ec106616c1bcad8b2de23ef6ae8e86f99ec980d24b090a911fed411bfdf9720100000000fdffffff02409c00000000000016001443eb4f1034ab18ef576db0c17b302a493913f8ca13e9000000000000160014a3a46c4f16eb35b261bf59114391b8d7dba23eff02483045022100a6de9794a287ca35a96a6deff09fef0df173f954c85b9c15b03f02a87c56ae3f02202c4906c969abcfb66028e6a5bbba0f2589154f7583d5c05c3051e06eb098cbb30121035e36e66b0b74a4a7c2d91bd02e5f64db0317e95587341343c56e717afc09bc91abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab00000000",
+      "id": "ec78155c4c85bdaaaf9913817913bf4a61343ec0b508eb1eecbb498eb99dd796"
+    }
+  ]
+}

@@ -76,7 +76,7 @@ each(amounts.reject, (v) => assert.throws(() => units(v.input, v.decimals), unde
 
 await tron.verify(load('tron'), each)
 await solana.verify(load('solana'), each)
-await bitcoin.verify(load('bitcoin'), each)
+for (const coin of ['bitcoin', 'litecoin']) await bitcoin.verify(load(coin), each, coin)
 await ton.verify(load('ton'), each)
 each(load('account-key').vectors, (v) => assert.deepEqual(v.depths, [...(v.address.startsWith('0x') ? v.address : id(v.address)).toLowerCase().slice(2, 9)].map((c) => '0123456789abcdef'.indexOf(c) % 5)))
 console.log(`vectors: ${count} verified independently`)
