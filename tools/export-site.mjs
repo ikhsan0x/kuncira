@@ -36,6 +36,8 @@ try {
 } finally { rmSync(fresh, { recursive: true, force: true }) }
 cpSync(join(web, 'dist/live-test.js'), join(target, 'live-test.js'))
 cpSync(join(web, 'src/tokens.css'), join(target, 'tokens.css'))
+// The licenses of everything inside live-test.js, and of the fonts.
+cpSync(join(web, 'static/licenses.txt'), join(target, 'licenses.txt'))
 if (process.argv.includes('--shots')) {
   run(['vite', 'build', '--logLevel', 'error'])
   run(['playwright', 'test', '--trace', 'off', '--project=phone', '--reporter=dot', 'site-shots'], { KUNCIRA_SHOTS: join(target, 'shots') })
@@ -63,7 +65,7 @@ const data = {
 writeFileSync(join(target, 'kuncira.json'), `${JSON.stringify(data, null, 1)}\n`)
 
 const shots = existsSync(join(target, 'shots')) ? readdirSync(join(target, 'shots')).sort().map((f) => `shots/${f}`) : []
-const source = { commit: git('rev-parse', 'HEAD'), date: git('log', '-1', '--format=%cs'), files: Object.fromEntries(['live-test.js', 'tokens.css', 'kuncira.json', ...shots].map((f) => [f, sha256(join(target, f))])) }
+const source = { commit: git('rev-parse', 'HEAD'), date: git('log', '-1', '--format=%cs'), files: Object.fromEntries(['live-test.js', 'tokens.css', 'licenses.txt', 'kuncira.json', ...shots].map((f) => [f, sha256(join(target, f))])) }
 writeFileSync(join(target, 'source.json'), `${JSON.stringify(source, null, 1)}\n`)
 console.log(`site: ${Object.keys(source.files).length} files from commit ${source.commit.slice(0, 12)}`)
 console.log(`live-test.js ${source.files['live-test.js']}`)
