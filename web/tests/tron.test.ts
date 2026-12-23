@@ -136,6 +136,14 @@ describe('one network', () => {
     expect(await send({ code: 'SERVER_BUSY' })).toBe('Error')
     expect(await send({ Error: 'limit' })).toBe('Error')
   })
+  it('takes the end of a transaction from its bytes, also when a server is ahead of time', async () => {
+    const ahead = Date.now() + 5 * 3_600_000
+    const block = { blockID: vectors.block.hash, block_header: { raw_data: { number: vectors.block.number, timestamp: ahead } } }
+    const { expires, stale } = await node({ '/wallet/getblock': block }).chain.prepare(request)
+    expect(expires).toBe(ahead + 600_000)
+    expect(stale).toBeLessThanOrEqual(Date.now() + 600_000)
+    expect(await node({ '/wallet/getblock': { ...block, block_header: { raw_data: { number: 1, timestamp: ahead * 2 } } } }).chain.outcome(vectors.vectors[0]!.hash, expires)).toEqual({ status: 'pending' })
+  })
   it('follows a transaction, and gives up only long after it expired', async () => {
     const hash = vectors.vectors[0]!.hash
     const look = (answer: object, expires?: number, change = {}) => node({ '/wallet/gettransactioninfobyid': answer, ...change }).chain.outcome(hash, expires)

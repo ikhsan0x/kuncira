@@ -288,7 +288,7 @@ class WalletModel(
     /** Signs, records and broadcasts. The record is saved first, so a lost connection never hides a transfer. Null means the user said no. */
     suspend fun send(holding: Holding, prepared: Prepared, gate: Gate): String? = guarded {
         val (from, index) = addressOn(holding.network) to data.current
-        if (prepared.expires != null && time() > prepared.expires!! - 30_000) throw TransferException(TransferException.Problem.EXPIRED)
+        if (prepared.stale?.let { time() > it - 30_000 } == true) throw TransferException(TransferException.Problem.EXPIRED)
         val signed = vault.open(gate) { phrase -> Keys.sign(phrase, index, from, prepared.unsigned) } ?: return@guarded null
         if (stage != Stage.OPEN || data.current != index) return@guarded null
         // From here on nothing may stop halfway, such as leaving the screen or the automatic lock.

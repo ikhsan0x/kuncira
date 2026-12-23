@@ -22,8 +22,10 @@ export type Prepared = {
   unsigned: string; transfer: Transfer
   /** In the smallest unit of the network's own coin. */
   maxFee: bigint
-  /** Milliseconds. After this time the network refuses the transaction. */
+  /** The network's time in milliseconds, read from the bytes. After it the network refuses the transaction. */
   expires?: number
+  /** This device's time after which the review is too old, so that a wrong clock on either side does no harm. */
+  stale?: number
   /** Why the fee is higher than usual: the recipient's address is new on this network, or never held this token. */
   note?: 'activation' | 'first-token'
 }

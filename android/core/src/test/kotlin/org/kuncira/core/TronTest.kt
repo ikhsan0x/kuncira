@@ -168,6 +168,14 @@ class TronTest {
         assertTrue("makes no sense" in problem { node("/wallet/getblock" to head(5, 1)).prepare() })
     }
 
+    @Test fun takesTheEndOfATransactionFromItsBytes() = runBlocking {
+        val ahead = System.currentTimeMillis() + 5 * 3_600_000
+        val prepared = node("/wallet/getblock" to head(block.str("number").toLong(), ahead)).prepare()
+        assertEquals(ahead + 600_000, prepared.expires)
+        assertTrue(prepared.stale!! <= System.currentTimeMillis() + 600_000)
+        assertEquals(Outcome.Pending, node("/wallet/getblock" to head(1, ahead * 2)).outcome(file.list("vectors")[0].str("hash"), prepared.expires))
+    }
+
     @Test fun knowsARefusalAndFollowsATransaction() = runBlocking {
         suspend fun send(answer: String) = try { node("/wallet/broadcasthex" to answer).broadcast(Signed("00", "")); "sent" } catch (_: RefusedException) { "refused" } catch (_: IOException) { "unsure" }
         assertEquals("sent", send("""{"result":true,"code":"SUCCESS"}"""))

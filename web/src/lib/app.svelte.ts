@@ -209,7 +209,7 @@ class App {
   /** Signs, records and broadcasts. The record is saved first, so a lost connection never hides a transfer. */
   async send(network: Network, holding: Holding, prepared: Prepared): Promise<string> {
     const [from, index] = [this.addressOn(network), this.data.current]
-    if (prepared.expires && Date.now() > prepared.expires - 30_000) throw new TransferError('expired')
+    if (prepared.stale && Date.now() > prepared.stale - 30_000) throw new TransferError('expired')
     const chain = await this.chain(network)
     const signed = await this.#vault.sign(network.family, index, prepared.unsigned)
     const hash = await kindOf(network).verify(prepared.unsigned, signed, from)

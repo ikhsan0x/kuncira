@@ -114,7 +114,7 @@
     <string name="history_key">Etherscan refused your API key.</string>
     <string name="history_limit">The Etherscan limit was reached. Try again later.</string>
     <string name="history_offline">The history of {networks} cannot be read right now.</string>
-    <string name="history_hidden">{n} transfers of unknown tokens are hidden.</string>
+    <string name="history_hidden">{n} transfers of unknown tokens or tiny amounts are hidden.</string>
     <string name="refresh">Refresh</string>
     <string name="receive_on">Receive on {network}</string>
     <string name="only_network">Only for {networks}</string>

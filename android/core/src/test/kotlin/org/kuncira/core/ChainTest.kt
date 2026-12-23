@@ -3,7 +3,9 @@ package org.kuncira.core
 import java.io.File
 import java.math.BigInteger
 import java.net.ServerSocket
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonPrimitive
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -93,7 +95,8 @@ class ChainTest {
             val signed = Keys.sign(phrase, 0, me, prepared.unsigned)
             assertEquals(Outcome.Pending, transfers.outcome(signed.hash))
             transfers.broadcast(signed.text)
-            val done = transfers.outcome(signed.hash) as Outcome.Done
+            // The chain makes the block a moment after it accepted the transaction.
+            val done = withTimeout(10_000) { while (transfers.outcome(signed.hash) == Outcome.Pending) delay(20); transfers.outcome(signed.hash) as Outcome.Done }
             assertTrue(done.success); assertTrue(done.fee <= prepared.maxFee)
             return prepared.transfer to done
         }

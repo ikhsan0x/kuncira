@@ -96,9 +96,9 @@ export function openTron(network: Network, servers: Servers, history?: Servers):
     if (value <= 0n || (isNative ? value + maxFee : maxFee) > native.balance) throw new TransferError('gas')
 
     const unsigned = build(value)
-    const { transfer, owner } = decodeTransaction(unsigned)
+    const { transfer, owner, expiration } = decodeTransaction(unsigned)
     if (owner !== from || transfer.to !== to || transfer.amount !== value || transfer.asset !== holding.asset) throw new Error('The transaction does not match the request')
-    return { unsigned, transfer, maxFee, expires: Date.now() + LIFETIME, note: activation ? 'activation' : had === 0n ? 'first-token' : undefined }
+    return { unsigned, transfer, maxFee, expires: Number(expiration), stale: Date.now() + LIFETIME, note: activation ? 'activation' : had === 0n ? 'first-token' : undefined }
   }
 
   return {
@@ -131,6 +131,7 @@ export function openTron(network: Network, servers: Servers, history?: Servers):
       throw new Error(text)
     },
     async outcome(hash, expires): Promise<Outcome> {
+      // Both clocks must have passed the end that is written in the transaction, because a server could hold it back and lie about the time.
       // Ask for the block first: whatever it holds must then be part of the second answer.
       const head = expires && Date.now() > expires + LIFETIME ? await servers.ask('/wallet/getblock', { detail: false }) : null
       const info = await servers.ask('/wallet/gettransactioninfobyid', { value: hash })

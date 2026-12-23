@@ -130,7 +130,7 @@ internal class TronChain(private val network: Network, private val servers: Serv
         val unsigned = build(sent)
         val tx = TronTransaction.parse(unsigned)
         check(tx.owner == from && tx.transfer == Transfer(to, holding.asset, sent)) { "The transaction does not match the request" }
-        Prepared(unsigned, tx.transfer, maxFee, now + LIFETIME, if (activation) Prepared.Note.ACTIVATION else if (had.await()?.signum() == 0) Prepared.Note.FIRST_TOKEN else null)
+        Prepared(unsigned, tx.transfer, maxFee, tx.expiration, now + LIFETIME, if (activation) Prepared.Note.ACTIVATION else if (had.await()?.signum() == 0) Prepared.Note.FIRST_TOKEN else null)
     }
 
     override suspend fun broadcast(signed: Signed) {
@@ -145,6 +145,7 @@ internal class TronChain(private val network: Network, private val servers: Serv
     }
 
     override suspend fun outcome(hash: String, expires: Long?): Outcome {
+        // Both clocks must have passed the end that is written in the transaction, because a server could hold it back and lie about the time.
         // Ask for the block first: whatever it holds must then be part of the second answer.
         val end = expires?.plus(LIFETIME)?.takeIf { System.currentTimeMillis() > it }
         val head = end?.let { servers.ask("/wallet/getblock", buildJsonObject { put("detail", false) }).child("block_header").child("raw_data").whole("timestamp") }

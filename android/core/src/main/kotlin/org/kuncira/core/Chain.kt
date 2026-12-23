@@ -35,8 +35,10 @@ class Prepared(
     val unsigned: ByteArray, val transfer: Transfer,
     /** In the smallest unit of the network's own coin. */
     val maxFee: BigInteger,
-    /** Milliseconds. After this time the network refuses the transaction. */
+    /** The network's time in milliseconds, read from the bytes. After it the network refuses the transaction. */
     val expires: Long? = null,
+    /** This device's time after which the review is too old, so that a wrong clock on either side does no harm. */
+    val stale: Long? = null,
     val note: Note? = null,
 ) {
     /** Why the fee is higher than usual: the recipient's address is new on this network, or never held this token. */

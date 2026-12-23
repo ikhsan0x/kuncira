@@ -114,7 +114,7 @@
     <string name="history_key">Etherscan menolak API key Anda.</string>
     <string name="history_limit">Batas Etherscan tercapai. Coba lagi nanti.</string>
     <string name="history_offline">Riwayat {networks} tidak bisa dibaca sekarang.</string>
-    <string name="history_hidden">{n} transfer token tidak dikenal disembunyikan.</string>
+    <string name="history_hidden">{n} transfer token tidak dikenal atau bernilai sangat kecil disembunyikan.</string>
     <string name="refresh">Perbarui</string>
     <string name="receive_on">Terima di {network}</string>
     <string name="only_network">Hanya untuk {networks}</string>
