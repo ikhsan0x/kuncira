@@ -26,6 +26,7 @@ The letters are Plus Jakarta Sans ExtraBold as outlines, with the height of the 
 | `symbol.svg`, `symbol-dark.svg` | The symbol alone |
 | `kuncira-mono.svg`, `symbol-mono.svg` | One colour, for print or a stamp |
 | `app-icon.svg` | A square icon for app stores |
+| `parts.json` | The stem, the shaft, the leg, the ring and each letter by themselves, for animations |
 
 ## Use
 

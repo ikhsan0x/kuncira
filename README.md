@@ -31,6 +31,7 @@ The web app installs, opens offline and can be self-hosted. The Android app is n
 | `docs/account-key.md` | How an address becomes the shape of a key |
 | `docs/logo.md` | The geometry of the logo, and how to use it |
 | `docs/self-host.md` | How to run the web app yourself |
+| `docs/live-test.md` | The tests that visitors of the website can run, and how to rebuild their file |
 | `docs/tron-node.md` | How to test with real transfers on a private TRON network |
 | `docs/bitcoin-node.md` | How to test with real transfers on a private Bitcoin, Litecoin, Dogecoin or XRP network |
 | `web/` | The web app: SvelteKit, built as static files |

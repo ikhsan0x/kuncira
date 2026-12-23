@@ -39,6 +39,7 @@ node tools/verify-vectors.mjs
   pnpm exec svelte-check --fail-on-warnings --output human
   pnpm exec vitest run --reporter=dot
   pnpm exec vite build --logLevel error
+  pnpm exec vite build --config vite.live-test.config.ts --logLevel error
 )
 if $online; then
   node tools/check-networks.mjs

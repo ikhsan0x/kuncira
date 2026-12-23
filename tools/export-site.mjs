@@ -1,0 +1,48 @@
+// Writes what the website shows about Kuncira into a folder, so that nothing there is typed by hand:
+//   node tools/export-site.mjs <folder>            the tests to run in the browser, colors, logo, networks and their servers
+//   node tools/export-site.mjs <folder> --shots    also new pictures of the app (needs CHROMIUM_PATH or an installed browser)
+// The commit is written down too, so everything must be committed first.
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { bandEdge, keyBlade } from '../web/src/lib/account-key.ts'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const target = process.argv[2] && resolve(process.argv[2])
+if (!target || target.startsWith('--')) { console.error('Usage: node tools/export-site.mjs <folder> [--shots]'); process.exit(2) }
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+if (git('status', '--porcelain')) { console.error('Commit your changes first: the website names the commit that its files come from.'); process.exit(1) }
+const json = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'))
+const web = join(root, 'web')
+const run = (args, env = {}) => execFileSync('pnpm', ['exec', ...args], { cwd: web, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ...env } })
+mkdirSync(target, { recursive: true })
+
+run(['vite', 'build', '--config', 'vite.live-test.config.ts', '--logLevel', 'error'])
+cpSync(join(web, 'dist/live-test.js'), join(target, 'live-test.js'))
+cpSync(join(web, 'src/tokens.css'), join(target, 'tokens.css'))
+if (process.argv.includes('--shots')) {
+  run(['vite', 'build', '--logLevel', 'error'])
+  run(['playwright', 'test', '--trace', 'off', '--project=phone', '--reporter=dot', 'site-shots'], { KUNCIRA_SHOTS: join(target, 'shots') })
+}
+
+const host = (url) => new URL(url).host
+const { networks } = json('shared/networks.json')
+const data = {
+  logo: json('design/logo/parts.json'),
+  // A drawing for each network, made like the key of an account. See docs/account-key.md.
+  networks: networks.map((n) => ({
+    id: n.id, name: n.name, testnet: n.testnet, family: n.family.replace('-testnet', ''), coins: [n.native.symbol, ...n.tokens.map((t) => t.symbol)],
+    servers: [...new Set([...n.rpc, ...(n.history ?? [])].map(host))], explorer: host(n.explorer.address.replace(/\{.*/, '')), key: keyBlade(`kuncira ${n.id}`),
+  })),
+  edge: { width: 56 * 48, path: bandEdge('kuncira', 48) },
+}
+writeFileSync(join(target, 'kuncira.json'), `${JSON.stringify(data, null, 1)}\n`)
+
+const shots = existsSync(join(target, 'shots')) ? readdirSync(join(target, 'shots')).sort().map((f) => `shots/${f}`) : []
+const hash = (path) => createHash('sha256').update(readFileSync(join(target, path))).digest('hex')
+const source = { commit: git('rev-parse', 'HEAD'), date: git('log', '-1', '--format=%cs'), files: Object.fromEntries(['live-test.js', 'tokens.css', 'kuncira.json', ...shots].map((f) => [f, hash(f)])) }
+writeFileSync(join(target, 'source.json'), `${JSON.stringify(source, null, 1)}\n`)
+console.log(`site: ${Object.keys(source.files).length} files from commit ${source.commit.slice(0, 12)}`)
+console.log(`live-test.js ${source.files['live-test.js']}`)

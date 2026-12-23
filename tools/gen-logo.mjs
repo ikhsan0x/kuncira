@@ -80,6 +80,8 @@ const files = {
   'design/logo/app-icon.svg': tile(0, 5.4),
   'web/static/icon.svg': tile(116, 6),
   'web/src/lib/ui/logo.ts': `// ${note}\nexport const LOGO = {\n  width: ${right + 3},\n  symbol: '${symbol}',\n  letters: '${word}',\n}\n`,
+  // The parts by themselves, for the animation on the website.
+  'design/logo/parts.json': `${JSON.stringify({ note, width: right + 3, symbol, ring: RING, parts: Object.fromEntries(Object.entries(PARTS).map(([k, v]) => [k, polygon(v)])), letters: letters.map((l) => l.path) }, null, 1)}\n`,
   'android/app/src/main/res/drawable/ic_logo.xml': vector(light.key),
   'android/app/src/main/res/drawable/ic_logo_mono.xml': vector('#FFFFFF'),
   'android/app/src/main/kotlin/org/kuncira/wallet/ui/LogoShape.kt': `// ${note}
