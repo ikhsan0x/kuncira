@@ -37,8 +37,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.kuncira.core.Address
-import org.kuncira.core.Etherscan
-import org.kuncira.core.Keys
+import org.kuncira.core.evm.Etherscan
 import org.kuncira.core.Networks
 import org.kuncira.core.Phrase
 import org.kuncira.wallet.ui.App
@@ -132,7 +131,7 @@ abstract class AppTest {
 
     protected fun opened(fund: (Address) -> Unit = {}): Address {
         vault.phrase = Phrase.create(12)
-        val address = Keys.addresses(vault.phrase!!, 1).single()
+        val address = evmAddress(vault.phrase!!)
         fund(address)
         launch()
         until("open") { model.stage == Stage.OPEN && !model.loading }

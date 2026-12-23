@@ -45,7 +45,7 @@ import org.kuncira.core.Direction
 import org.kuncira.core.HistoryProblem
 import org.kuncira.core.Networks
 import org.kuncira.core.Status
-import org.kuncira.core.addressOrNull
+import org.kuncira.core.check
 import org.kuncira.wallet.R
 import org.kuncira.wallet.WalletModel
 
@@ -103,7 +103,7 @@ fun Coin(model: WalletModel, id: String, go: (Screen) -> Unit, onBack: () -> Uni
             { Action(say(R.string.send), { go(Screen.Send(h.id)) }, it, icon = Icon.SEND, enabled = h.balance.signum() > 0 && model.online) },
             { Action(say(R.string.receive), { go(Screen.Receive) }, it, Look.LINE, Icon.RECV) },
         )
-        h.token?.let { Card(gap = 10.dp) { Say(say(R.string.contract), style = Type.label, color = colors.textMuted); FullAddress(it.contract) } }
+        h.token?.let { Card(gap = 10.dp) { Say(say(R.string.contract), style = Type.label, color = colors.textMuted); h.network.check(it.address).orNull?.let { a -> FullAddress(a) } } }
         Column {
             Say(say(R.string.history), Modifier.semantics { heading() }, Type.section)
             if (items.isEmpty()) Say(say(R.string.no_history), Modifier.padding(vertical = 14.dp), color = colors.textMuted)
@@ -143,7 +143,7 @@ fun TransactionPage(model: WalletModel, key: String, onHome: () -> Unit) {
     val context = LocalContext.current
     val item = model.history.find { it.key == key } ?: return Page(say(R.string.not_found), onHome) { }
     val network = Networks.byId(item.networkId) ?: return
-    val other: Address = addressOrNull(item.other) ?: return
+    val other: Address = network.check(item.other).orNull ?: return
     val bad = item.status == Status.FAILED
     val pending = item.status == Status.PENDING
     StatusBar(onBand = !bad)
@@ -161,7 +161,7 @@ fun TransactionPage(model: WalletModel, key: String, onHome: () -> Unit) {
                     Fact(say(if (item.direction == Direction.IN) R.string.from else R.string.to), model.nameOf(other) ?: other.short)
                     Fact(say(R.string.network), network.name)
                     Fact(say(R.string.time), showMoment(item.time))
-                    item.fee?.let { Fact(say(R.string.fee), "${Amount.exact(BigInteger(it), 18, separators)} ${network.native.symbol}") }
+                    item.fee?.let { Fact(say(R.string.fee), "${Amount.exact(BigInteger(it), network.native.decimals, separators)} ${network.native.symbol}") }
                     Fact(say(R.string.tx_hash), item.hash.take(6) + "…" + item.hash.takeLast(4), last = true)
                 }
                 Card { FullAddress(other) }

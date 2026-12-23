@@ -18,12 +18,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.Test
+import org.kuncira.core.evm.Abi
+import org.kuncira.core.evm.Balances
+import org.kuncira.core.evm.Bytes
+import org.kuncira.core.evm.Erc20
+import org.kuncira.core.evm.Rpc
+import org.kuncira.core.evm.Transaction
+import org.kuncira.core.evm.Transfers
+import org.kuncira.core.evm.evmAddress
 
 /** Real transfers on a local chain. Skipped when the anvil program from the web app's packages is not installed. */
 class ChainTest {
     companion object {
         private val base = Networks.byId("base")!!
         private val usdc = base.tokens.first()
+        private val contract = evmAddress(usdc.address)
         private val ETH: BigInteger = BigInteger.TEN.pow(18)
         private var process: Process? = null
         private lateinit var url: String
@@ -47,7 +56,7 @@ class ChainTest {
             rpc = Rpc(base, url)
             repeat(100) { if (runCatching { set("eth_chainId") }.isSuccess) return@repeat else Thread.sleep(50) }
             val fixtures = File(System.getProperty("kuncira.shared"), "../web/e2e/fixtures")
-            set("anvil_setCode", Networks.multicall.text, File(fixtures, "multicall3.hex").readText().trim())
+            set("anvil_setCode", Networks.multicall, File(fixtures, "multicall3.hex").readText().trim())
             set("anvil_setCode", usdc.address, File(fixtures, "weth9.hex").readText().trim())
             for ((i, v) in listOf(text("USD Coin"), text("USDC"), word(BigInteger.valueOf(6))).withIndex()) set("anvil_setStorageAt", usdc.address, word(BigInteger.valueOf(i.toLong())), v)
             set("anvil_setCode", base.l1FeeOracle!!, "0x7f${word(BigInteger.valueOf(2_000_000_000)).drop(2)}60005260206000f3")
@@ -58,10 +67,11 @@ class ChainTest {
     }
 
     private fun wallet() = Phrase.create(12)
+    private fun evm(phrase: List<String>) = Keys.addresses(phrase, 1).single().getValue(Family.EVM)
     private fun <T> chain(block: suspend () -> T): T = runBlocking { block() }
 
     @Test fun readsBalancesAndPrices() = chain {
-        val owner = Keys.addresses(wallet(), 1).single()
+        val owner = evm(wallet())
         fund(owner, ETH, 412_500_000)
         val (eth, coins) = Balances(rpc).read(owner, emptyList())
         assertEquals(ETH, eth.balance)
@@ -73,17 +83,17 @@ class ChainTest {
 
     @Test fun sendsCoinsTokensAndEverything() = chain {
         val phrase = wallet()
-        val me = Keys.addresses(phrase, 1).single()
-        val friend = Keys.addresses(wallet(), 1).single()
+        val me = evm(phrase)
+        val friend = evm(wallet())
         fund(me, ETH, 25_000_000)
         val transfers = Transfers(rpc)
         suspend fun send(token: Boolean, amount: BigInteger?): Pair<Transfer, Outcome.Done> {
             val all = Balances(rpc).read(me, emptyList())
             val prepared = transfers.prepare(me, friend, all[if (token) 1 else 0], all[0], amount)
-            val signed = Keys.use(phrase, 0) { it.signTransaction(prepared.unsigned) }
-            assertEquals(Outcome.Pending, transfers.outcome(transactionHash(signed)))
-            transfers.broadcast(signed)
-            val done = transfers.outcome(transactionHash(signed)) as Outcome.Done
+            val signed = Keys.sign(phrase, 0, me, prepared.unsigned)
+            assertEquals(Outcome.Pending, transfers.outcome(signed.hash))
+            transfers.broadcast(signed.text)
+            val done = transfers.outcome(signed.hash) as Outcome.Done
             assertTrue(done.success); assertTrue(done.fee <= prepared.maxFee)
             return prepared.transfer to done
         }
@@ -97,15 +107,15 @@ class ChainTest {
     }
 
     @Test fun explainsWhyATransferCannotWork() = chain {
-        val me = Keys.addresses(wallet(), 1).single()
-        val friend = Keys.addresses(wallet(), 1).single()
+        val me = evm(wallet())
+        val friend = evm(wallet())
         suspend fun problem(token: Boolean, amount: BigInteger?, to: Address = friend): TransferException.Problem {
             val all = Balances(rpc).read(me, emptyList())
             return runCatching { Transfers(rpc).prepare(me, to, all[if (token) 1 else 0], all[0], amount) }.exceptionOrNull().let { (it as TransferException).problem }
         }
         fund(me, BigInteger.ZERO, 5_000_000)
         assertEquals(TransferException.Problem.GAS, problem(true, null))
-        assertEquals(TransferException.Problem.TOKEN_CONTRACT, problem(true, null, usdc.contract))
+        assertEquals(TransferException.Problem.TOKEN_CONTRACT, problem(true, null, contract))
         assertEquals(TransferException.Problem.BALANCE, problem(true, BigInteger.valueOf(5_000_001)))
         assertEquals(TransferException.Problem.AMOUNT, problem(true, BigInteger.ZERO))
         fund(me, ETH, 5_000_000)
@@ -117,18 +127,19 @@ class ChainTest {
     }
 
     @Test fun looksUpTokens() = chain {
-        assertEquals(Balances.Warning.KNOWN, Balances(rpc).lookup(usdc.contract)!!.warning)
-        assertNull(Balances(rpc).lookup(Keys.addresses(wallet(), 1).single()))
-        val fake = addressOrNull("0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed")!!
+        assertEquals(FoundToken.Warning.KNOWN, Balances(rpc).lookup(contract)!!.warning)
+        assertNull(Balances(rpc).lookup(evm(wallet())))
+        val fake = evmAddress("0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed")
         set("anvil_setCode", fake.text, File(System.getProperty("kuncira.shared"), "../web/e2e/fixtures/weth9.hex").readText().trim())
         for ((i, v) in listOf(text("Free\u202EMoney"), text("USD₮"), word(BigInteger.valueOf(6))).withIndex()) set("anvil_setStorageAt", fake.text, word(BigInteger.valueOf(i.toLong())), v)
         val found = Balances(rpc).lookup(fake)!!
-        assertEquals(Balances.Warning.IMPOSTOR, found.warning)
+        assertEquals(FoundToken.Warning.IMPOSTOR, found.warning)
         assertEquals("FreeMoney", found.token.name)
     }
 
     @Test fun doesNotTrustServers() = chain {
-        val me = Keys.addresses(wallet(), 1).single()
+        val phrase = wallet()
+        val me = evm(phrase)
         var answer: (String) -> String? = { null }
         val server = MockWebServer().apply {
             dispatcher = object : Dispatcher() {
@@ -142,7 +153,7 @@ class ChainTest {
         val bad = Rpc(base, server.url("/").toString())
         fun result(value: String) = """{"jsonrpc":"2.0","id":1,"result":$value}"""
         answer = { if ("eth_chainId" in it) result("\"0x1\"") else null }
-        assertTrue(runCatching { Balances(bad).read(me, emptyList()) }.exceptionOrNull() is WrongChainException)
+        assertTrue(runCatching { Balances(bad).read(me, emptyList()) }.exceptionOrNull() is WrongNetworkException)
         for (nonsense in listOf("\"0x\"", "\"0x20\"", "null", "7", "\"0x${"ff".repeat(200)}\"")) {
             answer = { if ("eth_call" in it) result(nonsense) else null }
             assertTrue(nonsense, runCatching { Balances(bad).read(me, emptyList()) }.exceptionOrNull() is java.io.IOException)
@@ -150,13 +161,14 @@ class ChainTest {
         fund(me, ETH)
         answer = { if ("eth_estimateGas" in it) result("\"0x895440\"") else null }
         val all = Balances(bad).read(me, emptyList())
-        assertEquals(TransferException.Problem.REJECTED, runCatching { Transfers(bad).prepare(me, usdc.contract, all[0], all[0], BigInteger.ONE) }.exceptionOrNull().let { (it as TransferException).problem })
+        assertEquals(TransferException.Problem.REJECTED, runCatching { Transfers(bad).prepare(me, contract, all[0], all[0], BigInteger.ONE) }.exceptionOrNull().let { (it as TransferException).problem })
         // A server that refuses for its own reasons is skipped, but a refused transaction is final.
         answer = { if ("eth_chainId" in it) null else """{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"Archive requests require a personal token"}}""" }
         val both = Rpc(base.copy(rpc = listOf(server.url("/").toString(), url)))
         assertEquals(ETH, Balances(both).read(me, emptyList()).first().balance)
-        val spent = Keys.use(wallet(), 0) { it.signTransaction(Transaction(8453, 0, BigInteger.ONE, ETH, BigInteger.valueOf(21_000), me, BigInteger.ONE).unsigned()) }
-        assertTrue(runCatching { Transfers(both).broadcast(spent) }.exceptionOrNull() is RpcException)
+        val poor = wallet()
+        val spent = evm(poor).let { Keys.sign(poor, 0, it, Transaction(8453, 0, BigInteger.ONE, ETH, BigInteger.valueOf(21_000), me, BigInteger.ONE).unsigned()) }
+        assertTrue(runCatching { Transfers(both).broadcast(spent.text) }.exceptionOrNull() is RefusedException)
         server.close()
     }
 
@@ -167,12 +179,13 @@ class ChainTest {
     }
 
     @Test fun refusesToSignAnythingButATransfer() {
-        val approve = "0x095ea7b3".hexToBytes() + Abi.word(usdc.contract) + BigInteger.TEN.toWord()
-        val tx = Transaction(8453, 0, BigInteger.ONE, BigInteger.ONE, BigInteger.valueOf(60_000), usdc.contract, BigInteger.ZERO, Bytes(approve))
-        Keys.use(wallet(), 0) { key ->
-            assertThrows(IllegalArgumentException::class.java) { key.signTransaction(tx.unsigned()) }
-            assertThrows(IllegalArgumentException::class.java) { key.signTransaction(tx.copy(data = Erc20.transfer(usdc.contract, BigInteger.ONE), value = BigInteger.ONE).unsigned()) }
-        }
+        val approve = "0x095ea7b3".hexToBytes() + Abi.word(contract) + BigInteger.TEN.toWord()
+        val tx = Transaction(8453, 0, BigInteger.ONE, BigInteger.ONE, BigInteger.valueOf(60_000), contract, BigInteger.ZERO, Bytes(approve))
+        val phrase = wallet()
+        assertThrows(IllegalArgumentException::class.java) { Keys.sign(phrase, 0, evm(phrase), tx.unsigned()) }
+        assertThrows(IllegalArgumentException::class.java) { Keys.sign(phrase, 0, evm(phrase), tx.copy(data = Erc20.transfer(contract, BigInteger.ONE), value = BigInteger.ONE).unsigned()) }
+        // The address on the screen must be the one that signs.
+        assertThrows(IllegalStateException::class.java) { Keys.sign(phrase, 1, evm(phrase), tx.copy(data = Bytes.EMPTY).unsigned()) }
         assertFalse(Transaction.parse(tx.unsigned()).data == Bytes.EMPTY)
     }
 }

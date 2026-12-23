@@ -1,49 +1,24 @@
 package org.kuncira.core
 
-import fr.acinq.bitcoin.DeterministicWallet
-import fr.acinq.bitcoin.KeyPath
 import fr.acinq.bitcoin.MnemonicCode
-import fr.acinq.secp256k1.Secp256k1
 
-class Signature(val r: ByteArray, val s: ByteArray, val yParity: Int)
+/** The addresses of one account, one for each family of networks. */
+typealias AccountAddresses = Map<Family, Address>
 
-/** A private key in memory. Call [close] as soon as it has done its work. */
-class AccountKey internal constructor(private val secret: ByteArray) : AutoCloseable {
-    val address: Address = Address.of(keccak256(Secp256k1.pubkeyCreate(secret).copyOfRange(1, 65)).copyOfRange(12, 32))
-
-    /** Deterministic (RFC 6979), with a low s. The library is libsecp256k1, the one Bitcoin and Ethereum nodes use. */
-    fun sign(hash: ByteArray): Signature {
-        require(hash.size == 32)
-        val signature = Secp256k1.sign(hash, secret)
-        val expected = Secp256k1.pubkeyCreate(secret)
-        val parity = (0..1).first { Secp256k1.ecdsaRecover(signature, hash, it).contentEquals(expected) }
-        return Signature(signature.copyOfRange(0, 32), signature.copyOfRange(32, 64), parity)
-    }
-
-    internal fun export(): ByteArray = secret.copyOf()
-    override fun close() = secret.fill(0)
-}
-
-/** Finds the addresses of all accounts, and can do nothing else. It holds no private key. */
-class AccountWatch internal constructor(private val parent: DeterministicWallet.ExtendedPublicKey) {
-    fun address(index: Int): Address = Address.of(keccak256(parent.derivePublicKey(index.toLong()).publicKey.toUncompressedBin().copyOfRange(1, 65)).copyOfRange(12, 32))
-}
-
+/** Turns the seed phrase into addresses and signatures. Nothing secret stays in memory after a call. */
 object Keys {
-    private val accounts = KeyPath("m/44'/60'/0'/0")
+    /** No wallet has more accounts. All addresses are found at once, so that adding an account needs no seed phrase. */
+    const val MAX_ACCOUNTS = 50
 
-    fun <T> use(phrase: List<String>, index: Int, block: (AccountKey) -> T): T = root(phrase).let { node ->
-        AccountKey(node.derivePrivateKey(index.toLong()).privateKey.value.toByteArray()).use(block)
+    fun addresses(phrase: List<String>, count: Int = MAX_ACCOUNTS): List<AccountAddresses> = seed(phrase) { seed ->
+        val all = Family.entries.associateWith { it.kind.addresses(seed, count) }
+        List(count) { i -> all.mapValues { (_, list) -> list[i] } }
     }
 
-    fun addresses(phrase: List<String>, count: Int): List<Address> = root(phrase).let { node ->
-        List(count) { i -> AccountKey(node.derivePrivateKey(i.toLong()).privateKey.value.toByteArray()).use { it.address } }
-    }
+    fun sign(phrase: List<String>, account: Int, from: Address, unsigned: ByteArray): Signed = seed(phrase) { from.family.kind.sign(it, account, from, unsigned) }
 
-    fun watch(phrase: List<String>): AccountWatch = AccountWatch(root(phrase).extendedPublicKey)
-
-    private fun root(phrase: List<String>): DeterministicWallet.ExtendedPrivateKey {
+    private fun <T> seed(phrase: List<String>, use: (ByteArray) -> T): T {
         val seed = MnemonicCode.toSeed(phrase, "")
-        try { return DeterministicWallet.generate(seed).derivePrivateKey(accounts) } finally { seed.fill(0) }
+        try { return use(seed) } finally { seed.fill(0) }
     }
 }

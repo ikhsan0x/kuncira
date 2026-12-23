@@ -9,10 +9,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import org.kuncira.core.evm.Etherscan
+import org.kuncira.core.evm.evmAddress
 
 class HistoryTest {
     private val eth = Networks.byId("ethereum")!!
-    private val me = addressOrNull("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266")!!
+    private val me = evmAddress("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266")
     private val other = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8"
     private fun hash(n: Int) = "0x" + n.toString(16).padStart(64, '0')
     private fun row(vararg change: Pair<String, String>) = JsonObject((mapOf("hash" to hash(1), "from" to other, "to" to me.text.lowercase(), "value" to "200000000000000000", "timeStamp" to "1766000000", "isError" to "0", "input" to "0x") + change).mapValues { JsonPrimitive(it.value) })
@@ -42,20 +44,20 @@ class HistoryTest {
 
     @Test fun mergesLocalAndFetchedOnce() {
         val local = HistoryItem(hash(9), "ethereum", Direction.OUT, other, Holding.NATIVE, "ETH", 18, "1", 5, Status.PENDING)
-        assertEquals(listOf(hash(8) to Status.PENDING, hash(9) to Status.SUCCESS), Etherscan.merge(listOf(local), listOf(local.copy(status = Status.SUCCESS, time = 6), local.copy(hash = hash(8), time = 9))).map { it.hash to it.status })
+        assertEquals(listOf(hash(8) to Status.PENDING, hash(9) to Status.SUCCESS), mergeHistory(listOf(local), listOf(local.copy(status = Status.SUCCESS, time = 6), local.copy(hash = hash(8), time = 9))).map { it.hash to it.status })
     }
 
     /** Reads the real networks. Runs only with KUNCIRA_LIVE=1, as in scripts/check.sh --online. */
     @Test fun liveNetworks() = runBlocking {
         assumeTrue(System.getProperty("kuncira.live") == "1")
-        val owner = addressOrNull("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045")!!
+        val owner = evmAddress("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045")
         for (network in Networks.all) {
-            val rpc = Rpc(network)
-            val holdings = Balances(rpc).read(owner, emptyList())
+            val chain = network.open()
+            val holdings = chain.holdings(owner, emptyList())
             assertEquals(network.name, network.tokens.size + 1, holdings.size)
             if (!network.testnet) for (h in holdings) assertEquals("${network.name} ${h.symbol} has a price", true, h.price != null)
-            assertEquals(Outcome.Pending, Transfers(rpc).outcome("0x" + "12".repeat(32)))
-            assertEquals(Balances.Warning.KNOWN, Balances(rpc).lookup(network.tokens.first().contract)!!.warning)
+            assertEquals(Outcome.Pending, chain.outcome("0x" + "12".repeat(32)))
+            assertEquals(FoundToken.Warning.KNOWN, chain.lookup(network.check(network.tokens.first().address).orNull!!)!!.warning)
         }
     }
 }

@@ -7,9 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -48,11 +48,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.kuncira.core.Address
 import org.kuncira.core.AddressCheck
-import org.kuncira.core.Balances
+import org.kuncira.core.FoundToken
 import org.kuncira.core.Network
 import org.kuncira.core.Networks
-import org.kuncira.core.WrongChainException
-import org.kuncira.core.checkAddress
+import org.kuncira.core.WrongNetworkException
+import org.kuncira.core.check
 import org.kuncira.core.checkRpcUrl
 import org.kuncira.wallet.BuildConfig
 import org.kuncira.wallet.Gates
@@ -86,6 +86,7 @@ fun SettingsPage(model: WalletModel, go: (Screen) -> Unit) {
         }
         Column {
             Say(say(R.string.data), Modifier.semantics { heading() }, Type.group, colors.link)
+            Option(Icon.WALLET, say(R.string.networks), say(R.string.networks_on, "n" to model.networks.size, "total" to model.available.size), { go(Screen.Shown) })
             Option(Icon.LINK, say(R.string.rpc), if (changed > 0) say(R.string.rpc_custom, "n" to changed) else say(R.string.rpc_sub), { go(Screen.Servers) })
             Option(Icon.REFRESH, say(R.string.full_history), if (model.data.etherscanKey.isEmpty()) say(R.string.off) else "Etherscan", { go(Screen.FullHistory) })
             Option(Icon.ALERT, say(R.string.testnets), say(R.string.testnets_sub), null, checked = model.data.testnets, onCheck = model::setTestnets)
@@ -126,6 +127,21 @@ fun SeedPage(model: WalletModel, gates: Gates, onBack: () -> Unit) {
     }
 }
 
+/** Which networks the wallet shows. */
+@Composable
+fun Shown(model: WalletModel, onBack: () -> Unit) = Page(say(R.string.networks), onBack) {
+    Say(say(R.string.networks_text), color = colors.textMuted)
+    Column {
+        for (n in model.available) {
+            val on = n in model.networks
+            Row(
+                Modifier.fillMaxWidth().toggleable(on, enabled = !on || model.networks.size > 1, role = Role.Switch) { model.showNetwork(n, it) }.heightIn(min = 64.dp),
+                Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+            ) { CoinBadge(n.name, 36.dp); Say(n.name, Modifier.weight(1f), Type.strong); Switch(on, null, enabled = !on || model.networks.size > 1) }
+        }
+    }
+}
+
 @Composable
 fun Servers(model: WalletModel, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -138,7 +154,7 @@ fun Servers(model: WalletModel, onBack: () -> Unit) {
         if (url == null) { notes[network.id] = false to context.say(R.string.rpc_bad_android); return }
         busy = network.id
         scope.launch {
-            notes[network.id] = try { model.setRpc(network, url); true to context.say(R.string.rpc_saved, "network" to network.name) } catch (e: CancellationException) { throw e } catch (_: WrongChainException) { false to context.say(R.string.rpc_wrong, "network" to network.name) } catch (_: Exception) { false to context.say(R.string.rpc_down_android) }
+            notes[network.id] = try { model.setRpc(network, url); true to context.say(R.string.rpc_saved, "network" to network.name) } catch (e: CancellationException) { throw e } catch (_: WrongNetworkException) { false to context.say(R.string.rpc_wrong, "network" to network.name) } catch (_: Exception) { false to context.say(R.string.rpc_down_android) }
             busy = null
         }
     }
@@ -175,19 +191,19 @@ fun FullHistory(model: WalletModel, onBack: () -> Unit, onSaved: () -> Unit) {
 }
 
 @Composable
-fun AddToken(model: WalletModel, scanned: Address?, onScan: () -> Unit, onBack: () -> Unit) {
+fun AddToken(model: WalletModel, scanned: Address?, onScan: (Network) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var network by remember { mutableStateOf(model.networks.first()) }
     var text by remember { mutableStateOf(scanned?.text.orEmpty()) }
-    var found by remember { mutableStateOf<Balances.Found?>(null) }
+    var found by remember { mutableStateOf<FoundToken?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val check = checkAddress(text)
+    val check = network.check(text)
     val problem = (check as? AddressCheck.Invalid)?.takeIf { text.length > 20 }?.let { problemText(it) } ?: error
     fun reset() { found = null; error = null }
     fun find() {
-        val address = (check as? AddressCheck.Valid)?.address ?: return
+        val address = check.orNull ?: return
         busy = true
         reset()
         scope.launch {
@@ -196,7 +212,7 @@ fun AddToken(model: WalletModel, scanned: Address?, onScan: () -> Unit, onBack: 
         }
     }
     val token = found?.token
-    val known = token != null && (found?.warning == Balances.Warning.KNOWN || model.customTokens(network).any { it.address == token.address })
+    val known = token != null && (found?.warning == FoundToken.Warning.KNOWN || model.customTokens(network).any { it.address == token.address })
     Page(say(R.string.add_token), onBack, {
         if (token == null) Action(say(if (busy) R.string.working else R.string.token_find), ::find, Modifier.fillMaxWidth(), enabled = !busy && check is AddressCheck.Valid)
         else if (!known) Action(say(R.string.token_add, "symbol" to token.symbol), { model.addToken(network, token); onBack() }, Modifier.fillMaxWidth())
@@ -205,13 +221,13 @@ fun AddToken(model: WalletModel, scanned: Address?, onScan: () -> Unit, onBack: 
             Say(say(R.string.network), style = Type.label)
             for (pair in model.networks.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (n in pair) Chip(n.name, n == network, Modifier.weight(1f)) { network = n; reset() }; repeat(3 - pair.size) { Box(Modifier.weight(1f)) } }
         }
-        Column { Field(text, { text = it.filterNot(Char::isWhitespace); reset() }, say(R.string.contract), bad = problem != null, mono = true, wrap = true, keyboard = AddressKeyboard) { RoundAction(Icon.SCAN, say(R.string.scan), onScan, colors.link) }; problem?.let { Hint(it, bad = true) } }
+        Column { Field(text, { text = it.filterNot(Char::isWhitespace); reset() }, say(R.string.contract), bad = problem != null, mono = true, wrap = true, keyboard = AddressKeyboard) { RoundAction(Icon.SCAN, say(R.string.scan), { onScan(network) }, colors.link) }; problem?.let { Hint(it, bad = true) } }
         if (token != null) {
             Card {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { CoinBadge(token.symbol, 44.dp); Column { Say(token.name, Modifier.semantics { heading() }, Type.strong); Say(say(R.string.token_decimals, "symbol" to token.symbol, "n" to token.decimals), style = Type.small, color = colors.textMuted) } }
-                FullAddress(token.contract)
+                network.check(token.address).orNull?.let { FullAddress(it) }
             }
-            if (known) Note(say(R.string.token_known), icon = Icon.CHECK) else Note(say(if (found?.warning == Balances.Warning.IMPOSTOR) R.string.token_impostor else R.string.token_warn), bad = true)
+            if (known) Note(say(R.string.token_known), icon = Icon.CHECK) else Note(say(if (found?.warning == FoundToken.Warning.IMPOSTOR) R.string.token_impostor else R.string.token_warn), bad = true)
         }
     }
 }

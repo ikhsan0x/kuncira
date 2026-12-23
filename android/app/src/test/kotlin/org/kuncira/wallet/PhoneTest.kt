@@ -14,9 +14,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kuncira.core.AddressCheck
-import org.kuncira.core.Keys
 import org.kuncira.core.Phrase
-import org.kuncira.core.addressFromScan
+import org.kuncira.core.Networks
+import org.kuncira.core.scan
 import org.kuncira.wallet.ui.QrReader
 import org.kuncira.wallet.ui.qrRows
 import org.robolectric.RobolectricTestRunner
@@ -49,7 +49,7 @@ class PhoneTest {
     }
 
     @Test fun readsACodeFromACameraPicture() {
-        val address = Keys.addresses(Phrase.create(12), 1).single()
+        val address = evmAddress(Phrase.create(12))
         val rows = qrRows("ethereum:${address.text}@8453")
         val (width, height, stride) = Triple(1280, 720, 1344)
         val scale = 11
@@ -57,7 +57,7 @@ class PhoneTest {
         val picture = ByteArray(stride * height) { i -> (150 + (i % stride) / 40).toByte() }
         for ((y, row) in rows.withIndex()) for ((x, on) in row.withIndex()) if (on) for (dy in 0 until scale) for (dx in 0 until scale) picture[(120 + y * scale + dy) * stride + 400 + x * scale + dx] = 60
         val text = QrReader.read(picture, stride, width, height)!!
-        assertEquals(address, (addressFromScan(text) as AddressCheck.Valid).address)
+        assertEquals(address, (Networks.all.first().scan(text) as AddressCheck.Valid).address)
         assertNull(QrReader.read(ByteArray(stride * height) { 90 }, stride, width, height))
         assertEquals(text, QrReader.read(picture, stride, width, height)) // still works after a picture without a code
     }

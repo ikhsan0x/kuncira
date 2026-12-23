@@ -57,7 +57,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import org.kuncira.core.Address
 import org.kuncira.core.AddressCheck
-import org.kuncira.core.addressFromScan
+import org.kuncira.core.Network
+import org.kuncira.core.scan
 import org.kuncira.wallet.R
 
 /** Reads QR codes from the brightness of a camera picture. Nothing is saved or sent. */
@@ -79,7 +80,7 @@ object QrReader {
 private val ink = Color(0xFFF2F7F4)
 
 @Composable
-fun Scan(onBack: () -> Unit, onFound: (Address) -> Unit) {
+fun Scan(network: Network, onBack: () -> Unit, onFound: (Address) -> Unit) {
     StatusBar(onBand = true)
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
@@ -88,7 +89,7 @@ fun Scan(onBack: () -> Unit, onFound: (Address) -> Unit) {
     var broken by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it; asked = true }
     LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.CAMERA) }
-    fun found(text: String) { when (val check = addressFromScan(text)) { is AddressCheck.Valid -> onFound(check.address); is AddressCheck.Invalid -> other = true } }
+    fun found(text: String) { when (val check = network.scan(text)) { is AddressCheck.Valid -> onFound(check.address); is AddressCheck.Invalid -> other = true } }
     Column(Modifier.fillMaxSize().background(Color(0xFF0B1210)).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.padding(4.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) { RoundAction(Icon.BACK, say(R.string.back), onBack, ink); Say(say(R.string.scan_title), Modifier.padding(start = 4.dp).semantics { heading() }, Type.bar, ink) }
         Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), Alignment.Center) {

@@ -19,10 +19,16 @@ import org.kuncira.core.Address
 import org.kuncira.core.Http
 import org.kuncira.core.Network
 import org.kuncira.core.Networks
-import org.kuncira.core.Rpc
+import org.kuncira.core.evm.Rpc
+import org.kuncira.core.open
+import org.kuncira.core.Chain
+import org.kuncira.core.Family
+import org.kuncira.core.Keys
 import org.kuncira.core.hexToBytes
 import org.kuncira.core.keccak256
 import org.kuncira.core.toHex
+
+fun evmAddress(phrase: List<String>, account: Int = 0): Address = Keys.addresses(phrase, account + 1)[account].getValue(Family.EVM)
 
 /** One local chain per network, with stand-ins for the contracts the wallet reads, as in web/e2e/chains.ts. */
 object Chains {
@@ -57,7 +63,7 @@ object Chains {
     val ready: Unit by lazy {
         for (n in Networks.all) {
             for (i in 0..100) try { set(n.id, "eth_chainId"); break } catch (e: IOException) { if (i == 100) throw e; Thread.sleep(50) }
-            set(n.id, "anvil_setCode", Networks.multicall.text, code("multicall3"))
+            set(n.id, "anvil_setCode", Networks.multicall, code("multicall3"))
             set(n.id, "evm_mine")
             n.l1FeeOracle?.let { set(n.id, "anvil_setCode", it, "0x7f${word(2_000_000_000).drop(2)}60005260206000f3") }
             for (t in n.tokens) placeToken(n.id, t.address, t.symbol, t.name, t.decimals)
@@ -87,6 +93,6 @@ object Chains {
             if (hideReceipts && "eth_getTransactionReceipt" in body) return@addInterceptor chain.answer("""{"jsonrpc":"2.0","id":1,"result":null}""")
             chain.proceed(chain.request().newBuilder().url("http://127.0.0.1:${ports[id]}".toHttpUrl()).build())
         }.build())
-        fun connect(network: Network, custom: String?) = Rpc(network, custom, http)
+        fun connect(network: Network, custom: String?): Chain = network.open(custom, http)
     }
 }

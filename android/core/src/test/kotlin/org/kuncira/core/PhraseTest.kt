@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.kuncira.core.evm.evmAddress
 
 class PhraseTest {
     @Test fun makesValidDifferentPhrases() {
@@ -45,9 +46,10 @@ class PhraseTest {
     }
 
     @Test fun readsAddressesFromQrCodes() {
+        val eth = Networks.byId("ethereum")!!
         val a = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed"
-        for (text in listOf(a, " $a\n", "ethereum:$a", "ethereum:$a@8453?value=1e18", "ethereum:pay-$a/transfer")) assertEquals(AddressCheck.Valid(addressOrNull(a)!!), addressFromScan(text))
-        assertEquals(AddressCheck.Invalid(AddressCheck.Problem.PREFIX), addressFromScan("bitcoin:bc1qxyz"))
-        assertEquals(a, addressOrNull(a)!!.groups.joinToString(""))
+        for (text in listOf(a, " $a\n", "ethereum:$a", "ethereum:$a@8453?value=1e18", "ethereum:pay-$a/transfer")) assertEquals(AddressCheck.Valid(evmAddress(a)), eth.scan(text))
+        assertEquals(AddressCheck.Invalid(AddressCheck.Problem.PREFIX), eth.scan("bitcoin:bc1qxyz"))
+        assertEquals(a, evmAddress(a).groups.joinToString(""))
     }
 }

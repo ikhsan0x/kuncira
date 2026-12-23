@@ -51,7 +51,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.launch
 import org.kuncira.core.EntropyException
 import org.kuncira.core.Phrase
-import org.kuncira.core.addressOrNull
+import org.kuncira.core.Family
+import org.kuncira.core.kind
 import org.kuncira.wallet.BuildConfig
 import org.kuncira.wallet.Gates
 import org.kuncira.wallet.R
@@ -91,7 +92,7 @@ fun Onboarding(model: WalletModel, gates: Gates) {
 private fun Start(onNew: () -> Unit, onImport: () -> Unit) = Column(Modifier.fillMaxSize().background(colors.band).statusBarsPadding().navigationBarsPadding()) {
     StatusBar(onBand = true)
     Logo(132.dp, Modifier.padding(24.dp, 20.dp))
-    Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), Alignment.CenterStart) { KeyMark(remember { addressOrNull("0x303B1604E4Adbf19440609112C0A3E877C619806") }, 520.dp, Modifier.requiredWidth(520.dp).offset(x = 82.dp)) }
+    Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), Alignment.CenterStart) { KeyMark(remember { Family.EVM.kind.check("0x303B1604E4Adbf19440609112C0A3E877C619806").orNull }, 520.dp, Modifier.requiredWidth(520.dp).offset(x = 82.dp)) }
     Column(Modifier.padding(24.dp, 0.dp, 24.dp, 24.dp), Arrangement.spacedBy(14.dp)) {
         Say(say(R.string.start_title1) + "\n" + say(R.string.start_title2), Modifier.semantics { heading() }, Type.hero, colors.onBand)
         Say(say(R.string.start_text), color = colors.onBandMuted)

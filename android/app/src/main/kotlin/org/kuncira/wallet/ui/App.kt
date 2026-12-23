@@ -26,6 +26,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.serialization.Serializable
 import org.kuncira.core.Address
+import org.kuncira.core.Network
+import org.kuncira.core.Networks
 import org.kuncira.wallet.Gates
 import org.kuncira.wallet.R
 import org.kuncira.wallet.Stage
@@ -39,11 +41,12 @@ sealed interface Screen : NavKey {
     @Serializable data class Coin(val id: String) : Screen
     @Serializable data object Receive : Screen
     @Serializable data class Send(val id: String? = null) : Screen
-    @Serializable data object Scan : Screen
+    @Serializable data class Scan(val network: String) : Screen
     @Serializable data class Transaction(val key: String) : Screen
     @Serializable data object AddToken : Screen
     @Serializable data object Seed : Screen
     @Serializable data object Servers : Screen
+    @Serializable data object Shown : Screen
     @Serializable data object FullHistory : Screen
     @Serializable data object Licenses : Screen
 }
@@ -69,6 +72,7 @@ private fun Open(model: WalletModel, gates: Gates) {
     fun back() { if (stack.size > 1) stack.removeLastOrNull() }
     fun go(screen: Screen) { if (stack.lastOrNull() != screen) stack.add(screen) }
     fun tab(screen: Screen) { stack.clear(); stack.add(Screen.Home); if (screen != Screen.Home) stack.add(screen) }
+    fun scan(network: Network) { scanned = null; go(Screen.Scan(network.id)) }
     val current = stack.lastOrNull()
     Column(Modifier.fillMaxSize().background(colors.background)) {
         Box(Modifier.weight(1f)) {
@@ -78,11 +82,12 @@ private fun Open(model: WalletModel, gates: Gates) {
                 entry<Screen.Settings> { SettingsPage(model, ::go) }
                 entry<Screen.Coin> { Coin(model, it.id, ::go, ::back) }
                 entry<Screen.Receive> { Receive(model, ::back) }
-                entry<Screen.Send> { entry -> Send(model, gates, entry.id, scanned, { scanned = null; go(Screen.Scan) }, ::back, { holding, hash -> tab(Screen.Home); model.history.find { it.hash == hash && it.networkId == holding.network.id }?.let { go(Screen.Transaction(it.key)) } }, { go(Screen.Receive) }) }
-                entry<Screen.Scan> { Scan(::back) { scanned = it; back() } }
+                entry<Screen.Send> { entry -> Send(model, gates, entry.id, scanned, ::scan, ::back, { holding, hash -> tab(Screen.Home); model.history.find { it.hash == hash && it.networkId == holding.network.id }?.let { go(Screen.Transaction(it.key)) } }, { go(Screen.Receive) }) }
+                entry<Screen.Scan> { entry -> Scan(checkNotNull(Networks.byId(entry.network)), ::back) { scanned = it; back() } }
                 entry<Screen.Transaction> { TransactionPage(model, it.key) { tab(Screen.Home) } }
-                entry<Screen.AddToken> { AddToken(model, scanned, { scanned = null; go(Screen.Scan) }, { scanned = null; back() }) }
+                entry<Screen.AddToken> { AddToken(model, scanned, ::scan, { scanned = null; back() }) }
                 entry<Screen.Seed> { SeedPage(model, gates, ::back) }
+                entry<Screen.Shown> { Shown(model, ::back) }
                 entry<Screen.Servers> { Servers(model, ::back) }
                 entry<Screen.FullHistory> { FullHistory(model, ::back) { tab(Screen.History) } }
                 entry<Screen.Licenses> { Licenses(::back) }

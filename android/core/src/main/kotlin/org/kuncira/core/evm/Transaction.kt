@@ -1,6 +1,13 @@
-package org.kuncira.core
+package org.kuncira.core.evm
 
 import java.math.BigInteger
+import org.kuncira.core.Address
+import org.kuncira.core.Signature
+import org.kuncira.core.hexToBytes
+import org.kuncira.core.toHex
+import org.kuncira.core.toMinimalBytes
+import org.kuncira.core.toUnsigned
+import org.kuncira.core.toWord
 
 /** Recursive Length Prefix, the encoding of Ethereum transactions. */
 internal object Rlp {
@@ -66,7 +73,7 @@ data class Transaction(
             val field = items.take(8).map { it!! }
             return Transaction(
                 field[0].toUnsigned().longValueExact(), field[1].toUnsigned().longValueExact(), field[2].toUnsigned(), field[3].toUnsigned(),
-                field[4].toUnsigned(), Address.of(field[5]), field[6].toUnsigned(), Bytes(field[7]),
+                field[4].toUnsigned(), evmAddress(field[5]), field[6].toUnsigned(), Bytes(field[7]),
             ).also { require(it.unsigned().contentEquals(unsigned)) { "The transaction changed while decoding" } }
         }
     }
@@ -88,7 +95,7 @@ object Erc20 {
     /** Accepts exactly the bytes that [transfer] makes. */
     fun readTransfer(data: Bytes): Pair<Address, BigInteger>? {
         if (data.array.size != 68) return null
-        val to = Address.of(data.array.copyOfRange(16, 36))
+        val to = evmAddress(data.array.copyOfRange(16, 36))
         val amount = data.array.copyOfRange(36, 68).toUnsigned()
         return if (transfer(to, amount) == data) to to amount else null
     }

@@ -1,11 +1,7 @@
-package org.kuncira.core
+package org.kuncira.core.evm
 
 import java.io.IOException
 import java.math.BigInteger
-import java.net.URI
-import java.time.Duration
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -17,41 +13,19 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import org.kuncira.core.Address
+import org.kuncira.core.Http
+import org.kuncira.core.Network
+import org.kuncira.core.Networks
+import org.kuncira.core.WrongNetworkException
+import org.kuncira.core.hexToBytes
+import org.kuncira.core.json
+import org.kuncira.core.toHex
 
 /** The network answered, and refuses the transaction or call itself. */
 class RpcException(val code: Int, message: String) : Exception(message)
-class WrongChainException(expected: Long, actual: Long) : IOException("Expected chain $expected, got $actual")
 
-/** Accepts https, or plain http for a node on this device. */
-fun checkRpcUrl(text: String): String? = runCatching {
-    val url = URI(text.trim())
-    val local = url.scheme == "http" && url.host in setOf("localhost", "127.0.0.1")
-    if (url.scheme == "https" || local) text.trim().toHttpUrl().toString() else null
-}.getOrNull()
-
-class Http(private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(Duration.ofSeconds(15)).followRedirects(false).build()) {
-    suspend fun post(url: String, body: String): String = run(Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType())))
-    suspend fun get(url: String, query: Map<String, String>): String =
-        run(Request.Builder().url(url.toHttpUrl().newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()))
-
-    private suspend fun run(request: Request.Builder): String = withContext(Dispatchers.IO) {
-        client.newCall(request.header("User-Agent", "Kuncira").build()).execute().use { response ->
-            val source = response.body.source()
-            if (source.request(MAX_ANSWER + 1L)) throw IOException("The answer is too large")
-            val text = source.readUtf8()
-            if (!response.isSuccessful && !text.startsWith("{")) throw IOException("HTTP ${response.code}")
-            text
-        }
-    }
-    private companion object { const val MAX_ANSWER = 4 * 1024 * 1024 }
-}
-
-/** Talks to one network. A custom server is used alone, for privacy. Otherwise the next server is tried when one does not answer. */
+/** Talks to one EVM network. A custom server is used alone, for privacy. Otherwise the next server is tried when one does not answer. */
 class Rpc(val network: Network, custom: String? = null, private val http: Http = Http()) {
     private val urls = if (custom != null) listOf(custom) else network.rpc
     @Volatile private var checked = emptySet<String>()
@@ -61,7 +35,7 @@ class Rpc(val network: Network, custom: String? = null, private val http: Http =
         for (url in urls) try {
             if (url !in checked) {
                 val chain = quantity(send(url, "eth_chainId", emptyList())).longValueExact()
-                if (chain != network.chainId) throw WrongChainException(network.chainId, chain)
+                if (chain != network.chainId) throw WrongNetworkException("Expected chain ${network.chainId}, got $chain")
                 checked = checked + url
             }
             return send(url, method, params.toList())
@@ -87,7 +61,7 @@ class Rpc(val network: Network, custom: String? = null, private val http: Http =
 
     /** Many reads in one request. A call that fails gives null. */
     suspend fun read(calls: List<Pair<Address, ByteArray>>): List<ByteArray?> = try {
-        Abi.readAggregate(ethCall(Networks.multicall, Abi.aggregate(calls)), calls.size)
+        Abi.readAggregate(ethCall(evmAddress(Networks.multicall), Abi.aggregate(calls)), calls.size)
     } catch (e: IllegalArgumentException) { throw IOException("The answer makes no sense", e) } catch (e: ArithmeticException) { throw IOException("The answer makes no sense", e) }
 
     companion object {

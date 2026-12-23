@@ -50,9 +50,10 @@ import org.kuncira.core.Address
 import org.kuncira.core.AddressCheck
 import org.kuncira.core.Amount
 import org.kuncira.core.Holding
+import org.kuncira.core.Network
 import org.kuncira.core.Prepared
 import org.kuncira.core.TransferException
-import org.kuncira.core.checkAddress
+import org.kuncira.core.check
 import org.kuncira.wallet.Gates
 import org.kuncira.wallet.R
 import org.kuncira.wallet.WalletModel
@@ -73,7 +74,7 @@ val AddressKeyboard = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEn
 private enum class Where { RECIPIENT, AMOUNT, GAS, ALL }
 
 @Composable
-fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, onScan: () -> Unit, onBack: () -> Unit, onSent: (Holding, String) -> Unit, onReceive: () -> Unit) {
+fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, onScan: (Network) -> Unit, onBack: () -> Unit, onSent: (Holding, String) -> Unit, onReceive: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = separators
@@ -116,8 +117,8 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
         }
     }
 
-    val check = checkAddress(recipient)
-    val to = (check as? AddressCheck.Valid)?.address
+    val check = holding.network.check(recipient)
+    val to = check.orNull
     val badTo = (check as? AddressCheck.Invalid)?.takeIf { recipient.isNotBlank() && (tried || recipient.length > 20 || it.problem != AddressCheck.Problem.SHORT) }?.let { problemText(it) } ?: error?.takeIf { it.first == Where.RECIPIENT }?.second
     val amount = Amount.parse(text.replace(s.decimal, '.'), holding.decimals)
     val badAmount = when {
@@ -181,7 +182,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
             TextAction(say(R.string.send_all), { allText = Amount.plain(holding.balance, holding.decimals).replace('.', s.decimal).also(field::setTextAndPlaceCursorAtEnd); changed() })
         }
         Column {
-            Field(recipient, { recipient = it.filterNot(Char::isWhitespace); changed() }, say(R.string.recipient), bad = badTo != null, mono = true, wrap = true, keyboard = AddressKeyboard) { RoundAction(Icon.SCAN, say(R.string.scan), onScan, colors.link) }
+            Field(recipient, { recipient = it.filterNot(Char::isWhitespace); changed() }, say(R.string.recipient), bad = badTo != null, mono = true, wrap = true, keyboard = AddressKeyboard) { RoundAction(Icon.SCAN, say(R.string.scan), { onScan(holding.network) }, colors.link) }
             if (badTo != null) Hint(badTo, bad = true)
         }
         if (gas != null) Note(gas, bad = true)
@@ -196,8 +197,8 @@ private fun Review(model: WalletModel, holding: Holding, native: Holding, ready:
     val s = separators
     val transfer = ready.transfer
     val amount = Amount.exact(transfer.amount, holding.decimals, s)
-    val fee = "${Amount.exact(ready.maxFee, 18, s)} ${native.symbol}"
-    val total = if (transfer.asset == Holding.NATIVE) "${Amount.exact(transfer.amount + ready.maxFee, 18, s)} ${native.symbol}" else "$amount ${holding.symbol}"
+    val fee = "${Amount.exact(ready.maxFee, native.decimals, s)} ${native.symbol}"
+    val total = if (transfer.asset == Holding.NATIVE) "${Amount.exact(transfer.amount + ready.maxFee, native.decimals, s)} ${native.symbol}" else "$amount ${holding.symbol}"
     val cents = holding.cents(transfer.amount)
     val feeCents = native.cents(ready.maxFee)
     val ten = BigInteger.TEN

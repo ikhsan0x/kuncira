@@ -1,17 +1,22 @@
 package org.kuncira.core
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+/** Networks of one family share addresses, transactions and code. */
+@Serializable
+enum class Family {
+    @SerialName("evm") EVM,
+}
+
 @Serializable
 data class Feed(val address: String, val description: String, val maxAgeSeconds: Long)
 
 @Serializable
-data class Token(val symbol: String, val name: String, val decimals: Int, val address: String, val usdFeed: Feed? = null, val custom: Boolean = false) {
-    val contract: Address get() = Address.of(address.hexToBytes())
-}
+data class Token(val symbol: String, val name: String, val decimals: Int, val address: String, val usdFeed: Feed? = null, val custom: Boolean = false)
 
 @Serializable
 data class NativeCoin(val name: String, val symbol: String, val decimals: Int, val usdFeed: Feed? = null)
@@ -21,7 +26,7 @@ data class Explorer(val name: String, val address: String, val transaction: Stri
 
 @Serializable
 data class Network(
-    val id: String, val chainId: Long, val name: String, val testnet: Boolean, val native: NativeCoin, val rpc: List<String>, val explorer: Explorer,
+    val id: String, val family: Family, val chainId: Long, val name: String, val testnet: Boolean, val native: NativeCoin, val rpc: List<String>, val explorer: Explorer,
     val l1FeeOracle: String? = null, val etherscanFree: Boolean = false, val tokens: List<Token>,
 ) {
     fun transactionUrl(hash: String) = explorer.transaction.replace("{hash}", hash)
@@ -35,6 +40,6 @@ private data class NetworkFile(val multicall3: String, val networks: List<Networ
 object Networks {
     private val file: NetworkFile = json.decodeFromString(checkNotNull(Networks::class.java.getResource("/networks.json")).readText())
     val all: List<Network> get() = file.networks
-    val multicall: Address = Address.of(file.multicall3.hexToBytes())
+    val multicall: String = file.multicall3
     fun byId(id: String): Network? = all.find { it.id == id }
 }

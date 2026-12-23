@@ -15,7 +15,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.kuncira.core.Keys
 import org.kuncira.core.Phrase
 import org.kuncira.core.Status
 import org.kuncira.wallet.ui.say
@@ -25,7 +24,7 @@ import org.robolectric.annotation.Config
 class SendTest : AppTest() {
     @Test fun sendsEtherAndShowsTheResult() {
         val me = opened(::usual)
-        val friend = Keys.addresses(Phrase.create(12), 1).single()
+        val friend = evmAddress(Phrase.create(12))
         see("US$ 2.333,57")
         shot("AndBeranda")
         press("USD Coin")
@@ -85,7 +84,7 @@ class SendTest : AppTest() {
     }
 
     @Test fun sendsAllOfATokenAndNeedsGas() {
-        val friend = Keys.addresses(Phrase.create(12), 1).single()
+        val friend = evmAddress(Phrase.create(12))
         val me = opened { Chains.setToken("base", usdc.address, it, 25_000_000) }
         press(R.string.send)
         type(R.string.recipient, friend.text)
@@ -130,7 +129,7 @@ class SendTest : AppTest() {
 
     @Test fun pastesAScannedAddressWithoutACamera() {
         opened(::usual)
-        val friend = Keys.addresses(Phrase.create(12), 1).single()
+        val friend = evmAddress(Phrase.create(12))
         press(R.string.send)
         pressIcon(R.string.scan)
         see(R.string.scan_text)
@@ -149,7 +148,7 @@ class SendTest : AppTest() {
         see("$2,333.57")
         shot("KecilBeranda")
         press(R.string.send)
-        type(R.string.recipient, Keys.addresses(Phrase.create(12), 1).single().text)
+        type(R.string.recipient, evmAddress(Phrase.create(12)).text)
         typeAmount("0.05")
         shot("KecilKirim")
         press(R.string.next)

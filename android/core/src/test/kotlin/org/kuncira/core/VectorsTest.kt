@@ -19,6 +19,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.kuncira.core.evm.Bytes
+import org.kuncira.core.evm.Erc20
+import org.kuncira.core.evm.Transaction
+import org.kuncira.core.evm.checkEvm
+import org.kuncira.core.evm.evmAddress
+import org.kuncira.core.evm.evmAddressOf
 
 private fun load(name: String) = Json.parseToJsonElement(File(System.getProperty("kuncira.shared"), "test-vectors/$name.json").readText()).jsonObject
 private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
@@ -51,25 +57,26 @@ class VectorsTest {
     @Test fun accounts() {
         for (v in load("accounts").items("vectors")) {
             val phrase = v.text("mnemonic").split(" ")
-            val all = Keys.addresses(phrase, 10)
-            assertEquals(all, Keys.watch(phrase).let { watch -> List(10) { watch.address(it) } })
+            val all = Keys.addresses(phrase, 10).map { it.getValue(Family.EVM) }
+            val node = hdNode(MnemonicCode.toSeed(phrase, ""), "m/44'/60'/0'/0")
             for (a in v.items("accounts")) {
                 val index = a.getValue("index").jsonPrimitive.int
                 assertEquals(a.text("address"), all[index].text)
-                Keys.use(phrase, index) { assertEquals(a.text("privateKey"), it.export().toHex()) }
+                assertEquals(a.text("privateKey"), node.derivePrivateKey(index.toLong()).privateKey.value.toByteArray().toHex())
+                node.key(index).use { assertEquals(a.text("address"), evmAddressOf(it.publicKey).text) }
             }
         }
     }
 
     @Test fun transactions() {
         val file = load("transactions")
-        for (v in file.items("vectors")) AccountKey(file.text("privateKey").hexToBytes()).use { key ->
-            assertEquals(file.text("from"), key.address.text)
+        for (v in file.items("vectors")) Secp256k1Key(file.text("privateKey").hexToBytes()).use { key ->
+            assertEquals(file.text("from"), evmAddressOf(key.publicKey).text)
             val t = v.getValue("transaction").jsonObject
             val number = { name: String -> BigInteger(t.text(name)) }
             val tx = Transaction(
                 t.getValue("chainId").jsonPrimitive.long, t.getValue("nonce").jsonPrimitive.long, number("maxPriorityFeePerGas"), number("maxFeePerGas"),
-                number("gas"), addressOrNull(t.text("to"))!!, number("value"), Bytes(t.text("data").hexToBytes()),
+                number("gas"), evmAddress(t.text("to")), number("value"), Bytes(t.text("data").hexToBytes()),
             )
             val name = v.text("name")
             assertEquals(name, v.text("unsigned"), tx.unsigned().toHex())
@@ -87,8 +94,8 @@ class VectorsTest {
 
     @Test fun addresses() {
         val file = load("addresses")
-        for (v in file.items("accept")) assertEquals(v.text("address"), addressOrNull(v.text("input"))?.text)
-        for (v in file.items("reject")) assertTrue(v.text("input"), checkAddress(v.text("input")) is AddressCheck.Invalid)
+        for (v in file.items("accept")) assertEquals(v.text("address"), checkEvm(v.text("input")).orNull?.text)
+        for (v in file.items("reject")) assertTrue(v.text("input"), checkEvm(v.text("input")) is AddressCheck.Invalid)
     }
 
     @Test fun amounts() {
@@ -98,7 +105,7 @@ class VectorsTest {
     }
 
     @Test fun accountKey() {
-        for (v in load("account-key").items("vectors")) assertEquals(v.getValue("depths").jsonArray.map { it.jsonPrimitive.int }, Address.of(v.text("address").hexToBytes()).depths())
+        for (v in load("account-key").items("vectors")) assertEquals(v.getValue("depths").jsonArray.map { it.jsonPrimitive.int }, evmAddress(v.text("address")).depths())
     }
 
     @Test fun refusesAnythingButAPlainTransaction() {

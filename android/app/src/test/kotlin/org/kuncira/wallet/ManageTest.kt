@@ -9,7 +9,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.kuncira.core.Keys
 import org.kuncira.core.Networks
 import org.kuncira.core.Phrase
 import org.kuncira.wallet.ui.say
@@ -23,7 +22,7 @@ class ManageTest : AppTest() {
         compose.onNode(hasContentDescription(switch)).performClick()
         press(R.string.add_account)
         until("the second account") { model.data.current == 1 && !model.loading }
-        assertEquals(Keys.addresses(phrase, 2)[1], model.address)
+        assertEquals(evmAddress(phrase, 1), model.address)
         compose.onNode(hasContentDescription(say(R.string.switch_account, "name" to say(R.string.account_n, "n" to 2)))).performClick()
         press(R.string.rename, "name" to say(R.string.account_n, "n" to 2))
         type(R.string.account_name, "Tabungan")
@@ -33,7 +32,7 @@ class ManageTest : AppTest() {
         press(text(R.string.main_account))
         until("the first account") { model.data.current == 0 && !model.loading }
 
-        val fake = Keys.addresses(Phrase.create(12), 1).single()
+        val fake = evmAddress(Phrase.create(12))
         Chains.placeToken("arbitrum", fake.text, "USDC", "USD Coin", 6)
         press(R.string.add_token)
         press("Arbitrum")
@@ -61,6 +60,22 @@ class ManageTest : AppTest() {
         assertFalse(model.networks.any { it.testnet })
         press(R.string.testnets)
         until("Sepolia") { model.networks.any { it.testnet } }
+    }
+
+    @Test fun hidesANetworkAndLeavesItsServersAlone() {
+        opened { Chains.setNative("base", it, Chains.ETH); Chains.setNative("bnb", it, Chains.ETH) }
+        see("BNB Chain")
+        press(R.string.settings)
+        press(R.string.networks)
+        shot("AndJaringan")
+        press("BNB Chain")
+        traffic.hosts.clear()
+        model.lock()
+        until("open again") { model.stage == Stage.OPEN && !model.loading && model.readings.isNotEmpty() }
+        assertTrue(model.holdings.none { it.network.id == "bnb" })
+        assertTrue(Networks.byId("bnb")!!.rpc.none { java.net.URI(it).host in traffic.hosts })
+        model.showNetwork(Networks.byId("bnb")!!, true)
+        until("BNB again") { model.holding("bnb/native")?.balance == Chains.ETH }
     }
 
     @Test fun asksEtherscanOnlyWithTheUsersOwnKey() {
@@ -99,7 +114,7 @@ class ManageTest : AppTest() {
     }
 
     @Test @Config(qualifiers = "in-w412dp-h892dp-night-xhdpi") fun darkScreens() {
-        val friend = Keys.addresses(Phrase.create(12), 1).single()
+        val friend = evmAddress(Phrase.create(12))
         opened(::usual)
         shot("AndBerandaGelap")
         press(R.string.settings)

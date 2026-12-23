@@ -10,7 +10,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.kuncira.core.Keys
 import org.kuncira.core.Phrase
 import org.kuncira.wallet.ui.say
 
@@ -56,7 +55,7 @@ class SetupTest : AppTest() {
         see(R.string.empty_title)
         shot("AndKosong")
         assertEquals(phrase, vault.phrase)
-        assertEquals(Keys.addresses(phrase, 1).single(), model.address)
+        assertEquals(evmAddress(phrase), model.address)
         assertFalse(secret())
         // The record of accounts and history holds no word of the phrase.
         // Field names do not count: "account" and "current" are also words that a phrase can have.

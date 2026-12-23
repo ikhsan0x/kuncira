@@ -1,0 +1,39 @@
+package org.kuncira.core
+
+import java.io.IOException
+import java.net.URI
+import java.time.Duration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+/** The server answered for another network than the one it was chosen for. */
+class WrongNetworkException(message: String) : IOException(message)
+
+/** Accepts https, or plain http for a node on this device. */
+fun checkRpcUrl(text: String): String? = runCatching {
+    val url = URI(text.trim())
+    val local = url.scheme == "http" && url.host in setOf("localhost", "127.0.0.1")
+    if (url.scheme == "https" || local) text.trim().toHttpUrl().toString() else null
+}.getOrNull()
+
+class Http(private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(Duration.ofSeconds(15)).followRedirects(false).build()) {
+    suspend fun post(url: String, body: String): String = run(Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType())))
+    suspend fun get(url: String, query: Map<String, String>): String =
+        run(Request.Builder().url(url.toHttpUrl().newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()))
+
+    private suspend fun run(request: Request.Builder): String = withContext(Dispatchers.IO) {
+        client.newCall(request.header("User-Agent", "Kuncira").build()).execute().use { response ->
+            val source = response.body.source()
+            if (source.request(MAX_ANSWER + 1L)) throw IOException("The answer is too large")
+            val text = source.readUtf8()
+            if (!response.isSuccessful && !text.startsWith("{")) throw IOException("HTTP ${response.code}")
+            text
+        }
+    }
+    private companion object { const val MAX_ANSWER = 4 * 1024 * 1024 }
+}

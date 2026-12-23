@@ -1,6 +1,10 @@
-package org.kuncira.core
+package org.kuncira.core.evm
 
 import java.math.BigInteger
+import org.kuncira.core.Address
+import org.kuncira.core.keccak256
+import org.kuncira.core.toUnsigned
+import org.kuncira.core.toWord
 
 /** The small part of the contract ABI this wallet needs. Every read is bounds-checked, because servers are not trusted. */
 internal object Abi {

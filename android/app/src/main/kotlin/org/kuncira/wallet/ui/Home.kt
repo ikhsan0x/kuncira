@@ -43,7 +43,7 @@ import org.kuncira.core.HistoryItem
 import org.kuncira.core.Holding
 import org.kuncira.core.Networks
 import org.kuncira.core.Status
-import org.kuncira.core.addressOrNull
+import org.kuncira.core.shortAddress
 import org.kuncira.wallet.R
 import org.kuncira.wallet.WalletModel
 
@@ -123,7 +123,7 @@ fun HistoryRow(item: HistoryItem, onClick: () -> Unit) = Column {
         Glyph(if (failed) Icon.X else if (item.status == Status.PENDING) Icon.CLOCK else if (item.direction == Direction.IN) Icon.RECV else Icon.SEND, if (failed) colors.danger else colors.link, 22.dp, 2f)
         Column(Modifier.weight(1f)) {
             Say(say(if (failed) R.string.failed else if (item.status == Status.PENDING) R.string.pending else when (item.direction) { Direction.IN -> R.string.received; Direction.OUT -> R.string.sent; Direction.SELF -> R.string.self_sent }), style = Type.strong, color = ink)
-            Say(say(if (item.direction == Direction.IN) R.string.from_address else R.string.to_address, "address" to shortOf(item.other)) + ", " + Networks.byId(item.networkId)?.name, style = Type.small, color = colors.textMuted, lines = 1)
+            Say(say(if (item.direction == Direction.IN) R.string.from_address else R.string.to_address, "address" to shortAddress(item.other)) + ", " + Networks.byId(item.networkId)?.name, style = Type.small, color = colors.textMuted, lines = 1)
         }
         Column(horizontalAlignment = Alignment.End) {
             Say((if (item.direction == Direction.IN) "+" else "−") + Amount.show(BigInteger(item.amount), item.decimals, separators, 4) + " " + item.symbol, style = Type.strong, lines = 1)
@@ -132,7 +132,6 @@ fun HistoryRow(item: HistoryItem, onClick: () -> Unit) = Column {
     }
     Divider()
 }
-fun shortOf(address: String): String = addressOrNull(address)?.short ?: address
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
