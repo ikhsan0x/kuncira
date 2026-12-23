@@ -1,7 +1,8 @@
 // Generates the shared test vectors with viem. With --check it only confirms that the committed files are up to date.
 import { readFileSync, writeFileSync } from 'node:fs'
-import { encodeFunctionData, erc20Abi, getAddress, keccak256, parseTransaction, serializeTransaction } from 'viem'
+import { encodeFunctionData, erc20Abi, getAddress, keccak256, parseTransaction, serializeTransaction, stringToHex } from 'viem'
 import { mnemonicToAccount } from 'viem/accounts'
+import * as tron from './vectors-tron.mjs'
 
 const dir = new URL('../shared/test-vectors/', import.meta.url)
 const check = process.argv.includes('--check')
@@ -107,10 +108,12 @@ save('amounts.json', {
   reject: [['0.0000001', 6], ['1.5', 0], ['', 18], ['.', 18], ['-1', 18], ['+1', 18], ['1e3', 18], ['1,5', 18], ['1 000', 18], ['0x10', 18], ['1.2.3', 18], ['NaN', 18], ['١', 18]].map(([input, decimals]) => ({ input, decimals })),
 })
 
+save('tron.json', tron.generate(PHRASES))
+
 const keyOwners = [...PHRASES.map((p) => account(p, 0).address), LOW, '0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF']
 save('account-key.json', {
-  about: 'Tooth depths of the account key drawing. Depth i is hex digit i of the address modulo 5. See docs/account-key.md.',
-  vectors: keyOwners.map((address) => ({ address, depths: [...address.slice(2, 9)].map((c) => parseInt(c, 16) % 5) })),
+  about: 'Tooth depths of the account key drawing. Depth i is hex digit i of the address modulo 5. Addresses without 0x are hashed first, with Keccak-256. See docs/account-key.md.',
+  vectors: [...keyOwners, 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', 'TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6'].map((address) => ({ address, depths: [...(address.startsWith('0x') ? address : keccak256(stringToHex(address))).slice(2, 9)].map((c) => parseInt(c, 16) % 5) })),
 })
 
 if (check) { console.log(stale ? `${stale} vector files are stale: run node tools/gen-vectors.mjs` : 'vectors: up to date'); process.exit(stale ? 1 : 0) }

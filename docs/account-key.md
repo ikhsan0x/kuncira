@@ -4,7 +4,9 @@ Every account has a drawing of a key whose teeth come from its address. The same
 
 ## Depths
 
-Take the address without `0x`, ignoring upper and lower case. Digit `i` is the hexadecimal value of character `i`.
+An account's key always comes from its EVM address. Take the address without `0x`, ignoring upper and lower case. Digit `i` is the hexadecimal value of character `i`.
+
+An address of another kind of network, such as TRON, has no hexadecimal form of its own. Take the Keccak-256 hash of its text instead, also in hexadecimal. This is used only for recipients.
 
 ```
 depth(i) = digit(i) mod 5
@@ -23,7 +25,7 @@ The drawing is 119 wide and 37 high.
 
 ## Band edge
 
-Repeat a 56-wide unit across the screen, one per digit, and start again from digit 0 after digit 39. The edge is 18 high. Cut `i` starts at 16% of the unit, spans 68% of it, has 45-degree sides, and is 3.5 × depth high.
+Repeat a 56-wide unit across the screen, one per digit, and start again from digit 0 after the last digit. The edge is 18 high. Cut `i` starts at 16% of the unit, spans 68% of it, has 45-degree sides, and is 3.5 × depth high.
 
 ## Limits
 

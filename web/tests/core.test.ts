@@ -1,5 +1,6 @@
 import decodeQR from 'qr/decode.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { tron } from '../src/lib/chain/tron'
 import { depthsOf } from '../src/lib/account-key'
 import { addressGroups } from '../src/lib/chain'
 import { addressFromScan, checkAddress } from '../src/lib/chain/evm/address'
@@ -85,6 +86,7 @@ it('draws a QR code that reads back as the same address', () => {
     rows.forEach((row, y) => row.forEach((on, x) => {
       if (on) for (let dy = 0; dy < scale; dy++) for (let dx = 0; dx < scale; dx++) data.fill(0, (((y + margin) * scale + dy) * width + (x + margin) * scale + dx) * 4, (((y + margin) * scale + dy) * width + (x + margin) * scale + dx) * 4 + 3)
     }))
-    expect(addressFromScan(decodeQR({ width, height: width, data })).address).toBe(address)
+    const text = decodeQR({ width, height: width, data })
+    expect((address.startsWith('0x') ? addressFromScan(text) : tron.fromScan(text)).address).toBe(address)
   }
 })

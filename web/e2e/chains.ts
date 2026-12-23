@@ -11,7 +11,7 @@ import data from '../../shared/networks.json' with { type: 'json' }
 
 export const PORT = 18500
 export const portOf = (id: string) => PORT + data.networks.findIndex((n) => n.id === id)
-export const PRICES: Record<string, number> = { 'ETH / USD': 3150, 'USDC / USD': 1, 'USDT / USD': 1, 'BNB / USD': 600, 'MATIC / USD': 0.5 }
+export const PRICES: Record<string, number> = { 'ETH / USD': 3150, 'USDC / USD': 1, 'USDT / USD': 1, 'BNB / USD': 600, 'MATIC / USD': 0.5, 'TRX / USD': 0.28 }
 const code = (name: string) => readFileSync(new URL(`./fixtures/${name}.hex`, import.meta.url), 'utf8').trim() as Hex
 
 export async function rpc<T = Hex>(id: string, method: string, params: unknown[] = []): Promise<T> {
@@ -59,14 +59,16 @@ export default async function setup() {
   const require = createRequire(import.meta.url)
   const root = require.resolve('@foundry-rs/anvil/package.json')
   const binary = createRequire(root).resolve(`@foundry-rs/anvil-${process.platform}-${process.arch === 'x64' ? 'amd64' : 'arm64'}/bin/anvil${process.platform === 'win32' ? '.exe' : ''}`)
-  const running: ChildProcess[] = data.networks.map((n) => spawn(binary, ['--port', String(portOf(n.id)), '--chain-id', String(n.chainId), '--silent', '--accounts', '1'], { stdio: 'ignore' }))
-  await Promise.all(data.networks.map(async (n) => {
+  const evm = data.networks.filter((n) => n.family === 'evm')
+  const feeds = data.networks.flatMap((n) => [n.native.usdFeed, ...n.tokens.map((t) => t.usdFeed)].flatMap((f) => (f ? [{ at: (f as { network?: string }).network ?? n.id, ...f }] : [])))
+  const running: ChildProcess[] = evm.map((n) => spawn(binary, ['--port', String(portOf(n.id)), '--chain-id', String(n.chainId), '--silent', '--accounts', '1'], { stdio: 'ignore' }))
+  await Promise.all(evm.map(async (n) => {
     for (let i = 0; ; i++) { try { await rpc(n.id, 'eth_chainId'); break } catch (e) { if (i > 100) throw e; await new Promise((r) => setTimeout(r, 100)) } }
     await rpc(n.id, 'anvil_setCode', [data.multicall3, code('multicall3')])
     await rpc(n.id, 'evm_mine') // the first block has no useful timestamp
     if (n.l1FeeOracle) await rpc(n.id, 'anvil_setCode', [n.l1FeeOracle, constant(2_000_000_000n)])
     for (const t of n.tokens) await placeToken(n.id, t.address, t.symbol, t.name, t.decimals)
-    for (const f of [n.native.usdFeed, ...n.tokens.map((t) => t.usdFeed)]) if (f) await rpc(n.id, 'anvil_setCode', [f.address, feed(PRICES[f.description]!)])
+    for (const f of feeds) if (f.at === n.id) await rpc(n.id, 'anvil_setCode', [f.address, feed(PRICES[f.description]!)])
   }))
   return () => { for (const p of running) p.kill() }
 }

@@ -1,5 +1,5 @@
 // The contract that every kind of blockchain fulfils. Screens and state know only these types.
-import type { AssetId, Network, Token } from './networks'
+import type { AssetId, Feed, Network, Token } from './networks'
 
 /** An address that `ChainKind.check` accepted, in the one form the app shows. */
 export type Address = string
@@ -10,15 +10,23 @@ export type Holding = { network: Network; asset: AssetId; symbol: string; name: 
 export type TokenProblem = 'none' | 'known' | 'impostor'
 export type FoundToken = { token: Token; problem: TokenProblem }
 
-export type TransferProblem = 'token-contract' | 'amount' | 'balance' | 'gas' | 'rejected'
+export type TransferProblem = 'token-contract' | 'amount' | 'balance' | 'gas' | 'rejected' | 'expired' | 'self' | 'contract'
 export class TransferError extends Error {
   readonly problem: TransferProblem
   constructor(problem: TransferProblem, cause?: unknown) { super(problem, { cause }); this.name = 'TransferError'; this.problem = problem }
 }
 /** What a transaction does, read from its bytes. */
 export type Transfer = { to: Address; asset: AssetId; amount: bigint }
-/** `unsigned` is the text form of the bytes to sign. `maxFee` is in the smallest unit of the network's own coin. */
-export type Prepared = { unsigned: string; transfer: Transfer; maxFee: bigint }
+export type Prepared = {
+  /** The bytes to sign, in the text form of the family. */
+  unsigned: string; transfer: Transfer
+  /** In the smallest unit of the network's own coin. */
+  maxFee: bigint
+  /** Milliseconds. After this time the network refuses the transaction. */
+  expires?: number
+  /** Why the fee is higher than usual: the recipient's address is new on this network, or never held this token. */
+  note?: 'activation' | 'first-token'
+}
 export type TransferRequest = { from: Address; to: Address; holding: Holding; native: Holding; amount: bigint | 'all' }
 
 export type Outcome = { status: 'pending' } | { status: 'success' | 'failed'; fee: bigint }
@@ -28,7 +36,7 @@ export class Refused extends Error {
 }
 
 export type HistoryItem = {
-  hash: string; networkId: string; direction: 'in' | 'out' | 'self'; other: Address; asset: AssetId; symbol: string; decimals: number; amount: string; time: number; status: 'pending' | 'success' | 'failed'; fee?: string
+  hash: string; networkId: string; direction: 'in' | 'out' | 'self'; other: Address; asset: AssetId; symbol: string; decimals: number; amount: string; time: number; status: 'pending' | 'success' | 'failed'; fee?: string; expires?: number
 }
 export type HistoryProblem = 'key' | 'plan' | 'limit' | 'offline'
 export type HistoryPage = { items: HistoryItem[]; hidden: number; problem?: HistoryProblem }
@@ -43,11 +51,18 @@ export interface Chain {
   prepare(request: TransferRequest): Promise<Prepared>
   /** Throws `Refused` when the transaction can never arrive. */
   broadcast(signed: string): Promise<void>
-  outcome(hash: string): Promise<Outcome>
+  /** With `expires`, a transaction that never arrived counts as failed some time after that moment. */
+  outcome(hash: string, expires?: number): Promise<Outcome>
+  /** Transfers of this address, for families that need no Etherscan. */
+  history?(owner: Address, custom: Token[]): Promise<HistoryPage>
+  /** Reads Chainlink price feeds on this network. A feed without a fresh price gives null. */
+  prices?(feeds: Feed[]): Promise<(bigint | null)[]>
 }
 
 /** What is the same on every network of one family, and needs no server. */
 export interface ChainKind {
+  /** The family's name, and how its addresses begin. */
+  name: string; start: string
   check(text: string): AddressCheck
   /** A QR code can hold a bare address or a payment link. Anything beyond the address is ignored. */
   fromScan(text: string): AddressCheck

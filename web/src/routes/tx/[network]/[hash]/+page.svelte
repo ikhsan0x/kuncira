@@ -19,7 +19,7 @@
   <section class={['top', { band: !bad }]} aria-live="polite">
     <span class="mark"><Icon name={bad ? 'x' : item.status === 'pending' ? 'refresh' : 'check'} size={60} width={2.4} spin={item.status === 'pending'} /></span>
     <h1>{t(bad ? 'txFailed' : item.status === 'pending' ? 'txPending' : item.direction === 'in' ? 'txReceived' : 'txSent', values)}</h1>
-    <p>{t(bad ? 'txFailedText' : item.status === 'pending' ? 'txPendingText' : 'txSentText', values)}</p>
+    <p>{t(bad ? item.fee === '0' ? 'txFailedFree' : 'txFailedText' : item.status === 'pending' ? 'txPendingText' : 'txSentText', values)}</p>
   </section>
   {#if !bad}<BandEdge address={item.other} />{/if}
   <main class="page">

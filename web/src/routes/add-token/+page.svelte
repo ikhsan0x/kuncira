@@ -25,7 +25,7 @@
     e?.preventDefault()
     reset()
     const check = checkAddress(network, text)
-    if (!check.address) { error = addressProblem(check); return }
+    if (!check.address) { error = addressProblem(check, network, text); return }
     busy = true
     try {
       found = await (await app.chain(network)).lookup(check.address)

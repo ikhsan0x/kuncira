@@ -326,6 +326,54 @@
       "etherscanFree": false
     },
     {
+      "id": "tron",
+      "family": "tron",
+      "chainId": 728126428,
+      "name": "TRON",
+      "testnet": false,
+      "native": {
+        "name": "TRON",
+        "symbol": "TRX",
+        "decimals": 6,
+        "usdFeed": {
+          "network": "bnb",
+          "address": "0xF4C5e535756D11994fCBB12Ba8adD0192D9b88be",
+          "description": "TRX / USD",
+          "maxAgeSeconds": 7200
+        }
+      },
+      "rpc": [
+        "https://tron-rpc.publicnode.com",
+        "https://api.trongrid.io"
+      ],
+      "history": [
+        "https://api.trongrid.io"
+      ],
+      "explorer": {
+        "name": "TRONSCAN",
+        "address": "https://tronscan.org/#/address/{address}",
+        "transaction": "https://tronscan.org/#/transaction/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [
+        {
+          "symbol": "USDT",
+          "onchainSymbol": "USDT",
+          "name": "Tether USD",
+          "decimals": 6,
+          "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+          "issuer": "Tether",
+          "usdFeed": {
+            "network": "bnb",
+            "address": "0xB97Ad0E74fa7d920791E90258A6E2085088b4320",
+            "description": "USDT / USD",
+            "maxAgeSeconds": 90000
+          }
+        }
+      ],
+      "etherscanFree": false
+    },
+    {
       "id": "sepolia",
       "family": "evm",
       "chainId": 11155111,
@@ -359,6 +407,43 @@
         }
       ],
       "etherscanFree": true
+    },
+    {
+      "id": "nile",
+      "family": "tron",
+      "chainId": 3448148188,
+      "name": "TRON Nile",
+      "testnet": true,
+      "native": {
+        "name": "TRON",
+        "symbol": "TRX",
+        "decimals": 6,
+        "usdFeed": null
+      },
+      "rpc": [
+        "https://nile.trongrid.io"
+      ],
+      "history": [
+        "https://nile.trongrid.io"
+      ],
+      "explorer": {
+        "name": "TRONSCAN",
+        "address": "https://nile.tronscan.org/#/address/{address}",
+        "transaction": "https://nile.tronscan.org/#/transaction/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [
+        {
+          "symbol": "USDT",
+          "onchainSymbol": "USDT",
+          "name": "Tether USD",
+          "decimals": 6,
+          "address": "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
+          "issuer": "Nile faucet",
+          "usdFeed": null
+        }
+      ],
+      "etherscanFree": false
     }
   ]
 }

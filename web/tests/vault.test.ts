@@ -3,6 +3,7 @@ import { newMnemonic } from '../src/lib/vault/entropy'
 import type { VaultRecord } from '../src/lib/vault/seal'
 import { Vault, VaultLocked, type VaultStore, WrongPassword } from '../src/lib/vault/vault'
 import txs from '../../shared/test-vectors/transactions.json'
+import tronVectors from '../../shared/test-vectors/tron.json'
 import accounts from '../../shared/test-vectors/accounts.json'
 
 const published = vi.hoisted(() => ({ allow: false }))
@@ -105,6 +106,18 @@ describe('vault', () => {
       for (const a of v.accounts) expect(list[a.index]?.evm).toBe(a.address)
       if (list[0]?.evm !== txs.from) continue
       for (const t of txs.vectors) expect(await vault.sign('evm', 0, t.unsigned), t.name).toBe(t.signed)
+    }
+  })
+  it('derives and signs for TRON like the shared vectors', async () => {
+    published.allow = true
+    for (const v of tronVectors.accounts) {
+      const vault = new Vault(new Memory())
+      await vault.create(v.mnemonic, PASSWORD, {})
+      const list = vault.addresses(10)
+      for (const a of v.accounts) expect(list[a.index]?.tron).toBe(a.address)
+      if (list[0]?.tron !== tronVectors.vectors[0]!.transaction.owner) continue
+      for (const t of tronVectors.vectors) expect(await vault.sign('tron', 0, t.unsigned), t.name).toContain(t.signature.slice(2))
+      await expect(vault.sign('tron', 1, tronVectors.vectors[0]!.unsigned)).rejects.toThrow('Another account')
     }
   })
   it('refuses to sign anything but a plain transaction', async () => {

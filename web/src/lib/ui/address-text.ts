@@ -1,6 +1,13 @@
+import { kindOf, otherKind } from '../chain'
+import type { Network } from '../chain/networks'
 import type { AddressCheck, AddressProblem } from '../chain/types'
 import type { Key } from '../i18n'
 import { t } from '../settings.svelte'
 
 const KEYS: Record<AddressProblem, Key> = { prefix: 'addrPrefix', short: 'addrShort', long: 'addrLong', character: 'addrCharacter', checksum: 'addrChecksum', zero: 'addrZero' }
-export const addressProblem = (check: AddressCheck) => (check.problem ? t(KEYS[check.problem], { n: check.count ?? 0 }) : '')
+/** Says what is wrong with an address, and names the other network when it belongs to one. */
+export function addressProblem(check: AddressCheck, network: Network, text: string): string {
+  if (!check.problem) return ''
+  const [values, other] = [{ network: network.name, start: kindOf(network).start }, otherKind(network, text)]
+  return other ? t('addrOther', { ...values, kind: other.name }) : t(KEYS[check.problem], { ...values, n: check.count ?? 0 })
+}

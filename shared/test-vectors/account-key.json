@@ -1,5 +1,5 @@
 {
-  "about": "Tooth depths of the account key drawing. Depth i is hex digit i of the address modulo 5. See docs/account-key.md.",
+  "about": "Tooth depths of the account key drawing. Depth i is hex digit i of the address modulo 5. Addresses without 0x are hashed first, with Keccak-256. See docs/account-key.md.",
   "vectors": [
     {
       "address": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
@@ -59,6 +59,30 @@
         0,
         0,
         0
+      ]
+    },
+    {
+      "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+      "depths": [
+        2,
+        1,
+        0,
+        3,
+        2,
+        1,
+        4
+      ]
+    },
+    {
+      "address": "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6",
+      "depths": [
+        4,
+        0,
+        2,
+        3,
+        0,
+        3,
+        1
       ]
     }
   ]

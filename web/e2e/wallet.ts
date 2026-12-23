@@ -2,16 +2,18 @@ import { test as base, expect, type Page } from '@playwright/test'
 import data from '../../shared/networks.json' with { type: 'json' }
 import { newMnemonic } from '../src/lib/vault/entropy.ts'
 import { portOf } from './chains.ts'
+import { TronNode } from './tron.ts'
 
 export { expect }
 export const PASSWORD = 'kopi hujan sore 77'
-const HOSTS = new Map(data.networks.flatMap((n) => n.rpc.map((url) => [new URL(url).host, n.id])))
-export type Traffic = { down: Set<string>; hosts: Set<string>; problems: string[]; hideReceipts?: boolean; gas?: bigint; etherscan?: (query: URLSearchParams) => unknown }
+const HOSTS = new Map(data.networks.flatMap((n) => [...n.rpc, ...(n.history ?? [])].map((url) => [new URL(url).host, n.id])))
+const TRON = new Set(data.networks.filter((n) => n.family === 'tron').map((n) => n.id))
+export type Traffic = { down: Set<string>; hosts: Set<string>; asked: { id: string; body: string }[]; tron: TronNode; problems: string[]; hideReceipts?: boolean; gas?: bigint; etherscan?: (query: URLSearchParams) => unknown }
 
 /** Sends the app's requests to the local chains and records anything it should not do. */
 export const test = base.extend<{ traffic: Traffic }>({
   traffic: [async ({ context }, use) => {
-    const traffic: Traffic = { down: new Set(), hosts: new Set(), problems: [] }
+    const traffic: Traffic = { down: new Set(), hosts: new Set(), asked: [], tron: new TronNode(), problems: [] }
     await context.route((url) => url.host !== '127.0.0.1:8420' && url.protocol.startsWith('http'), async (route) => {
       const url = new URL(route.request().url())
       traffic.hosts.add(url.host)
@@ -21,6 +23,8 @@ export const test = base.extend<{ traffic: Traffic }>({
       const id = HOSTS.get(url.host)
       if (!id || traffic.down.has(id)) return route.abort()
       const post = route.request().postData() ?? ''
+      traffic.asked.push({ id, body: post })
+      if (TRON.has(id)) return route.fulfill({ json: await traffic.tron.answer(id, url, post), headers })
       if (traffic.hideReceipts && post.includes('eth_getTransactionReceipt')) return route.fulfill({ json: { jsonrpc: '2.0', id: JSON.parse(post).id, result: null }, headers })
       if (traffic.gas && post.includes('eth_estimateGas')) return route.fulfill({ json: { jsonrpc: '2.0', id: JSON.parse(post).id, result: `0x${traffic.gas.toString(16)}` }, headers })
       const res = await fetch(`http://127.0.0.1:${portOf(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: post })
@@ -56,8 +60,8 @@ export async function go(page: Page, hash: string) {
   await page.evaluate((href) => { const a = document.createElement('a'); a.href = href; document.body.append(a); a.click(); a.remove() }, hash)
   await page.waitForURL((url) => url.hash === hash)
 }
-export async function readAddress(page: Page) {
-  await go(page, '#/receive')
+export async function readAddress(page: Page, network = 'base') {
+  await go(page, `#/receive/${network}`)
   const address = (await page.locator('[data-address]').getAttribute('data-address'))!
   await go(page, '#/')
   return address as `0x${string}`

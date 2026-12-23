@@ -29,7 +29,7 @@
         if (text) {
           const found = kindOf(network).fromScan(text)
           if (found.address) return onaddress(found.address)
-          problem = t('scanOther')
+          problem = t('scanOther', { network: network.name })
         }
       }
       timer = setTimeout(look, 150)

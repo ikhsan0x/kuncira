@@ -1,9 +1,9 @@
 // The state of the open wallet. Everything in `data` is stored encrypted by the vault worker.
 import { showAmount, showCents, toCents } from './amount'
-import { kindOf, openChain, shortAddress } from './chain'
+import { kindOf, openChain, readBalances, shortAddress } from './chain'
 import { fetchHistory, mergeHistory } from './chain/etherscan'
 import { type AssetId, type Network, networkById, NETWORKS, type Token } from './chain/networks'
-import { type Address, type HistoryItem, type HistoryProblem, type Holding, type Prepared, Refused } from './chain/types'
+import { type Address, type HistoryItem, type HistoryPage, type HistoryProblem, type Holding, type Prepared, Refused, TransferError } from './chain/types'
 import { settings, t } from './settings.svelte'
 import { openVault } from './vault/client'
 import type { AccountAddresses } from './vault/signers'
@@ -26,6 +26,7 @@ class App {
   readonly version = __KUNCIRA_VERSION__
   #vault!: ReturnType<typeof openVault>
   #round = 0
+  #asked = 0
   #poll: ReturnType<typeof setTimeout> | undefined
 
   /** The EVM address stands for the whole account: its drawing comes from it. For receiving and sending use `addressOn`. */
@@ -45,6 +46,8 @@ class App {
   complete = $derived(this.networks.every((n) => this.readings[n.id] && !this.readings[n.id]!.failed))
   oldest = $derived(Math.min(...this.networks.map((n) => this.readings[n.id]?.time ?? Infinity)))
   sent = $derived(this.mine.flatMap((a) => this.data.sent[a] ?? []))
+  /** The addresses people can send to, each with the networks it serves. */
+  receivers = $derived([...Map.groupBy(this.networks, (n) => this.addressOn(n))].map(([address, networks]) => ({ address, networks })))
   history = $derived(mergeHistory(this.sent, this.fetched.items).filter((i) => this.networks.some((n) => n.id === i.networkId)))
 
   #rank(h: Holding) { return h.price && !h.network.testnet ? Number(toCents(h.balance, h.decimals, h.price)) + 1 : 0 }
@@ -98,6 +101,7 @@ class App {
   }
   #closed() {
     this.#round++
+    this.#asked++
     clearTimeout(this.#poll)
     this.data = fresh()
     this.addresses = []
@@ -116,7 +120,7 @@ class App {
       let reading: Reading
       try {
         const chain = await this.chain(network)
-        reading = { items: await chain.holdings(this.addressOn(network), this.customTokens(network)), time: Date.now(), failed: false }
+        reading = { items: await readBalances(chain, network, this.addressOn(network), this.customTokens(network), this.chain), time: Date.now(), failed: false }
       } catch { reading = { items: this.readings[network.id]?.items ?? [], time: this.readings[network.id]?.time ?? now, failed: true } }
       if (round === this.#round && owner === this.address) this.readings = { ...this.readings, [network.id]: reading }
     }))
@@ -127,21 +131,32 @@ class App {
   customTokens = (network: Network) => this.data.tokens.filter((e) => e.networkId === network.id).map((e) => $state.snapshot(e.token) as Token)
 
   async refreshHistory() {
-    const key = this.data.etherscanKey
-    if (!key) { this.fetched = { items: [], hidden: 0, problems: {} }; return }
-    const owner = this.address
+    const [key, owner, now] = [this.data.etherscanKey, this.address, ++this.#asked]
+    const current = () => this.status === 'open' && now === this.#asked
     this.loadingHistory = true
     const result: App['fetched'] = { items: [], hidden: 0, problems: {} }
-    // One network after another: the free plan allows only a few calls per second.
-    for (const network of this.networks.filter((n) => n.family === 'evm')) {
-      if (this.status !== 'open' || owner !== this.address) return
-      const page = await fetchHistory(network, owner, key, this.customTokens(network))
+    const add = (network: Network, page: HistoryPage) => {
       result.items.push(...page.items)
       result.hidden += page.hidden
       if (page.problem) (result.problems[page.problem] ??= []).push(network.name)
-      if (page.problem === 'key' || page.problem === 'limit') break
-      await new Promise((r) => setTimeout(r, 400))
     }
+    const etherscan = async () => {
+      // One network after another: the free plan allows only a few calls per second.
+      for (const network of this.networks.filter((n) => key && n.family === 'evm')) {
+        if (!current()) return
+        const page = await fetchHistory(network, owner, key, this.customTokens(network))
+        add(network, page)
+        if (page.problem === 'key' || page.problem === 'limit') return
+        await new Promise((r) => setTimeout(r, 400))
+      }
+    }
+    await Promise.all([etherscan(), ...this.networks.filter((n) => n.family !== 'evm').map(async (network) => {
+      try {
+        const page = await (await this.chain(network)).history?.(this.addressOn(network), this.customTokens(network))
+        if (page) add(network, page)
+      } catch { add(network, { items: [], hidden: 0, problem: 'offline' }) }
+    })])
+    if (!current()) return
     if (owner === this.address && this.status === 'open') this.fetched = result
     this.loadingHistory = false
   }
@@ -178,13 +193,13 @@ class App {
     void this.refresh(network)
   }
   async setEtherscanKey(key: string) { this.data.etherscanKey = key.trim(); await this.save(); void this.refreshHistory() }
-  async setTestnets(on: boolean) { this.data.testnets = on; await this.save(); void this.refresh() }
+  async setTestnets(on: boolean) { this.data.testnets = on; await this.save(); void this.refresh(); void this.refreshHistory() }
   /** A hidden network is not shown, and its servers are not asked. */
   async showNetwork(network: Network, on: boolean) {
     this.data.hidden = this.data.hidden.filter((id) => id !== network.id)
     if (!on) this.data.hidden.push(network.id)
     await this.save()
-    if (on) void this.refresh(network)
+    if (on) { void this.refresh(network); void this.refreshHistory() }
   }
 
   find = (networkId: string, asset: string) => this.holdings.find((h) => h.network.id === networkId && h.asset.toLowerCase() === asset.toLowerCase())
@@ -194,11 +209,12 @@ class App {
   /** Signs, records and broadcasts. The record is saved first, so a lost connection never hides a transfer. */
   async send(network: Network, holding: Holding, prepared: Prepared): Promise<string> {
     const [from, index] = [this.addressOn(network), this.data.current]
+    if (prepared.expires && Date.now() > prepared.expires - 30_000) throw new TransferError('expired')
     const chain = await this.chain(network)
     const signed = await this.#vault.sign(network.family, index, prepared.unsigned)
     const hash = await kindOf(network).verify(prepared.unsigned, signed, from)
     const { to, amount } = prepared.transfer
-    const item: HistoryItem = { hash, networkId: network.id, direction: to === from ? 'self' : 'out', other: to, asset: holding.asset, symbol: holding.symbol, decimals: holding.decimals, amount: amount.toString(), time: Date.now(), status: 'pending' }
+    const item: HistoryItem = { hash, networkId: network.id, direction: to === from ? 'self' : 'out', other: to, asset: holding.asset, symbol: holding.symbol, decimals: holding.decimals, amount: amount.toString(), time: Date.now(), status: 'pending', expires: prepared.expires }
     this.data.sent[from] = [item, ...(this.data.sent[from] ?? [])].slice(0, 500)
     await this.save()
     try { await chain.broadcast(signed) } catch (e) {
@@ -218,11 +234,11 @@ class App {
     // Most transfers settle within seconds. Ask less often about one that is stuck.
     const fresh = pending.some((i) => Date.now() - i.time < 120_000)
     this.#poll = setTimeout(async () => {
-      for (const { hash, networkId } of pending) {
+      for (const { hash, networkId, expires } of pending) {
         const network = networkById(networkId)
         if (!network) continue
         try {
-          const outcome = await (await this.chain(network)).outcome(hash)
+          const outcome = await (await this.chain(network)).outcome(hash, expires)
           const item = this.sent.find((i) => i.hash === hash && i.networkId === networkId)
           if (outcome.status === 'pending' || !item) continue
           item.status = outcome.status

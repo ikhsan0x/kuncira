@@ -316,20 +316,21 @@ test('hides a network and leaves its servers alone', async ({ page, traffic }) =
   await setNative('base', address, ETH)
   await setNative('bnb', address, ETH)
   await go(page, '#/settings')
-  await page.getByRole('link', { name: 'Jaringan 6 dari 6' }).click()
+  await page.getByRole('link', { name: 'Jaringan 7 dari 7' }).click()
   await page.getByRole('switch', { name: 'BNB Chain' }).uncheck()
   await page.screenshot(shot('networks'))
-  const bnb = new URL(data.networks.find((n) => n.id === 'bnb')!.rpc[0]!).host
-  traffic.hosts.clear()
+  traffic.asked.length = 0
   await reopen(page) // the choice is stored
   await expect(page.getByText('US$ 3.150,00').first()).toBeVisible()
   await expect(page.getByText('BNB Chain')).toBeHidden()
-  expect([...traffic.hosts]).not.toContain(bnb)
+  // Prices of TRON's coins still come from there, but it never sees the address.
+  expect(traffic.asked.filter((a) => a.id === 'bnb' && a.body.toLowerCase().includes(address.slice(2).toLowerCase()))).toEqual([])
+  expect(traffic.asked.some((a) => a.id === 'base' && a.body.toLowerCase().includes(address.slice(2).toLowerCase()))).toBe(true)
   await go(page, '#/settings/networks')
   await page.getByRole('switch', { name: 'BNB Chain' }).check()
   await go(page, '#/')
   await expect(page.getByText('BNB Chain')).toBeVisible()
-  for (const name of ['Ethereum', 'Base', 'Arbitrum', 'Optimism', 'Polygon']) { await go(page, '#/settings/networks'); await page.getByRole('switch', { name }).uncheck() }
+  for (const name of ['Ethereum', 'Base', 'Arbitrum', 'Optimism', 'Polygon', 'TRON']) { await go(page, '#/settings/networks'); await page.getByRole('switch', { name }).uncheck() }
   await expect(page.getByRole('switch', { name: 'BNB Chain' })).toBeDisabled() // one always stays on
 })
 

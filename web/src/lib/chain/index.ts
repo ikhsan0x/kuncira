@@ -1,15 +1,34 @@
 import { evm } from './evm'
-import type { Family, Network } from './networks'
-import type { Address, AddressCheck, ChainKind } from './types'
+import { type Family, type Feed, type Network, networkById, type Token } from './networks'
+import { tron } from './tron'
+import type { Address, AddressCheck, Chain, ChainKind, Holding } from './types'
 
-export const KINDS: Record<Family, ChainKind> = { evm }
+export const KINDS: Record<Family, ChainKind> = { evm, tron }
 export const kindOf = (network: Network) => KINDS[network.family]
 export const openChain = (network: Network, url?: string) => kindOf(network).open(network, url)
 
 export const checkAddress = (network: Network, text: string): AddressCheck => kindOf(network).check(text)
+/** The kind of network that an address belongs to, when it is not this one. */
+export const otherKind = (network: Network, text: string) => Object.values(KINDS).find((k) => k !== kindOf(network) && k.check(text).address)
+
 export const shortAddress = (a: Address) => `${a.slice(0, 6)}…${a.slice(-4)}`
 /** Groups of four characters, for comparing an address by eye. The "0x" of an EVM address stays with its first group. */
 export function addressGroups(a: Address): string[] {
   const start = a.startsWith('0x') ? 6 : 0
   return [...(start ? [a.slice(0, start)] : []), ...(a.slice(start).match(/.{1,4}/g) ?? [])]
+}
+
+/** Balances with prices. Feeds can live on another network, and a missing price never hides a balance. */
+export async function readBalances(chain: Chain, network: Network, owner: Address, custom: Token[], open: (network: Network) => Promise<Chain>): Promise<Holding[]> {
+  const feedOf = (asset: string) => (asset === 'native' ? network.native.usdFeed : network.tokens.find((t) => t.address === asset)?.usdFeed) ?? null
+  const away = [network.native, ...network.tokens].map((c) => c.usdFeed).filter((f): f is Feed & { network: string } => !!f?.network)
+  const prices = new Map<Feed, bigint | null>()
+  const [holdings] = await Promise.all([
+    chain.holdings(owner, custom),
+    ...[...new Set(away.map((f) => f.network))].map(async (id) => {
+      const [home, feeds] = [networkById(id), away.filter((f) => f.network === id)]
+      if (home) try { (await (await open(home)).prices?.(feeds))?.forEach((p, i) => prices.set(feeds[i]!, p)) } catch { /* shown without a price */ }
+    }),
+  ])
+  return holdings.map((h) => { const feed = feedOf(h.asset); return feed?.network ? { ...h, price: prices.get(feed) ?? null } : h })
 }

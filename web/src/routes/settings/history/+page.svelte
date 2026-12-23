@@ -6,7 +6,7 @@
   import Bar from '#lib/ui/Bar.svelte'
   import Icon from '#lib/ui/Icon.svelte'
   let key = $state(app.data.etherscanKey)
-  const names = (free: boolean) => list(NETWORKS.filter((n) => !n.testnet && n.etherscanFree === free).map((n) => n.name))
+  const names = (free: boolean) => list(NETWORKS.filter((n) => n.family === 'evm' && n.family === 'evm' && !n.testnet && n.etherscanFree === free).map((n) => n.name))
 </script>
 
 <Bar title={t('fullHistory')} back="#/settings" />

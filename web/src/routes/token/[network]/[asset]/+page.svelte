@@ -21,12 +21,12 @@
       <p class="muted">{value && h.price ? `${t('about', { value: dollars(value) })}, ${t('perUnit', { price: dollars(showCents(h.price / 1000000n, settings.separators)), symbol: h.symbol })}` : t('noPrice')}</p></div>
     <div class="two">
       {#if h.balance > 0n && app.online}<a class="btn" href="#/send?{h.network.id}/{h.asset}"><Icon name="send" size={20} width={2} />{t('send')}</a>{:else}<button type="button" class="btn" disabled>{t('send')}</button>{/if}
-      <a class="btn line" href="#/receive"><Icon name="recv" size={20} width={2} />{t('receive')}</a>
+      <a class="btn line" href="#/receive/{h.network.id}"><Icon name="recv" size={20} width={2} />{t('receive')}</a>
     </div>
     {#if h.asset !== 'native'}<div class="card stack tight"><h3>{t('contract')}</h3><FullAddress address={h.asset} /></div>{/if}
-    <section><h2>{t('history')}</h2><HistoryList {items} />{#if !app.data.etherscanKey}<a class="link" href="#/settings/history">{t('historyOn')}</a>{/if}</section>
+    <section><h2>{t('history')}</h2><HistoryList {items} />{#if h.network.family === 'evm' && !app.data.etherscanKey}<a class="link" href="#/settings/history">{t('historyOn')}</a>{/if}</section>
     <div class="bottom stack tight">
-      <a class="btn plain" href={addressUrl(h.network, app.address)} target="_blank" rel="noreferrer noopener"><Icon name="ext" size={20} width={2} />{t('openExplorer')}</a>
+      <a class="btn plain" href={addressUrl(h.network, app.addressOn(h.network))} target="_blank" rel="noreferrer noopener"><Icon name="ext" size={20} width={2} />{t('openExplorer')}</a>
       {#if h.custom}<button type="button" class="btn plain" onclick={async () => { const { network, asset } = h; await goto('#/'); await app.removeToken(network, asset) }}>{t('removeToken')}</button>{/if}
     </div>
   </main>

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { HDKey } from '@scure/bip32'
 import { entropyToMnemonic, mnemonicToEntropy, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39'
 import { wordlist } from '@scure/bip39/wordlists/english.js'
-import { getAddress, HDNodeWallet, Interface, Transaction, Wallet } from 'ethers'
+import { getAddress, HDNodeWallet, id, Interface, Transaction, Wallet } from 'ethers'
+import * as tron from './vectors-tron.mjs'
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../shared/test-vectors/${name}.json`, import.meta.url), 'utf8'))
 const hex = (bytes) => Buffer.from(bytes).toString('hex')
@@ -70,5 +71,6 @@ const amounts = load('amounts')
 each(amounts.accept, (v) => assert.equal(units(v.input, v.decimals), v.units))
 each(amounts.reject, (v) => assert.throws(() => units(v.input, v.decimals), undefined, v.input))
 
-each(load('account-key').vectors, (v) => assert.deepEqual(v.depths, [...v.address.toLowerCase().slice(2, 9)].map((c) => '0123456789abcdef'.indexOf(c) % 5)))
+await tron.verify(load('tron'), each)
+each(load('account-key').vectors, (v) => assert.deepEqual(v.depths, [...(v.address.startsWith('0x') ? v.address : id(v.address)).toLowerCase().slice(2, 9)].map((c) => '0123456789abcdef'.indexOf(c) % 5)))
 console.log(`vectors: ${count} verified independently`)

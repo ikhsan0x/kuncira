@@ -4,11 +4,15 @@
   "license": "GPL-3.0-only",
   "type": "module",
   "packageManager": "pnpm@12.30.1",
-  "engines": { "node": ">=26.15.1" },
+  "engines": {
+    "node": ">=26.15.1"
+  },
   "devDependencies": {
     "@scure/bip32": "2.5.0",
     "@scure/bip39": "2.5.0",
+    "@trustwallet/wallet-core": "4.11.2",
     "ethers": "6.18.0",
+    "tronweb": "6.5.2",
     "viem": "2.58.15"
   }
 }

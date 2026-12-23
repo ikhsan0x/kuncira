@@ -1,0 +1,87 @@
+import { newMnemonic } from '../src/lib/vault/entropy.ts'
+import { USDT } from './tron.ts'
+import { expect, go, importWallet, readAddress, reopen, test } from './wallet.ts'
+
+const FRIEND = 'TUaXDaHWTQ8tvPsTN8LuzEddzyFMpDPvQn'
+const shot = (name: string) => ({ path: `test-results/shots/${test.info().project.name}-tron-${name}.png`, fullPage: true })
+
+test('receives on TRON after choosing the network', async ({ page }) => {
+  await importWallet(page)
+  await go(page, '#/receive')
+  await expect(page.getByRole('heading', { name: 'Di jaringan mana?' })).toBeVisible()
+  await page.screenshot(shot('choose'))
+  await page.getByRole('link', { name: /^T TRON|TRON/ }).click()
+  await expect(page.getByRole('heading', { name: 'Terima di TRON' })).toBeVisible()
+  const address = await page.locator('[data-address]').getAttribute('data-address')
+  expect(address).toMatch(/^T[1-9A-HJ-NP-Za-km-z]{33}$/)
+  await expect(page.getByText('Hanya untuk TRON')).toBeVisible()
+  await page.screenshot(shot('receive'))
+})
+
+test('sends USDT and TRX on TRON @both', async ({ page, traffic }) => {
+  const { address: evm } = await importWallet(page)
+  const me = await readAddress(page, 'tron')
+  traffic.tron.coins.set(me, 100_000_000n)
+  traffic.tron.tokens.set(me, 250_000_000n)
+  traffic.tron.rows.push({ hash: 'ab'.repeat(32), from: FRIEND, to: me, asset: USDT, amount: 250_000_000n, time: Date.now() - 86_400_000 }, { hash: 'cd'.repeat(32), from: FRIEND, to: me, asset: USDT, amount: 1n, time: Date.now() })
+  await reopen(page)
+  await expect(page.getByText('US$ 278,00').first()).toBeVisible() // 100 × 0.28 + 250 × 1
+  await go(page, '#/history')
+  await expect(page.getByText('+250 USDT')).toBeVisible()
+  await expect(page.getByText('1 transfer')).toBeVisible() // the tiny one
+
+  await go(page, `#/send?tron/${USDT}`)
+  const to = page.getByLabel('Alamat penerima')
+  await to.fill(evm)
+  await expect(page.getByText('Ini alamat EVM. Koin di TRON hanya bisa dikirim ke alamat TRON, yang diawali T.')).toBeVisible()
+  await page.screenshot(shot('wrong-address'))
+  await to.fill(FRIEND.slice(0, -1) + 'z')
+  await expect(page.getByText('Ada huruf yang salah')).toBeVisible()
+  await to.fill(FRIEND)
+  await page.getByLabel('Jumlah').fill('100')
+  await page.getByRole('button', { name: 'Lanjut' }).click()
+  const review = page.getByRole('region', { name: 'Periksa dulu' })
+  await expect(review.getByText('Penerima belum punya USDT')).toBeVisible()
+  await expect(review.getByText('14,3313 TRX, US$ 4,01')).toBeVisible() // 130,285 energy, one tenth more, at 100 sun
+  await page.screenshot(shot('review'))
+  await review.getByRole('button', { name: 'Kirim 100 USDT' }).click()
+  await expect(page.getByRole('heading', { name: '100 USDT terkirim' })).toBeVisible()
+  await expect(page.getByText('13,0285 TRX')).toBeVisible()
+  expect(traffic.tron.tokens.get(FRIEND)).toBe(100_000_000n)
+
+  await go(page, '#/send?tron/native')
+  await to.fill(me)
+  await page.getByLabel('Jumlah').fill('1')
+  await page.getByRole('button', { name: 'Lanjut' }).click()
+  await expect(page.getByText('TRX tidak bisa dikirim ke alamat Anda sendiri')).toBeVisible()
+  await to.fill('TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6')
+  await page.getByRole('button', { name: 'Kirim semua' }).click()
+  await page.getByRole('button', { name: 'Lanjut' }).click()
+  await expect(review.getByText('Alamat ini belum pernah dipakai di TRON')).toBeVisible()
+  await review.getByRole('button', { name: /^Kirim .* TRX$/ }).click()
+  await expect(page.getByRole('heading', { name: /TRX terkirim/ })).toBeVisible()
+  expect(traffic.tron.coins.get(me)).toBe(0n)
+})
+
+test('keeps TRON apart from a server that fails, and never sends an expired transaction', async ({ page, traffic }) => {
+  await importWallet(page, newMnemonic(24))
+  const me = await readAddress(page, 'tron')
+  traffic.tron.coins.set(me, 50_000_000n)
+  traffic.tron.coins.set(FRIEND, 1n)
+  await reopen(page)
+  await expect(page.getByText('US$ 14,00').first()).toBeVisible()
+  await go(page, '#/send?tron/native')
+  await page.getByLabel('Alamat penerima').fill(FRIEND)
+  await page.getByLabel('Jumlah').fill('5')
+  await page.getByRole('button', { name: 'Lanjut' }).click()
+  const review = page.getByRole('region', { name: 'Periksa dulu' })
+  await expect(review.getByText('0 TRX', { exact: true })).toBeVisible()
+  await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 11 * 60_000 })
+  await review.getByRole('button', { name: 'Kirim 5 TRX' }).click()
+  await expect(page.getByText('transaksinya kedaluwarsa')).toBeVisible()
+  expect(traffic.tron.known.size).toBe(0)
+  await page.evaluate(() => { const now = Date.now; Date.now = () => now() - 11 * 60_000 })
+  traffic.down.add('tron')
+  await reopen(page)
+  await expect(page.getByText('Server TRON tidak menjawab').first()).toBeVisible()
+})

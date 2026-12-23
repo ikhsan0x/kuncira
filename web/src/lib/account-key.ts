@@ -1,5 +1,8 @@
 // The key drawing described in docs/account-key.md.
-const digits = (address: string) => [...address.slice(2).toLowerCase()].map((c) => Number.parseInt(c, 16))
+import { keccak256, stringToHex } from 'viem'
+
+/** The digits of an EVM address, or of the hash of any other address. */
+const digits = (address: string) => [...(address.startsWith('0x') ? address : keccak256(stringToHex(address))).slice(2).toLowerCase()].map((c) => Number.parseInt(c, 16))
 export const depthsOf = (address: string, count = 7) => digits(address).slice(0, count).map((d) => d % 5)
 
 export function keyBlade(address: string): string {

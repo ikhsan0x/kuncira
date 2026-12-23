@@ -1,0 +1,303 @@
+{
+  "about": "TRON accounts, addresses and transactions. \"unsigned\" is the raw_data message, \"hash\" its SHA-256 and the transaction ID. These phrases are public: never send funds to them.",
+  "accounts": [
+    {
+      "mnemonic": "test test test test test test test test test test test junk",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/195'/0'/0/0",
+          "privateKey": "0x15f0bbb1774be40b7a8d7965d637f324bda2f711fc5726a3dcc19585c6950954",
+          "address": "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/195'/0'/0/1",
+          "privateKey": "0x9b6ac6a6faf1dc64240f654475a7e668141e4205262367feb7269ef332113929",
+          "address": "TPjjvMwjPoDC32V2dGDYTkLH4E5LAtBZ6C"
+        },
+        {
+          "index": 2,
+          "path": "m/44'/195'/0'/0/2",
+          "privateKey": "0x0c88a7fee5bfbe5a354c225bfa8a9d09557466cdf56f887cc2d000e7354f9453",
+          "address": "TB7mhtkvfhsRBRhe5FuRa4tFXSEyGDe4eA"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/195'/0'/0/9",
+          "privateKey": "0x529ca9c20dd90893928ef9ce2bdfcecbc191ffc5ee93a0171427d9a28ea77718",
+          "address": "TJtuRzHcZ12gHZA8gKjqq589S7h4fYW8N1"
+        }
+      ]
+    },
+    {
+      "mnemonic": "legal winner thank year wave sausage worth useful legal winner thank yellow",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/195'/0'/0/0",
+          "privateKey": "0xabde94314a030ae8860a58db8adde7fc962cca2455db9d2979e480038c49dcbc",
+          "address": "TUJ2YbSDGtCqzRz7quPQidRCMC98jDAPXc"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/195'/0'/0/1",
+          "privateKey": "0xedcc66fce35befa1a43a43ba93e57ba71a378b84ea7ea49ba6204063b25f53bf",
+          "address": "TDsWXR86aKu4u3DnJiZrVxwuwDitd19qve"
+        },
+        {
+          "index": 2,
+          "path": "m/44'/195'/0'/0/2",
+          "privateKey": "0xcb573d8c4419e131f3422952675ce2b3aff0e0c1c866f1ade049267fabf2ce2d",
+          "address": "TLqWTABA7pkL7dT23xAmS52mmKajUqGdnf"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/195'/0'/0/9",
+          "privateKey": "0xb154d35ff135c842620193c5216a134d90704e2225bc2513fad29bd6b97883e0",
+          "address": "TJfnaWF1jyAodJANKtDhhE6SV6yjALKTxB"
+        }
+      ]
+    },
+    {
+      "mnemonic": "letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic avoid letter advice cage absurd amount doctor acoustic bless",
+      "accounts": [
+        {
+          "index": 0,
+          "path": "m/44'/195'/0'/0/0",
+          "privateKey": "0xafd696ca627d9c6ad7cc53b0fdd0677590aee85efbb29b222e8d5c7ca8a2d78d",
+          "address": "TPkWYD6sB4fjey4o13L9rJo3SCQEF8Vay4"
+        },
+        {
+          "index": 1,
+          "path": "m/44'/195'/0'/0/1",
+          "privateKey": "0x3b62ece344267623ed8a4f5055545472864efa891663fb12ae915f665b3eade4",
+          "address": "TUaXDaHWTQ8tvPsTN8LuzEddzyFMpDPvQn"
+        },
+        {
+          "index": 2,
+          "path": "m/44'/195'/0'/0/2",
+          "privateKey": "0x6dc2b961d2da347aa73b49347256001f98f8d76a3bd2efef8633d607222b9b5e",
+          "address": "TPL4hPvETozsRu4PncHVHcXKKvZscYzZy4"
+        },
+        {
+          "index": 9,
+          "path": "m/44'/195'/0'/0/9",
+          "privateKey": "0xb70f8794a4d195ec82c85ada143c515e8650e0063e0dbe9f6a6f6c725c8769e4",
+          "address": "TBs16zctfMNaiRDUbPjWiPDMEtMrBQVWkB"
+        }
+      ]
+    }
+  ],
+  "addresses": {
+    "accept": [
+      {
+        "input": "TUaXDaHWTQ8tvPsTN8LuzEddzyFMpDPvQn",
+        "address": "TUaXDaHWTQ8tvPsTN8LuzEddzyFMpDPvQn",
+        "evm": "0xcc20074eb0fd0281e8f4cef4169afe1c666fc79b"
+      },
+      {
+        "input": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "evm": "0xa614f803b6fd780986a42c78ec9c7f77e6ded13c"
+      },
+      {
+        "input": "T9yD14Nj9j7xAB4dbGeiX9h8unkKLxmGkn",
+        "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKLxmGkn",
+        "evm": "0x0000000000000000000000000000000000000001"
+      }
+    ],
+    "reject": [
+      {
+        "input": "TUaXDaHWTQ8tvPsTN8LuzEddzyFMpDPvQz",
+        "reason": "checksum"
+      },
+      {
+        "input": "TUaXDaHWTQatvPsTN8LuzEddzyFMpDPvQn",
+        "reason": "checksum"
+      },
+      {
+        "input": "TUaXDaHWTQ8tvPsTN8LuzEddzyFMpDPvQ",
+        "reason": "short"
+      },
+      {
+        "input": "TUaXDaHWTQ8tvPsTN8LuzEddzyFMpDPvQn1",
+        "reason": "long"
+      },
+      {
+        "input": "TUaXD0HWTQ8tvPsTN8LuzEddzyFMpDPvQn",
+        "reason": "character"
+      },
+      {
+        "input": "TUaXDlHWTQ8tvPsTN8LuzEddzyFMpDPvQn",
+        "reason": "character"
+      },
+      {
+        "input": "0xcc20074eb0fd0281e8f4cef4169afe1c666fc79b",
+        "reason": "prefix"
+      },
+      {
+        "input": "41cc20074eb0fd0281e8f4cef4169afe1c666fc79b",
+        "reason": "prefix"
+      },
+      {
+        "input": "",
+        "reason": "prefix"
+      },
+      {
+        "input": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+        "reason": "zero"
+      }
+    ]
+  },
+  "privateKey": "0x15f0bbb1774be40b7a8d7965d637f324bda2f711fc5726a3dcc19585c6950954",
+  "block": {
+    "number": 89104417,
+    "hash": "00000000054fa021019f380af5255e2d925e3c69ff1ecbec2901e6c766d36166",
+    "header": {
+      "number": 89104417,
+      "version": 40,
+      "timestamp": 1797988212000,
+      "txTrieRoot": "7baf96906813515fb36c947e25a32ecacd3b6b3fca9e2d9d1f0251f01dc754d3",
+      "parentHash": "00000000054fa0201f459a641e44e78c4d9f2e022bf7a27881f13f4b6934b986",
+      "witnessAddress": "412a4d700c196a78f8ff7f0bf17d93fe6018396d2e"
+    }
+  },
+  "vectors": [
+    {
+      "name": "TRX transfer",
+      "transaction": {
+        "owner": "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6",
+        "to": "TUJ2YbSDGtCqzRz7quPQidRCMC98jDAPXc",
+        "asset": "native",
+        "amount": "50000000",
+        "feeLimit": "0",
+        "timestamp": 1797988212000,
+        "expiration": 1797988812000
+      },
+      "unsigned": "0x0a02a0212208019f380af5255e2d40e089f083aa345a68080112640a2d747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e5472616e73666572436f6e747261637412330a1541e2e1a54926527fbb4e4420de4c6bab82beaee24d121541c901705cc4cbfdecf051f779d0de8b22759dd2601880e1eb1770a0bacb83aa34",
+      "hash": "b9bb7cf03d669b5c87b23302910e82d3b1f85689f9ad223d75f7ed35f0ff05a6",
+      "signature": "0x207a578268c5ec1ee59dea953732b5c188a9d375c7f3001b3587330d25c09edc4e4b0579c8695be620d1cec47e63dd6b8af5e22a22083849f60828759fd547e01b"
+    },
+    {
+      "name": "one sun",
+      "transaction": {
+        "owner": "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6",
+        "to": "TUJ2YbSDGtCqzRz7quPQidRCMC98jDAPXc",
+        "asset": "native",
+        "amount": "1",
+        "feeLimit": "0",
+        "timestamp": 1797988212000,
+        "expiration": 1797988812000
+      },
+      "unsigned": "0x0a02a0212208019f380af5255e2d40e089f083aa345a65080112610a2d747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e5472616e73666572436f6e747261637412300a1541e2e1a54926527fbb4e4420de4c6bab82beaee24d121541c901705cc4cbfdecf051f779d0de8b22759dd260180170a0bacb83aa34",
+      "hash": "3ecffd0df3b648d5c78eff3ec498e509a30f677da32b793a24e06d6eb4dc3391",
+      "signature": "0x32b8cd136494d99017468edcb6565af8aa1a3dd346b5cc07638c29269afc0499081c9c6c4c2c5bbd117cbb924231e2e4b67f84ed3e5c13764f9d20b09baed2021b"
+    },
+    {
+      "name": "127 sun, one byte",
+      "transaction": {
+        "owner": "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6",
+        "to": "TUJ2YbSDGtCqzRz7quPQidRCMC98jDAPXc",
+        "asset": "native",
+        "amount": "127",
+        "feeLimit": "0",
+        "timestamp": 1797988212000,
+        "expiration": 1797988812000
+      },
+      "unsigned": "0x0a02a0212208019f380af5255e2d40e089f083aa345a65080112610a2d747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e5472616e73666572436f6e747261637412300a1541e2e1a54926527fbb4e4420de4c6bab82beaee24d121541c901705cc4cbfdecf051f779d0de8b22759dd260187f70a0bacb83aa34",
+      "hash": "6affd0744446076c5151731c8b9eb70b8e85553908376f16c8c312670432a23f",
+      "signature": "0x55f46f998e12061eafb40cd59e95b3f25fe87daba6fe23da0329ae74f003512a2c921778282dc5cb977b9222b14dc81a57b4b0b60cea5385f73f978dcfd734321c"
+    },
+    {
+      "name": "128 sun, two bytes",
+      "transaction": {
+        "owner": "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6",
+        "to": "TUJ2YbSDGtCqzRz7quPQidRCMC98jDAPXc",
+        "asset": "native",
+        "amount": "128",
+        "feeLimit": "0",
+        "timestamp": 1797988212000,
+        "expiration": 1797988812000
+      },
+      "unsigned": "0x0a02a0212208019f380af5255e2d40e089f083aa345a66080112620a2d747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e5472616e73666572436f6e747261637412310a1541e2e1a54926527fbb4e4420de4c6bab82beaee24d121541c901705cc4cbfdecf051f779d0de8b22759dd26018800170a0bacb83aa34",
+      "hash": "a53c33dea615702a62d98ba09838bf62510ec69d3285835fa65214e15093a415",
+      "signature": "0x5f0e2e574bb493d1adbe880116a966b02c92b9ba1e08ec5c91904f6a58765ffd0f2331d9a9b747f534bf9eabae4f40789569fd8720f80d85d17cbb77874121291c"
+    },
+    {
+      "name": "large amount",
+      "transaction": {
+        "owner": "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6",
+        "to": "TUJ2YbSDGtCqzRz7quPQidRCMC98jDAPXc",
+        "asset": "native",
+        "amount": "9007199254740991",
+        "feeLimit": "0",
+        "timestamp": 1797988212000,
+        "expiration": 1797988812000
+      },
+      "unsigned": "0x0a02a0212208019f380af5255e2d40e089f083aa345a6c080112680a2d747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e5472616e73666572436f6e747261637412370a1541e2e1a54926527fbb4e4420de4c6bab82beaee24d121541c901705cc4cbfdecf051f779d0de8b22759dd26018ffffffffffffff0f70a0bacb83aa34",
+      "hash": "db6592a47aa7e9fb3df67928cc853d7a152d0f95e26b645fe9dcee03ac50d113",
+      "signature": "0x160c47c5361b9e919af2aa8097410d693d5b4e547a4b20547a9ed2e30284cc714204e82e0f065ff4a569272575cfb694740a1a471f7ad0e23e96459094d81b961b"
+    },
+    {
+      "name": "recipient with leading zero bytes",
+      "transaction": {
+        "owner": "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6",
+        "to": "T9yD14Nj9j7xAB4dbGeiX9h8unkKLxmGkn",
+        "asset": "native",
+        "amount": "50000000",
+        "feeLimit": "0",
+        "timestamp": 1797988212000,
+        "expiration": 1797988812000
+      },
+      "unsigned": "0x0a02a0212208019f380af5255e2d40e089f083aa345a68080112640a2d747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e5472616e73666572436f6e747261637412330a1541e2e1a54926527fbb4e4420de4c6bab82beaee24d12154100000000000000000000000000000000000000011880e1eb1770a0bacb83aa34",
+      "hash": "a1031c11aff20a64348bf740176192cabd5c1c1f1b701dcbcc9bf5ac304eec18",
+      "signature": "0x85f8541dc5e307850fb62e2362b483d0ec898229976a228515a0498d03e36b864e0774b0480e4d960d1be70b9c4cdbe10d552470866e961fce4e460c694bdf371c"
+    },
+    {
+      "name": "USDT transfer",
+      "transaction": {
+        "owner": "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6",
+        "to": "TUJ2YbSDGtCqzRz7quPQidRCMC98jDAPXc",
+        "asset": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "amount": "412500000",
+        "feeLimit": "14331350",
+        "timestamp": 1797988212000,
+        "expiration": 1797988812000
+      },
+      "unsigned": "0x0a02a0212208019f380af5255e2d40e089f083aa345aae01081f12a9010a31747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e54726967676572536d617274436f6e747261637412740a1541e2e1a54926527fbb4e4420de4c6bab82beaee24d121541a614f803b6fd780986a42c78ec9c7f77e6ded13c2244a9059cbb000000000000000000000000c901705cc4cbfdecf051f779d0de8b22759dd260000000000000000000000000000000000000000000000000000000001896402070a0bacb83aa349001d6dbea06",
+      "hash": "f3d13c675c5195753098a5a3afc240beffad267167515890ac0f3b3f0152da5d",
+      "signature": "0xe44d4f77555f08fe3aba2db56ac8baea5d02ac3173d2e708c52e9aab57fe02085355b53e5ffb3c7bf60d48399807f7b55fc235c435a4935e38f2a536b1e245f11c"
+    },
+    {
+      "name": "USDT transfer of the largest amount",
+      "transaction": {
+        "owner": "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6",
+        "to": "T9yD14Nj9j7xAB4dbGeiX9h8unkKLxmGkn",
+        "asset": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "amount": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+        "feeLimit": "500000000",
+        "timestamp": 1797988212000,
+        "expiration": 1797988812000
+      },
+      "unsigned": "0x0a02a0212208019f380af5255e2d40e089f083aa345aae01081f12a9010a31747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e54726967676572536d617274436f6e747261637412740a1541e2e1a54926527fbb4e4420de4c6bab82beaee24d121541a614f803b6fd780986a42c78ec9c7f77e6ded13c2244a9059cbb0000000000000000000000000000000000000000000000000000000000000001ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff70a0bacb83aa34900180cab5ee01",
+      "hash": "77246219e408a3e0a530afab9521d8ae547ef11117a07d9c78836ed10fb238b7",
+      "signature": "0x5ca5449f617a507a488e256fdff163a6771a0321e0d43e39c10e4d6a6d81259a06d7cde66ab48099560c1fdab10f4dd504d545c93e2de0528e7bd2a69b4a90ca1b"
+    },
+    {
+      "name": "other time",
+      "transaction": {
+        "owner": "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6",
+        "to": "TUJ2YbSDGtCqzRz7quPQidRCMC98jDAPXc",
+        "asset": "native",
+        "amount": "50000000",
+        "feeLimit": "0",
+        "timestamp": 1,
+        "expiration": 35184372088832
+      },
+      "unsigned": "0x0a02a0212208019f380af5255e2d40808080808080085a68080112640a2d747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e5472616e73666572436f6e747261637412330a1541e2e1a54926527fbb4e4420de4c6bab82beaee24d121541c901705cc4cbfdecf051f779d0de8b22759dd2601880e1eb177001",
+      "hash": "8615c980805c47d18d9769563a7ba24f9f92310bd16d2de6b0f32c725e7c3a8d",
+      "signature": "0x0399749a5fad8a33c60dbdb19e4c8c1d0a34ee086bad8a546b625f1fd618923c553b553fd97c1de98c7aab689adf593004bc1cca3e14cee440ae81cb9b92fc321b"
+    }
+  ]
+}

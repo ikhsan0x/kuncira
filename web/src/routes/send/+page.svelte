@@ -3,7 +3,7 @@
   import { page } from '$app/state'
   import { amountOf, app, valueOf } from '#lib/app.svelte.ts'
   import { parseAmount, showCents, showExact, toCents } from '#lib/amount.ts'
-  import { checkAddress, shortAddress } from '#lib/chain/index.ts'
+  import { checkAddress, kindOf, shortAddress } from '#lib/chain/index.ts'
   import { type Prepared, TransferError } from '#lib/chain/types.ts'
   import { dollars, settings, t } from '#lib/settings.svelte.ts'
   import { addressProblem } from '#lib/ui/address-text.ts'
@@ -34,7 +34,7 @@
 
   const to = $derived(holding ? checkAddress(holding.network, recipient) : null)
   const amount = $derived(holding ? parseAmount(text.replace(settings.separators.decimal, '.'), holding.decimals) : null)
-  const toError = $derived(recipient.trim() && to?.problem && (tried || recipient.length > 20 || to.problem !== 'short') ? addressProblem(to) : '')
+  const toError = $derived(recipient.trim() && to?.problem && (tried || recipient.length > 20 || to.problem !== 'short') ? addressProblem(to, holding!.network, recipient) : '')
   const amountError = $derived.by(() => {
     if (!holding || !text || all) return ''
     if (amount === null) return (text.split(settings.separators.decimal)[1] ?? '').length > holding.decimals ? t('amountPrecise', { symbol: holding.symbol, n: holding.decimals }) : t('amountBad', { example: `0${settings.separators.decimal}05` })
@@ -66,6 +66,7 @@
       const values = { network: h.network.name, symbol: h.network.native.symbol, amount: amountOf(h) }
       const problem = e instanceof TransferError ? e.problem : null
       if (problem === 'gas') error = { field: 'amount', text: t('gasNone', values), gas: true }
+      else if (problem === 'self' || problem === 'contract') error = { field: 'to', text: t(problem === 'self' ? 'selfTransfer' : 'contractRecipient', values) }
       else if (problem === 'token-contract') error = { field: 'to', text: t('tokenContract') }
       else if (problem === 'balance') error = { field: 'amount', text: t('amountOver', { ...values, symbol: h.symbol }) }
       else if (problem === 'amount') error = { field: 'amount', text: t('amountZero') }
@@ -81,7 +82,7 @@
       const { network } = holding
       const hash = await app.send(network, holding, prepared)
       await goto(`#/tx/${network.id}/${hash}`, { replaceState: true })
-    } catch (e) { error = { text: t('sendFailed', { reason: (e as Error).message }) }; prepared = null }
+    } catch (e) { error = { text: e instanceof TransferError && e.problem === 'expired' ? t('expired') : t('sendFailed', { reason: (e as Error).message }) }; prepared = null }
     busy = false
   }
   // Everything below comes from the signed bytes, not from the form.
@@ -95,7 +96,7 @@
     const own = app.ownAccount(x.to)
     return {
       to: x.to, amount: `${showExact(x.amount, holding.decimals, s)}`, value: cents !== null && !holding.network.testnet ? showCents(cents, s) : null,
-      fee: `${showExact(maxFee, native.decimals, s)} ${symbol}`,
+      fee: `${showExact(maxFee, native.decimals, s)} ${symbol}${feeCents && !holding.network.testnet ? `, ${dollars(showCents(feeCents, s))}` : ''}`,
       total: isNative ? `${showExact(x.amount + maxFee, native.decimals, s)} ${symbol}` : `${showExact(x.amount, holding.decimals, s)} ${holding.symbol}`,
       relation: own ? t('ownRecipient', { name: own }) : app.hasSentTo(x.to) ? t('knownRecipient') : t('newRecipient'), familiar: !!own || app.hasSentTo(x.to),
       // The second test needs no price, because a dishonest server could hide it.
@@ -118,7 +119,7 @@
       </div>
       <div>
         <label class="label" for="to">{t('recipient')}</label>
-        <div class={['field', { bad: toError || error?.field === 'to' }]}><input id="to" class="mono" bind:value={recipient} oninput={change} placeholder="0x…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={!!toError} aria-describedby="to-hint" />
+        <div class={['field', { bad: toError || error?.field === 'to' }]}><input id="to" class="mono" bind:value={recipient} oninput={change} placeholder="{kindOf(holding.network).start}…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={!!toError} aria-describedby="to-hint" />
           <button type="button" class="icon link-color" aria-label={t('scan')} onclick={() => (scanning = true)}><Icon name="scan" /></button></div>
         <div id="to-hint" aria-live="polite">{#if toError || error?.field === 'to'}<p class="hint bad"><Icon name="alert" size={18} width={2} /><span>{toError || error?.text}</span></p>{/if}</div>
       </div>
@@ -133,7 +134,7 @@
       {#if error && !error.field}<Note bad>{error.text}</Note>{/if}
       <div class="bottom stack tight go">
         <button class="btn" disabled={busy || !recipient || !text || !!toError || !!amountError || !app.online}>{t(busy && !view ? 'preparing' : 'next')}</button>
-        {#if error?.gas}<a class="btn line" href="#/receive"><Icon name="recv" size={20} width={2} />{t('gasReceive', { symbol: native.symbol })}</a>{/if}
+        {#if error?.gas}<a class="btn line" href="#/receive/{holding.network.id}"><Icon name="recv" size={20} width={2} />{t('gasReceive', { symbol: native.symbol })}</a>{/if}
       </div>
     </form>
     {#if view}
@@ -142,7 +143,8 @@
         <div class="card stack tight"><div class="row between"><h2>{t('toLabel')}</h2><KeyMark address={view.to} width={66} /></div><FullAddress address={view.to} large /></div>
         <Note icon={view.familiar ? 'check' : 'alert'}>{view.relation}</Note>
         {#if holding.network.testnet}<Note icon="alert">{t('testCoins')}</Note>{/if}
-        {#if view.high}<Note bad>{t('highFee')}</Note>{/if}
+        {#if prepared?.note}<Note icon="alert" bad={view.high}>{t(prepared.note === 'activation' ? 'noteActivation' : 'noteFirstToken', { network: holding.network.name, symbol: holding.symbol })}</Note>
+        {:else if view.high}<Note bad>{t('highFee')}</Note>{/if}
         <dl class="facts">
           <div><dt>{t('from')}</dt><dd>{app.accountName}, <span class="nowrap">{shortAddress(app.addressOn(holding.network))}</span></dd></div>
           <div><dt>{t('network')}</dt><dd>{holding.network.name}</dd></div>
