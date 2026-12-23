@@ -51,7 +51,7 @@ describe('shared vectors', () => {
     for (const v of vectors.plans) {
       const raw = parse((JSON.parse(v.unsigned) as Plan).tx)
       const inputs = v.inputs.map((i) => ({ ...i, path: i.path as [0 | 1, number] }))
-      expect(writePlan({ inputs, outputs: raw.outputs.map((o) => ({ script: o.script, value: o.amount })), change: v.change as Plan['change'], height: vectors.height }), v.name).toBe(v.unsigned)
+      expect(writePlan({ inputs, outputs: raw.outputs.map((o) => ({ script: o.script, value: o.amount })), change: v.change as Plan['change'] }), v.name).toBe(v.unsigned)
       const read = readPlan(BITCOIN, owner, v.unsigned)
       expect([read.to, String(read.amount), String(read.fee)]).toEqual([v.to, v.amount, v.fee])
       const signed = await SIGNERS.bitcoin.sign(seed, 0, v.unsigned)
@@ -77,6 +77,8 @@ describe('shared vectors', () => {
     expect(read({ change: null })).toThrow('Unsupported')
     expect(read({ inputs: [] })).toThrow('Unsupported')
     expect(read({ inputs: [input, input] })).toThrow('Unsupported')
+    // A lock time would let a server keep the transaction and pass it on much later.
+    expect(read({ tx: `${plan.tx.slice(0, -8)}40420f00` })).toThrow('Unsupported')
     expect(() => readPlan(BITCOIN, owner, v.unsigned.replace('"change"', '"extra":1,"change"'))).toThrow('Unsupported')
     expect(() => readPlan(BITCOIN, owner, ` ${v.unsigned}`)).toThrow('Unsupported')
     expect(() => verifySigned(BITCOIN, owner, v.unsigned, first.signed)).toThrow('differs')

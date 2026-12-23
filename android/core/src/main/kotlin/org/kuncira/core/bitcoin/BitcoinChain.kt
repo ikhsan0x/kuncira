@@ -82,7 +82,6 @@ internal class BitcoinChain(private val coin: Coin, private val network: Network
         if (amount != null && amount > holding.balance) fail(Problem.BALANCE)
         val account = async { ledger(from, 5000) }
         val price = async { rate(options.speed) }
-        val tip = async { servers.talk { it.text("/blocks/tip/height").trim().toLong().also { height -> if (height !in 0 until 500_000_000) throw IOException("The height makes no sense") } } }
         val rate = price.await()
         // A server may not know yet what this wallet sent a moment ago, and then its coins would look free.
         val ledger = account.await().let { known -> known.with(options.pending.filter { it !in known.txs }.map { id -> async { servers.every { Ledger.one(it, id) }.mapNotNull { it.getOrNull() } } }.awaitAll().flatten()) }
@@ -104,7 +103,7 @@ internal class BitcoinChain(private val coin: Coin, private val network: Network
         val back = if (choice.change > 0) Plan.Output(Account.of(coin, from).script(Spot(1, index)), choice.change) else null
         // The order of the outputs must not tell which one is the change.
         val swap = back != null && flip()
-        val unsigned = Plan.write(inputs, if (swap) listOf(back, pay) else listOfNotNull(pay, back), back?.let { listOf(if (swap) 0 else 1, index) }, tip.await())
+        val unsigned = Plan.write(inputs, if (swap) listOf(back, pay) else listOfNotNull(pay, back), back?.let { listOf(if (swap) 0 else 1, index) })
         val read = Plan.read(coin, from, unsigned)
         check(read.to == to && read.amount == choice.amount && read.fee == choice.fee && (amount == null || read.amount == amount.toLong())) { "The transaction does not match the request" }
         Prepared(

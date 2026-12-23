@@ -42,9 +42,10 @@ internal class Plan(
     class Reading(val transaction: Transaction, val inputs: List<Input>, val to: Address, val amount: Long, val fee: Long)
 
     companion object {
-        fun write(coins: List<Coin>, outputs: List<Output>, change: List<Int>?, height: Long): ByteArray {
-            // The sequence number allows a replacement with a higher fee, and makes the lock time count.
-            val transaction = Transaction(2, coins.map { TxIn(OutPoint(TxId(it.txid), it.vout.toLong()), ByteArray(0), SEQUENCE) }, outputs.map { TxOut(Satoshi(it.value), it.script) }, height)
+        fun write(coins: List<Coin>, outputs: List<Output>, change: List<Int>?): ByteArray {
+            // The sequence number allows a replacement with a higher fee. The lock time is zero, so that the transaction is valid at once.
+            // A height from a server would let that server hold it back until later.
+            val transaction = Transaction(2, coins.map { TxIn(OutPoint(TxId(it.txid), it.vout.toLong()), ByteArray(0), SEQUENCE) }, outputs.map { TxOut(Satoshi(it.value), it.script) }, 0)
             return json.encodeToString(Plan(Transaction.write(transaction).plainHex(), coins.map { Source(listOf(it.spot.branch, it.spot.index), it.from) }, change)).encodeToByteArray()
         }
 
@@ -58,7 +59,7 @@ internal class Plan(
             require(json.encodeToString(plan) == text) { "Unsupported transaction" }
             val account = Account.of(coin, owner)
             val transaction = parseTransaction(plan.tx)
-            require(transaction.version == 2L && !transaction.hasWitness && transaction.txIn.isNotEmpty() && transaction.txIn.size == plan.inputs.size) { "Unsupported transaction" }
+            require(transaction.version == 2L && transaction.lockTime == 0L && !transaction.hasWitness && transaction.txIn.isNotEmpty() && transaction.txIn.size == plan.inputs.size) { "Unsupported transaction" }
             require(transaction.txIn.map { it.outPoint }.toSet().size == plan.inputs.size && transaction.txIn.all { it.signatureScript.isEmpty() && it.sequence == SEQUENCE }) { "Unsupported transaction" }
             val inputs = transaction.txIn.zip(plan.inputs) { input, source ->
                 val earlier = parseTransaction(source.from)

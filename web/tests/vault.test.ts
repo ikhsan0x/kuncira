@@ -22,7 +22,8 @@ class Memory implements VaultStore {
 let store: Memory
 beforeEach(() => { store = new Memory(); published.allow = false })
 
-describe('vault', () => {
+// Argon2id is slow on purpose, and slower still on a busy computer.
+describe('vault', { timeout: 30_000 }, () => {
   it('creates, locks and unlocks', async () => {
     const vault = new Vault(store)
     const phrase = vault.newPhrase(12)

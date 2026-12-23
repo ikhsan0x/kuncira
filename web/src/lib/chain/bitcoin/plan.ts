@@ -25,11 +25,13 @@ const plain = (raw: Raw) => RawTx.encode({ ...raw, segwitFlag: false, witnesses:
 /** The ID of a transaction, which signatures do not change. */
 export const idOf = (raw: Raw) => toHex(sha256(sha256(plain(raw), 'bytes'), 'bytes').reverse())
 
-type Request = { inputs: { txid: string; vout: number; path: [Branch, number]; from: string }[]; outputs: { script: Uint8Array; value: bigint }[]; change: Plan['change']; height: number }
-export function writePlan({ inputs, outputs, change, height }: Request): string {
+type Request = { inputs: { txid: string; vout: number; path: [Branch, number]; from: string }[]; outputs: { script: Uint8Array; value: bigint }[]; change: Plan['change'] }
+export function writePlan({ inputs, outputs, change }: Request): string {
   const raw = {
-    version: 2, segwitFlag: false, lockTime: height,
-    // The sequence number allows a replacement with a higher fee, and makes the lock time count.
+    version: 2, segwitFlag: false,
+    // Valid at once. A height from a server would let that server hold the transaction back until later.
+    lockTime: 0,
+    // The sequence number allows a replacement with a higher fee.
     inputs: inputs.map((i) => ({ txid: fromHex(i.txid), index: i.vout, finalScriptSig: new Uint8Array(0), sequence: 0xffff_fffd })),
     outputs: outputs.map((o) => ({ amount: o.value, script: o.script })), witnesses: undefined,
   }
@@ -45,7 +47,7 @@ export function readPlan(coin: Coin, owner: string, text: string): Reading {
   const plan = JSON.parse(text) as Plan
   const raw = parse(plan.tx)
   const count = raw.inputs.length
-  if (raw.version !== 2 || raw.segwitFlag || !count || plan.inputs.length !== count) throw new Error('Unsupported transaction')
+  if (raw.version !== 2 || raw.lockTime !== 0 || raw.segwitFlag || !count || plan.inputs.length !== count) throw new Error('Unsupported transaction')
   const seen = new Set<string>()
   const inputs = raw.inputs.map((input, i): Input => {
     const { path, from } = plan.inputs[i]!

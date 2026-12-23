@@ -15,7 +15,6 @@ const hex = (bytes) => Buffer.from(bytes).toString('hex')
 const COINS = [['bitcoin', 0, networks.bitcoin], ['bitcoin-testnet', 1, networks.testnet]]
 const SPEC = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 const SEQUENCE = 0xfffffffd
-const HEIGHT = 981278
 /** A Taproot address whose key would be the number 5, which is no point of the curve. */
 const OFF_CURVE = codec.toBech32(Buffer.alloc(32).fill(5, 31), 1, 'bc')
 assert.ok(!ecc.isXOnlyPoint(Buffer.alloc(32).fill(5, 31)))
@@ -87,7 +86,6 @@ export function generate(phrases) {
     if (change) outputs.splice(change[0], 0, [pay(node, [1, change[1]], networks.bitcoin).output, total - amount - fee])
     const tx = new Transaction()
     tx.version = 2
-    tx.locktime = HEIGHT
     for (const s of sources) tx.addInput(s.tx.getHash(), s.vout, SEQUENCE)
     for (const [script, value] of outputs) tx.addOutput(script, BigInt(value))
     const unsigned = JSON.stringify({ tx: tx.toHex(), inputs: sources.map((s) => ({ path: s.path, from: s.tx.toHex() })), change })
@@ -129,7 +127,7 @@ export function generate(phrases) {
         { input: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', reason: 'prefix' }, { input: '', reason: 'prefix' },
       ],
     },
-    wallet, height: HEIGHT, selections, plans,
+    wallet, selections, plans,
   }
 }
 
@@ -166,7 +164,7 @@ export async function verify(file, each) {
     const twice = (...parts) => sha256(sha256(Buffer.concat(parts)))
     const id = twice(version, Buffer.from([inputs.length]), ...inputs.flatMap((i) => [i.outpoint, Buffer.from([0]), i.sequence]), Buffer.from([outputs.length]), body, lock).reverse().toString('hex')
     assert.equal(id, v.hash)
-    assert.equal(lock.readUInt32LE(), file.height)
+    assert.equal(lock.readUInt32LE(), 0)
     inputs.forEach((input, i) => {
       const want = v.inputs[i]
       assert.equal(Buffer.from(input.outpoint.subarray(0, 32)).reverse().toString('hex'), want.txid)

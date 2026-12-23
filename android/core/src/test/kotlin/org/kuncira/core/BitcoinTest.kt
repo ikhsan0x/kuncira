@@ -104,7 +104,7 @@ class BitcoinTest {
             val outputs = parseTransaction(Json.parseToJsonElement(v.str("unsigned")).jsonObject.str("tx")).txOut.map { Plan.Output(it.publicKeyScript.toByteArray(), it.amount.sat) }
             val coins = v.list("inputs").map { i -> Plan.Coin(i.str("txid"), i.num("vout").toInt(), i.getValue("path").jsonArray.map { it.jsonPrimitive.int }.let { (a, b) -> Spot(a, b) }, i.str("from")) }
             val change = v.getValue("change").let { c -> if (c is JsonNull) null else c.jsonArray.map { it.jsonPrimitive.int } }
-            assertEquals(v.str("name"), v.str("unsigned"), Plan.write(coins, outputs, change, file.num("height")).decodeToString())
+            assertEquals(v.str("name"), v.str("unsigned"), Plan.write(coins, outputs, change).decodeToString())
             val read = Plan.read(BITCOIN, owner, unsigned)
             assertEquals(listOf(v.str("to"), v.str("amount"), v.str("fee")), listOf(read.to.text, "${read.amount}", "${read.fee}"))
             val signed = Keys.sign(phrase, 0, owner, unsigned)
@@ -129,6 +129,8 @@ class BitcoinTest {
         assertTrue("another account" in read(v.replace("\"change\":[1,0]", "\"change\":[1,1]")))
         assertTrue("Unsupported" in read(v.replace("\"change\":[1,0]", "\"change\":null")))
         assertTrue("Unsupported" in read(v.replace(Regex("\"inputs\":\\[.*],\"change"), "\"inputs\":[],\"change")))
+        // A lock time would let a server keep the transaction and pass it on much later.
+        assertTrue("Unsupported" in read(v.replace("00000000\",\"inputs\"", "40420f00\",\"inputs\"")))
         assertTrue("Unsupported" in read(v.replace("\"change\"", "\"extra\":1,\"change\"")))
         assertTrue("Unsupported" in read(" $v"))
         assertTrue("Not a transaction" in read(v.replace("\",\"inputs\"", "00\",\"inputs\"")))

@@ -107,7 +107,6 @@ export class BitcoinNode {
   async answer(path: string, query: URLSearchParams, post?: string): Promise<Answer> {
     const [kind, name, ...rest] = path.split('/').slice(1)
     if (path === '/block-height/0') return { status: 200, body: GENESIS[this.#id]! }
-    if (path === '/blocks/tip/height') return { status: 200, body: String(this.height) }
     if (path === '/fee-estimates') return { status: 203, body: JSON.stringify(this.fees) }
     if (kind === 'addresses' && this.bulk) {
       const list = this.#list(JSON.parse(post!) as string[])
@@ -146,8 +145,8 @@ export class Core {
     for (let i = 0; ; i++) { try { await core.call('getblockcount'); break } catch (e) { if (i > 100) throw e; await new Promise((r) => setTimeout(r, 200)) } }
     await core.call('createwallet', 'miner')
     core.#address = await core.call('getnewaddress') as string
-    // New coins can be spent after 100 blocks. The wallet's transactions name the height of the test node, so go beyond it.
-    await core.call('generatetoaddress', 1100, core.#address)
+    // New coins can be spent after 100 blocks.
+    await core.call('generatetoaddress', 120, core.#address)
     return core
   }
   async stop() { this.#process.kill(); await new Promise((r) => this.#process.once('exit', r)); rmSync(this.#dir, { recursive: true, force: true }) }

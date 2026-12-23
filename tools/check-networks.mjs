@@ -90,7 +90,6 @@ async function bitcoin(network, url) {
   }
   const genesis = (await ask('/block-height/0')).text
   need(genesis === network.genesis && genesis.endsWith(network.chainId.toString(16)), `${network.id}: ${url} answers for another chain`)
-  need(Number((await ask('/blocks/tip/height')).text) > 0, `${network.id}: ${url} has no height`)
   const fees = JSON.parse((await ask('/fee-estimates')).text)
   need(['2', '6', '144'].every((n) => fees[n] > 0), `${network.id}: ${url} has no fees`)
   // The first payment of every chain is in its first block after the genesis block.

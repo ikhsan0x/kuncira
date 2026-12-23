@@ -56,10 +56,9 @@ export function openBitcoin(coin: Coin, network: Network, servers: Servers, flip
     if (amount !== 'all' && amount <= 0n) throw new TransferError('amount')
     if (amount !== 'all' && amount > holding.balance) throw new TransferError('balance')
     const wallet = walletOf(from)
-    const [, rate, height] = await Promise.all([sync(servers, coin, from, wallet, 5000), rateFor(speed), servers.talk(async (s) => Number(await s.text('/blocks/tip/height')))])
+    const [rate] = await Promise.all([rateFor(speed), sync(servers, coin, from, wallet, 5000)])
     // A server may not know yet what this wallet sent a moment ago, and then its coins would look free.
     await Promise.all(pending.filter((id) => !wallet.txs.has(id)).map(async (id) => { for (const t of await servers.every((s) => one(s, id))) if (t && !(t instanceof Error)) wallet.txs.set(id, t) }))
-    if (!Number.isSafeInteger(height) || height < 0 || height >= 500_000_000) throw new Error('The height makes no sense')
     const script = scriptOf(coin, to)
     const least = dustOf(script)
     if (amount !== 'all' && amount < least) throw new TransferError('min-send', undefined, least)
@@ -81,7 +80,7 @@ export function openBitcoin(coin: Coin, network: Network, servers: Servers, flip
     // The order of the outputs must not tell which one is the change.
     const swap = outputs.length > 1 && flip()
     if (swap) outputs.reverse()
-    const unsigned = writePlan({ inputs, outputs, change: choice.change ? [swap ? 0 : 1, index] : null, height })
+    const unsigned = writePlan({ inputs, outputs, change: choice.change ? [swap ? 0 : 1, index] : null })
     const read = readPlan(coin, from, unsigned)
     if (read.to !== to || read.amount !== choice.amount || read.fee !== choice.fee || (amount !== 'all' && read.amount !== amount)) throw new Error('The transaction does not match the request')
     return { unsigned, transfer: { to, asset: 'native', amount: read.amount }, maxFee: read.fee, stale: Date.now() + LIFETIME, notes: amount === 'all' && waiting > 0n ? ['waiting'] : [] }

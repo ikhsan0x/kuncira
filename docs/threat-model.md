@@ -49,6 +49,7 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 - Solana addresses have no checksum. An address that no wallet can have, or that belongs to a program, **must** be refused, and an address that was never used gets a warning.
 - A Solana transaction is valid for about half a minute, so the app refers to a newer block right before it signs. Nothing else in the reviewed transaction **may** change, and the app compares the bytes to make sure.
 - A Bitcoin transaction does not say how much its inputs hold, so a server could hide a very high fee. The app therefore takes along every earlier transaction in full. Its hash is part of the new transaction, and the amounts are read from it.
+- The lock time of a Bitcoin transaction **must** be zero. With a height that a server names, a dishonest one could make the transaction valid only much later, and pass it on then. A transfer that no server has known for 14 days counts as failed, although somebody who kept it could still pass it on until its coins are spent.
 - Change **must** return to a key of the same account, and the vault derives that key itself before it signs. The position of the change is chosen with the system's cryptographic generator, so that it does not stand out.
 - Bitcoin that others have sent is spent only after it is in a block, because the sender could still take it back.
 - A Taproot address that no key can exist for **must** be refused.
