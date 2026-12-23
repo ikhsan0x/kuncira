@@ -11,7 +11,7 @@ The name comes from *kunci*, the Indonesian word for "key".
 
 Kuncira is in development. The web app and the Android app work, but they have not been audited and there is no release yet, so any download that claims to be Kuncira is not ours. Use them only with test coins for now.
 
-The web app installs, opens offline and can be self-hosted. The Android app is native, needs Android 11 or newer, and keeps the wallet behind the phone's fingerprint or screen lock. Both support Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, TRON and Solana, in Indonesian and English.
+The web app installs, opens offline and can be self-hosted. The Android app is native, needs Android 11 or newer, and keeps the wallet behind the phone's fingerprint or screen lock. Both support Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, TRON, Solana and Bitcoin, in Indonesian and English.
 
 ## Stay safe
 
@@ -32,6 +32,7 @@ The web app installs, opens offline and can be self-hosted. The Android app is n
 | `docs/logo.md` | The geometry of the logo, and how to use it |
 | `docs/self-host.md` | How to run the web app yourself |
 | `docs/tron-node.md` | How to test with real transfers on a private TRON network |
+| `docs/bitcoin-node.md` | How to test with real transfers on a private Bitcoin network |
 | `web/` | The web app: SvelteKit, built as static files |
 | `android/core/` | Keys, transactions and network access in Kotlin, without Android |
 | `android/app/` | The Android app: Android Keystore and Jetpack Compose |
@@ -55,7 +56,7 @@ For the Android app you also need JDK 25 and the Android SDK, with `ANDROID_HOME
 cd web && pnpm install && pnpm dev
 ```
 
-To try transfers without real money, turn on **Show test networks** in the settings and use Sepolia, TRON Nile or Solana Devnet.
+To try transfers without real money, turn on **Show test networks** in the settings and use Sepolia, TRON Nile, Solana Devnet or Bitcoin Testnet4.
 
 ## Work on the Android app
 

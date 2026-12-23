@@ -1,6 +1,8 @@
 // The contract that every kind of blockchain fulfils. Screens and state know only these types.
 import type { AssetId, Feed, Network, Token } from './networks'
 
+/** What an account is on a network: its address, or on networks like Bitcoin the public key that all its addresses come from. */
+export type Owner = string
 /** An address that `ChainKind.check` accepted, in the one form the app shows. */
 export type Address = string
 export type AddressProblem = 'prefix' | 'short' | 'long' | 'character' | 'checksum' | 'zero' | 'length'
@@ -11,7 +13,7 @@ export type Holding = { network: Network; asset: AssetId; symbol: string; name: 
 export type TokenProblem = 'none' | 'known' | 'impostor' | 'unsupported'
 export type FoundToken = { token: Token; problem: TokenProblem }
 
-export type TransferProblem = 'token-contract' | 'amount' | 'balance' | 'gas' | 'rejected' | 'expired' | 'self' | 'contract' | 'invalid' | 'frozen' | 'min-new' | 'min-left'
+export type TransferProblem = 'token-contract' | 'amount' | 'balance' | 'gas' | 'rejected' | 'expired' | 'self' | 'contract' | 'invalid' | 'frozen' | 'waiting' | 'min-send' | 'min-new' | 'min-left'
 export class TransferError extends Error {
   readonly problem: TransferProblem
   /** The smallest amount that the network allows, for the problems that start with `min`. */
@@ -21,7 +23,7 @@ export class TransferError extends Error {
 /** What a transaction does, read from its bytes. */
 export type Transfer = { to: Address; asset: AssetId; amount: bigint }
 /** What the user should know about the recipient. The first three explain why the fee is higher than usual. */
-export type Note = 'activation' | 'first-token' | 'token-account' | 'unused'
+export type Note = 'activation' | 'first-token' | 'token-account' | 'unused' | 'waiting'
 export type Prepared = {
   /** The bytes to sign, in the text form of the family. */
   unsigned: string; transfer: Transfer
@@ -33,7 +35,12 @@ export type Prepared = {
   stale?: number
   notes?: Note[]
 }
-export type TransferRequest = { from: Address; to: Address; holding: Holding; native: Holding; amount: bigint | 'all' }
+/** How soon a transaction should be carried out, on networks where a higher fee is faster. */
+export type Speed = 'slow' | 'normal' | 'fast'
+export type TransferRequest = { from: Owner; to: Address; holding: Holding; native: Holding; amount: bigint | 'all'; speed?: Speed
+  /** Transactions of this account that still wait, so that their coins are not spent a second time. */
+  pending?: string[]
+}
 
 export type Outcome = { status: 'pending' } | { status: 'success' | 'failed'; fee: bigint }
 /** The network answered, and will certainly not carry out this transaction. After any other error it may still arrive. */
@@ -50,7 +57,9 @@ export type HistoryPage = { items: HistoryItem[]; hidden: number; problem?: Hist
 /** One network, through a server that has proven it serves that network. */
 export interface Chain {
   /** The network's own coin first, then every token. It fails rather than show a balance that was not read. */
-  holdings(owner: Address, custom: Token[]): Promise<Holding[]>
+  holdings(owner: Owner, custom: Token[]): Promise<Holding[]>
+  /** The number of the first address that was never used, for networks where it changes. Known after `holdings`. */
+  next?(owner: Owner): number | undefined
   /** Reads a token contract the user pasted. Names are untrusted text. */
   lookup(contract: Address): Promise<FoundToken | null>
   /** Builds a transfer on this device, and reads it back from its bytes. */
@@ -62,7 +71,7 @@ export interface Chain {
   /** With `expires`, a transaction that never arrived counts as failed some time after that moment. */
   outcome(sent: Pick<HistoryItem, 'hash' | 'time' | 'expires'>): Promise<Outcome>
   /** Transfers of this address, for families that need no Etherscan. */
-  history?(owner: Address, custom: Token[]): Promise<HistoryPage>
+  history?(owner: Owner, custom: Token[]): Promise<HistoryPage>
   /** Reads Chainlink price feeds on this network. A feed without a fresh price gives null. */
   prices?(feeds: Feed[]): Promise<(bigint | null)[]>
 }
@@ -75,8 +84,13 @@ export interface ChainKind {
   /** A QR code can hold a bare address or a payment link. Anything beyond the address is ignored. */
   fromScan(text: string): AddressCheck
   /** Accepts only transfers that this wallet makes itself. */
-  read(unsigned: string): Transfer
+  read(unsigned: string, owner: Owner): Transfer
   /** Confirms that the vault signed these bytes with this account. Returns the transaction's ID. */
-  verify(unsigned: string, signed: string, from: Address): Promise<string>
+  verify(unsigned: string, signed: string, from: Owner): Promise<string>
+  /** The choice of speeds, with the minutes that each usually takes. */
+  speeds?: Record<Speed, number>
+  /** For networks where an account has many addresses: one of them, and whether an address is among the first `count`. */
+  receive?(owner: Owner, index: number): Address
+  owns?(owner: Owner, address: Address, count: number): boolean
   open(network: Network, url?: string): Promise<Chain>
 }

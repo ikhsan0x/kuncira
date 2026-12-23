@@ -51,11 +51,11 @@
   {/if}
   {#if empty}
     <div class="stack nothing"><h2>{t('emptyTitle')}</h2><p class="muted">{t('emptyText')}</p>
-      <a class="btn" href="#/receive"><Icon name="recv" size={20} width={2} />{t('emptyGo')}</a><a class="btn line" href="#/add-token"><Icon name="plus" size={20} width={2} />{t('addToken')}</a></div>
+      <a class="btn" href="#/receive"><Icon name="recv" size={20} width={2} />{t('emptyGo')}</a>{#if app.tokenNetworks.length}<a class="btn line" href="#/add-token"><Icon name="plus" size={20} width={2} />{t('addToken')}</a>{/if}</div>
   {:else}
     <div class="columns">
       <section>
-        <div class="row between"><h2>{t('assets')}</h2><a class="link" href="#/add-token"><Icon name="plus" size={18} width={2} />{t('addToken')}</a></div>
+        <div class="row between"><h2>{t('assets')}</h2>{#if app.tokenNetworks.length}<a class="link" href="#/add-token"><Icon name="plus" size={18} width={2} />{t('addToken')}</a>{/if}</div>
         <ul class="list">
           {#each app.visible as h (`${h.network.id} ${h.asset}`)}
             <li><a class="item" href="#/token/{h.network.id}/{h.asset}"><Coin symbol={h.symbol} /><span class="grow"><b>{h.name}</b><small>{h.network.name}</small></span><span class="end"><b class="nowrap">{amountOf(h)} {h.symbol}</b><small>{worth(h)}</small></span></a></li>

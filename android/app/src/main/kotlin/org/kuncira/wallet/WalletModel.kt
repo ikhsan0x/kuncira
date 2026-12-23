@@ -39,15 +39,20 @@ import org.kuncira.core.Keys
 import org.kuncira.core.Network
 import org.kuncira.core.Networks
 import org.kuncira.core.Outcome
+import org.kuncira.core.Owner
 import org.kuncira.core.Phrase
 import org.kuncira.core.Prepared
 import org.kuncira.core.RefusedException
+import org.kuncira.core.SendOptions
 import org.kuncira.core.Signed
+import org.kuncira.core.Speed
 import org.kuncira.core.Status
 import org.kuncira.core.Token
 import org.kuncira.core.TransferException
 import org.kuncira.core.balances
 import org.kuncira.core.evm.Etherscan
+import org.kuncira.core.forgetAccounts
+import org.kuncira.core.kind
 import org.kuncira.core.mergeHistory
 import org.kuncira.core.open
 import org.kuncira.wallet.vault.Gate
@@ -66,6 +71,8 @@ data class WalletData(
     val rpc: Map<String, String> = emptyMap(), val etherscanKey: String = "", val testnets: Boolean = false, val hidden: Set<String> = emptySet(),
     /** Transfers seen on networks whose servers forget them, by address. */
     val seen: Map<String, List<HistoryItem>> = emptyMap(),
+    /** The number of the first unused address, for accounts whose address changes. */
+    val next: Map<String, Int> = emptyMap(),
 )
 
 data class Reading(val items: List<Holding>, val time: Long, val failed: Boolean)
@@ -81,7 +88,7 @@ class WalletModel(
     var opening by mutableStateOf(opening); private set
     var stage by mutableStateOf(Stage.STARTING); private set
     var data by mutableStateOf(fresh()); private set
-    /** The addresses of every account the wallet can have, also of those not added yet. */
+    /** What every account the wallet can have is on each family of networks, also of those not added yet. Transfers are kept under these. */
     private var known by mutableStateOf(emptyList<AccountAddresses>())
     var readings by mutableStateOf(emptyMap<String, Reading>()); private set
     var fetched by mutableStateOf(Fetched()); private set
@@ -90,13 +97,20 @@ class WalletModel(
     var online by mutableStateOf(true); private set
 
     val addresses: List<Address> get() = known.take(data.accounts.size).map { it.getValue(Family.EVM) }
-    /** The EVM address stands for the whole account: its drawing comes from it. For receiving and sending use [addressOn]. */
+    /** The EVM address stands for the whole account: its drawing comes from it. For receiving use [addressOn]. */
     val address: Address get() = addresses[data.current]
-    fun addressOn(network: Network): Address = known[data.current].getValue(network.family)
+    /** What the open account is on this network, for reading and sending. */
+    private fun ownerOn(network: Network): Owner = known[data.current].getValue(network.family)
+    /** The address to receive on. */
+    fun addressOn(network: Network): Address = ownerOn(network).let { network.family.kind.receive(it, data.next[it.text] ?: 0) }
+    /** Whether an account has this address. Where addresses change, it looks a little further than the last used one. */
+    private fun Owner.has(address: Address) = family.kind.owns(this, address, (data.next[text] ?: 0) + 20)
     private val sent: List<HistoryItem> get() = known.getOrNull(data.current)?.values.orEmpty().flatMap { data.sent[it.text].orEmpty() }
     val accountName: String get() = data.accounts[data.current]
     val available: List<Network> by derivedStateOf { Networks.all.filter { !it.testnet || data.testnets } }
     val networks: List<Network> by derivedStateOf { available.filter { it.id !in data.hidden } }
+    /** Networks where a token can be added. */
+    val tokenNetworks: List<Network> by derivedStateOf { networks.filter { it.tokens.isNotEmpty() } }
     val holdings: List<Holding> by derivedStateOf { networks.flatMap { readings[it.id]?.items.orEmpty() } }
     val visible: List<Holding> by derivedStateOf { holdings.filter { it.balance.signum() > 0 || it.token?.custom == true }.sortedByDescending { it.cents() ?: BigInteger.valueOf(-1) } }
     val totalCents: BigInteger by derivedStateOf { holdings.fold(BigInteger.ZERO) { sum, h -> sum + (h.cents() ?: BigInteger.ZERO) } }
@@ -168,6 +182,8 @@ class WalletModel(
     fun lock(byHand: Boolean = false) {
         lockedByHand = byHand
         listOf(reading, polling, asking).forEach { it?.cancel() }
+        chains.clear()
+        forgetAccounts()
         known = emptyList()
         data = fresh()
         readings = emptyMap()
@@ -181,7 +197,6 @@ class WalletModel(
         lock()
         viewModelScope.launch {
             saving.withLock { withContext(NonCancellable) { vault.erase(); store.erase() } }
-            chains.clear()
             stage = Stage.EMPTY
         }
     }
@@ -208,11 +223,15 @@ class WalletModel(
         }
     }
     private suspend fun read(network: Network) {
-        val owner = addressOn(network)
-        val next = try { Reading(chain(network).balances(network, owner, customTokens(network), ::chain), System.currentTimeMillis(), false) } catch (e: CancellationException) { throw e } catch (_: Exception) {
+        val owner = ownerOn(network)
+        val chain = chain(network)
+        val next = try { Reading(chain.balances(network, owner, customTokens(network), ::chain), System.currentTimeMillis(), false) } catch (e: CancellationException) { throw e } catch (_: Exception) {
             readings[network.id].let { Reading(it?.items.orEmpty(), it?.time ?: System.currentTimeMillis(), true) }
         }
-        if (stage == Stage.OPEN && owner == addressOn(network)) readings = readings + (network.id to next)
+        if (stage != Stage.OPEN || owner != ownerOn(network)) return
+        readings = readings + (network.id to next)
+        // Remembered, so that a used address is not shown again, also without a connection.
+        chain.next(owner)?.let { n -> if (n > (data.next[owner.text] ?: 0)) change { it.copy(next = it.next + (owner.text to n)) } }
     }
 
     fun refreshHistory() {
@@ -229,9 +248,9 @@ class WalletModel(
             val (evm, others) = networks.partition { it.family == Family.EVM }
             coroutineScope {
                 for (network in others) launch {
-                    val page = try { chain(network).history(addressOn(network), customTokens(network)) } catch (e: CancellationException) { throw e } catch (_: Exception) { HistoryPage(emptyList(), 0, HistoryProblem.OFFLINE) }
+                    val page = try { chain(network).history(ownerOn(network), customTokens(network)) } catch (e: CancellationException) { throw e } catch (_: Exception) { HistoryPage(emptyList(), 0, HistoryProblem.OFFLINE) }
                     if (page != null) add(network, page)
-                    if (network.shortHistory && !page?.items.isNullOrEmpty()) remember(addressOn(network).text, page.items)
+                    if (network.shortHistory && !page?.items.isNullOrEmpty()) remember(ownerOn(network).text, page.items)
                 }
                 // One network after another: the free plan allows only a few calls per second.
                 if (key.isNotEmpty()) for (network in evm) {
@@ -285,19 +304,20 @@ class WalletModel(
     fun showNetwork(network: Network, on: Boolean) { change { it.copy(hidden = if (on) it.hidden - network.id else it.hidden + network.id) }; if (on) { refresh(); refreshHistory() } }
 
     fun holding(id: String): Holding? = holdings.find { it.id == id }
-    fun nameOf(address: Address): String? = data.accounts.filterIndexed { i, _ -> known.getOrNull(i)?.get(address.family) == address }.firstOrNull()
+    fun nameOf(address: Address): String? = data.accounts.filterIndexed { i, _ -> known.getOrNull(i)?.get(address.family)?.has(address) == true }.firstOrNull()
     fun hasSentTo(address: Address) = history.any { it.direction == Direction.OUT && it.other == address.text && it.status != Status.FAILED }
 
     // --- sending ---
 
-    suspend fun prepare(holding: Holding, to: Address, amount: BigInteger?): Prepared {
+    suspend fun prepare(holding: Holding, to: Address, amount: BigInteger?, speed: Speed = Speed.NORMAL): Prepared {
+        val waiting = sent.filter { it.networkId == holding.network.id && it.status == Status.PENDING }.map { it.hash }
         val native = checkNotNull(holding("${holding.network.id}/${Holding.NATIVE}"))
-        return chain(holding.network).prepare(addressOn(holding.network), to, holding, native, amount)
+        return chain(holding.network).prepare(ownerOn(holding.network), to, holding, native, amount, SendOptions(speed, waiting))
     }
 
     /** Signs, records and broadcasts. The record is saved first, so a lost connection never hides a transfer. Null means the user said no. */
     suspend fun send(holding: Holding, prepared: Prepared, gate: Gate): String? = guarded {
-        val (from, index) = addressOn(holding.network) to data.current
+        val (from, index) = ownerOn(holding.network) to data.current
         if (prepared.stale?.let { time() > it - 30_000 } == true) throw TransferException(TransferException.Problem.EXPIRED)
         val chain = chain(holding.network)
         // On some networks a transaction is valid for less than a minute, and Android's prompt can take longer. So it always refers to a recent block.
@@ -312,10 +332,10 @@ class WalletModel(
         try { withContext(NonCancellable) { broadcast(holding, ready, from, signed) } } finally { sending = false; touch() /* leaves a minute to read the result */ }
     }
 
-    private suspend fun broadcast(holding: Holding, prepared: Prepared, from: Address, signed: Signed): String {
+    private suspend fun broadcast(holding: Holding, prepared: Prepared, from: Owner, signed: Signed): String {
         val hash = signed.hash
         val transfer = prepared.transfer
-        val item = HistoryItem(hash, holding.network.id, if (transfer.to == from) Direction.SELF else Direction.OUT, transfer.to.text, holding.asset, holding.symbol, holding.decimals, transfer.amount.toString(), System.currentTimeMillis(), Status.PENDING, expires = prepared.expires)
+        val item = HistoryItem(hash, holding.network.id, if (from.has(transfer.to)) Direction.SELF else Direction.OUT, transfer.to.text, holding.asset, holding.symbol, holding.decimals, transfer.amount.toString(), System.currentTimeMillis(), Status.PENDING, expires = prepared.expires)
         data = data.copy(sent = data.sent + (from.text to (listOf(item) + data.sent[from.text].orEmpty()).take(500)))
         save(data)
         try { chain(holding.network).broadcast(signed) } catch (e: RefusedException) {
@@ -330,6 +350,7 @@ class WalletModel(
         polling?.cancel()
         if (stage != Stage.OPEN) return
         polling = viewModelScope.launch {
+            val asked = mutableMapOf<String, Long>()
             while (true) {
                 val pending = sent.filter { it.status == Status.PENDING }
                 if (pending.isEmpty()) break
@@ -337,9 +358,12 @@ class WalletModel(
                 delay(if (pending.any { System.currentTimeMillis() - it.time < 120_000 }) 3_000 else 30_000)
                 for (item in pending) try {
                     val network = Networks.byId(item.networkId) ?: continue
+                    // Where blocks take minutes, asking every few seconds only wears out free servers.
+                    if (clock() - (asked[item.hash] ?: (Long.MIN_VALUE / 2)) < network.pace * 1000) continue
+                    asked[item.hash] = clock()
                     val outcome = chain(network).outcome(item.hash, item.time, item.expires) as? Outcome.Done ?: continue
                     val done = item.copy(status = if (outcome.success) Status.SUCCESS else Status.FAILED, fee = outcome.fee.toString())
-                    val owner = addressOn(network).text
+                    val owner = ownerOn(network).text
                     change { d -> d.copy(sent = d.sent + (owner to d.sent[owner].orEmpty().map { if (it.hash == done.hash && it.networkId == done.networkId) done else it })) }
                     read(network)
                 } catch (e: CancellationException) { throw e } catch (_: Exception) { /* try again on the next round */ }

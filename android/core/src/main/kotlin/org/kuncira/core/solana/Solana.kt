@@ -55,7 +55,7 @@ internal object Solana : ChainKind {
     }
 
     override fun open(network: Network, url: String?, http: Http): Chain {
-        fun servers(urls: List<String>) = Servers(http, urls, { answer -> (answer["error"] as? JsonObject)?.takeUnless(SolanaRpc::isVerdict)?.let { it.text("message") ?: "Unknown error" } }) { ask ->
+        fun servers(urls: List<String>) = Servers(http, urls, { answer -> (answer["error"] as? JsonObject)?.takeUnless(SolanaRpc::isVerdict)?.let { it.text("message") ?: "Unknown error" } }) { ask, _ ->
             if (ask("", SolanaRpc.request("getGenesisHash")).text("result") != network.genesis) throw WrongNetworkException("Not ${network.name}")
         }
         val main = SolanaRpc(servers(url?.let(::listOf) ?: network.rpc))

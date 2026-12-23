@@ -81,12 +81,33 @@ async function solana(network, url) {
     need(text.includes(token.onchainSymbol), `${network.id} ${token.symbol}: symbol differs`)
   })
 }
+/** Bitcoin has no interface that wallets share, so the apps use the one of block explorers (Esplora). It answers with plain text or JSON. */
+async function bitcoin(network, url) {
+  const ask = async (path, body) => {
+    const res = await fetch(url + path, { method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(15000), headers: { origin: 'https://example.org' }, body })
+    need(['*', 'https://example.org'].includes(res.headers.get('access-control-allow-origin')), `${network.id}: ${url} blocks browsers`)
+    return { status: res.status, text: (await res.text()).trim() }
+  }
+  const genesis = (await ask('/block-height/0')).text
+  need(genesis === network.genesis && genesis.endsWith(network.chainId.toString(16)), `${network.id}: ${url} answers for another chain`)
+  need(Number((await ask('/blocks/tip/height')).text) > 0, `${network.id}: ${url} has no height`)
+  const fees = JSON.parse((await ask('/fee-estimates')).text)
+  need(['2', '6', '144'].every((n) => fees[n] > 0), `${network.id}: ${url} has no fees`)
+  // The first payment of every chain is in its first block after the genesis block.
+  const [block] = [(await ask('/block-height/1')).text]
+  const [id] = JSON.parse((await ask(`/block/${block}/txids`)).text)
+  const { vout, status } = JSON.parse((await ask(`/tx/${id}`)).text)
+  need(status.confirmed && vout.length > 0 && /^[0-9a-f]+$/.test((await ask(`/tx/${id}/hex`)).text), `${network.id}: ${url} cannot show a transaction`)
+  need((await ask(`/tx/${'ab'.repeat(32)}`)).status === 404, `${network.id}: ${url} knows a transaction that does not exist`)
+  const { status: refused, text } = await ask('/tx', '0200')
+  need(refused === 400 && text.includes('-22'), `${network.id}: ${url} does not explain a refusal`)
+}
 const evm = networks.filter((n) => n.family === 'evm')
 const later = (ms) => new Promise((r) => setTimeout(r, ms))
 await Promise.all([...networks.filter((n) => n.family === 'tron').flatMap((n) => [
   ...n.rpc.map((url) => tron(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
   ...n.history.map((url) => later(7000).then(() => tronHistory(n, url)).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
-]), ...networks.filter((n) => n.family === 'solana').flatMap((n) => n.rpc.map((url) => solana(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...evm.flatMap((n) => [
+]), ...networks.filter((n) => n.family === 'solana').flatMap((n) => n.rpc.map((url) => solana(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('bitcoin')).flatMap((n) => n.rpc.map((url) => bitcoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...evm.flatMap((n) => [
   ...n.rpc.map((url) => rpcServer(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message.split('\n')[0]}`))),
   contracts(n, n.rpc[0]).catch((e) => problems.push(`${n.id}: ${e.shortMessage ?? e.message}`)),
 ])])

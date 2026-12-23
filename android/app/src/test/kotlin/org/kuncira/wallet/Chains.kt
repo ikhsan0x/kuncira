@@ -33,7 +33,7 @@ fun evmAddress(phrase: List<String>, account: Int = 0): Address = Keys.addresses
 /** One local chain per network, with stand-ins for the contracts the wallet reads, as in web/e2e/chains.ts. */
 object Chains {
     val ETH: BigInteger = BigInteger.TEN.pow(18)
-    private val prices = mapOf("ETH / USD" to "3150", "USDC / USD" to "1", "USDT / USD" to "1", "BNB / USD" to "600", "MATIC / USD" to "0.5", "TRX / USD" to "0.28", "SOL / USD" to "200")
+    private val prices = mapOf("ETH / USD" to "3150", "USDC / USD" to "1", "USDT / USD" to "1", "BNB / USD" to "600", "MATIC / USD" to "0.5", "TRX / USD" to "0.28", "SOL / USD" to "200", "BTC / USD" to "100000")
     private val evm = Networks.all.filter { it.family == Family.EVM }
     private val fixtures = File(System.getProperty("kuncira.shared"), "../web/e2e/fixtures")
     private fun code(name: String) = File(fixtures, "$name.hex").readText().trim()
@@ -84,20 +84,24 @@ object Chains {
         var etherscan: ((Map<String, String>) -> String)? = null
         val tron = TronNode()
         val solana = SolanaNode()
+        val bitcoin = BitcoinNode()
         /** What was asked, by network, to see who learns the address. */
         val asked = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
-        private val byHost = Networks.all.flatMap { n -> (n.rpc + n.history).map { URI(it).host to n } }.toMap()
+        /** One host can serve a network and its test network, so the longest address counts. */
+        private val byAddress = Networks.all.flatMap { n -> (n.rpc + n.history).map { URI(it).run { host + path.trimEnd('/') } to n } }.sortedByDescending { it.first.length }
 
-        private fun Interceptor.Chain.answer(text: String) = Response.Builder().request(request()).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(text.toResponseBody("application/json".toMediaType())).build()
+        private fun Interceptor.Chain.answer(text: String, code: Int = 200) = Response.Builder().request(request()).protocol(Protocol.HTTP_1_1).code(code).message("OK").body(text.toResponseBody("application/json".toMediaType())).build()
         val http = Http(OkHttpClient.Builder().addInterceptor { chain ->
             val url = chain.request().url
             synchronized(hosts) { hosts += url.host }
             etherscan?.takeIf { url.host == "api.etherscan.io" }?.let { return@addInterceptor chain.answer(it(url.queryParameterNames.associateWith { name -> url.queryParameter(name).orEmpty() })) }
-            val network = byHost[url.host]
+            val (base, network) = byAddress.find { (url.host + url.encodedPath).startsWith(it.first) } ?: ("" to null)
             val id = network?.id
             if (network == null || id in down) throw IOException("${url.host} is not reachable")
             val body = okio.Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
-            asked += network.id to body
+            val path = (url.host + url.encodedPath).removePrefix(base) + url.encodedQuery?.let { "?$it" }.orEmpty()
+            asked += network.id to if (network.native.symbol == "BTC") path else body
+            if (network.native.symbol == "BTC") return@addInterceptor bitcoin.answer((if (network.testnet) "/testnet4" else "") + path, body.takeIf { chain.request().method == "POST" }).let { (code, text) -> chain.answer(text, code) }
             if (network.family == Family.SOLANA) return@addInterceptor chain.answer(solana.answer(network, body))
             if (network.family == Family.TRON) return@addInterceptor chain.answer(tron.answer(network, url.encodedPath, body))
             if (hideReceipts && "eth_getTransactionReceipt" in body) return@addInterceptor chain.answer("""{"jsonrpc":"2.0","id":1,"result":null}""")

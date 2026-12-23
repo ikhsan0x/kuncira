@@ -19,6 +19,7 @@ import org.kuncira.core.Network
 import org.kuncira.core.Outcome
 import org.kuncira.core.Prepared
 import org.kuncira.core.RefusedException
+import org.kuncira.core.SendOptions
 import org.kuncira.core.Signed
 import org.kuncira.core.Token
 import org.kuncira.core.Transfer
@@ -85,7 +86,7 @@ internal class SolanaChain(private val network: Network, private val rpc: Solana
         next() to next()
     }.getOrDefault("" to "")
 
-    override suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?): Prepared = coroutineScope {
+    override suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?, options: SendOptions): Prepared = coroutineScope {
         fun fail(problem: Problem, least: BigInteger? = null): Nothing = throw TransferException(problem, least)
         val token = holding.token
         if (token != null && to.text == token.address) fail(Problem.TOKEN_CONTRACT)

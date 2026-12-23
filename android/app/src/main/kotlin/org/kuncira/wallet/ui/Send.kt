@@ -2,17 +2,22 @@ package org.kuncira.wallet.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -52,6 +58,7 @@ import org.kuncira.core.Amount
 import org.kuncira.core.Holding
 import org.kuncira.core.Network
 import org.kuncira.core.Prepared
+import org.kuncira.core.Speed
 import org.kuncira.core.TransferException
 import org.kuncira.core.check
 import org.kuncira.core.kind
@@ -61,10 +68,14 @@ import org.kuncira.wallet.R
 import org.kuncira.wallet.WalletModel
 import org.kuncira.wallet.vault.KeyDestroyedException
 
+/** How the addresses of a network begin, in words when there are several ways. */
+@Composable
+private fun startsOf(network: Network): String = network.family.kind.start.split(", ").let { if (it.size == 1) it[0] else say(R.string.one_of, "list" to it.dropLast(1).joinToString(", "), "last" to it.last()) }
+
 /** Says what is wrong with an address, and names the other network when it belongs to one. */
 @Composable
-fun problemText(check: AddressCheck.Invalid, network: Network, text: String): String = network.otherKind(text)?.let { say(if (network.family.kind.start.isEmpty()) R.string.addr_other_any else R.string.addr_other, "kind" to it.label, "network" to network.name, "start" to network.family.kind.start) } ?: when (check.problem) {
-    AddressCheck.Problem.PREFIX -> say(R.string.addr_prefix, "network" to network.name, "start" to network.family.kind.start)
+fun problemText(check: AddressCheck.Invalid, network: Network, text: String): String = network.otherKind(text)?.let { say(if (network.family.kind.start.isEmpty()) R.string.addr_other_any else R.string.addr_other, "kind" to it.label, "network" to network.name, "start" to startsOf(network)) } ?: when (check.problem) {
+    AddressCheck.Problem.PREFIX -> say(R.string.addr_prefix, "network" to network.name, "start" to startsOf(network))
     AddressCheck.Problem.SHORT -> say(R.string.addr_short, "n" to check.count)
     AddressCheck.Problem.LONG -> say(R.string.addr_long, "n" to check.count)
     AddressCheck.Problem.CHARACTER -> say(R.string.addr_character)
@@ -96,6 +107,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
     var allText by rememberSaveable { mutableStateOf<String?>(null) }
     val all = text.isNotEmpty() && allText == text
     var tried by remember { mutableStateOf(false) }
+    var speed by rememberSaveable { mutableStateOf(Speed.NORMAL) }
     var choosing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Pair<Where, String>?>(null) }
@@ -123,7 +135,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
 
     val check = holding.network.check(recipient)
     val to = check.orNull
-    val badTo = (check as? AddressCheck.Invalid)?.takeIf { recipient.isNotBlank() && (tried || recipient.length > 20 || it.problem != AddressCheck.Problem.SHORT) }?.let { problemText(it, holding.network, recipient) } ?: error?.takeIf { it.first == Where.RECIPIENT }?.second
+    val badTo = (check as? AddressCheck.Invalid)?.takeIf { recipient.isNotBlank() && (tried || recipient.length > 20 || it.problem !in setOf(AddressCheck.Problem.SHORT, AddressCheck.Problem.LENGTH)) }?.let { problemText(it, holding.network, recipient) } ?: error?.takeIf { it.first == Where.RECIPIENT }?.second
     val amount = Amount.parse(text.replace(s.decimal, '.'), holding.decimals)
     val badAmount = when {
         text.isEmpty() || all -> null
@@ -142,14 +154,15 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
         changed()
         scope.launch {
             val values = arrayOf<Pair<String, Any>>("network" to holding.network.name, "symbol" to holding.network.native.symbol)
-            try { prepared = model.prepare(holding, target, if (all) null else amount) } catch (e: CancellationException) { throw e } catch (e: TransferException) {
+            try { prepared = model.prepare(holding, target, if (all) null else amount, speed) } catch (e: CancellationException) { throw e } catch (e: TransferException) {
                 error = when (e.problem) {
                     TransferException.Problem.GAS -> Where.GAS to context.say(R.string.gas_none, *values)
                     TransferException.Problem.SELF -> Where.RECIPIENT to context.say(R.string.self_transfer, "network" to holding.network.name, "symbol" to holding.symbol)
                     TransferException.Problem.CONTRACT -> Where.RECIPIENT to context.say(R.string.contract_recipient, "symbol" to holding.symbol)
                     TransferException.Problem.INVALID -> Where.RECIPIENT to context.say(R.string.invalid_recipient, *values)
-                    TransferException.Problem.MIN_NEW, TransferException.Problem.MIN_LEFT ->
-                        Where.AMOUNT to context.say(if (e.problem == TransferException.Problem.MIN_NEW) R.string.min_new else R.string.min_left, *values, "amount" to Amount.exact(e.least!!, holding.network.native.decimals, s))
+                    TransferException.Problem.WAITING -> Where.AMOUNT to context.say(R.string.waiting_coins, *values)
+                    TransferException.Problem.MIN_NEW, TransferException.Problem.MIN_LEFT, TransferException.Problem.MIN_SEND ->
+                        Where.AMOUNT to context.say(when (e.problem) { TransferException.Problem.MIN_NEW -> R.string.min_new; TransferException.Problem.MIN_LEFT -> R.string.min_left; else -> R.string.min_send }, *values, "amount" to Amount.exact(e.least!!, holding.network.native.decimals, s))
                     TransferException.Problem.TOKEN_CONTRACT -> Where.RECIPIENT to context.say(R.string.token_contract)
                     TransferException.Problem.BALANCE -> Where.AMOUNT to context.say(R.string.amount_over, "amount" to Amount.show(holding.balance, holding.decimals, s), "symbol" to holding.symbol)
                     TransferException.Problem.AMOUNT -> Where.AMOUNT to context.say(R.string.amount_zero)
@@ -196,10 +209,33 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: Address?, on
             Field(recipient, { recipient = it.filterNot(Char::isWhitespace); changed() }, say(R.string.recipient), bad = badTo != null, mono = true, wrap = true, keyboard = AddressKeyboard) { RoundAction(Icon.SCAN, say(R.string.scan), { onScan(holding.network) }, colors.link) }
             if (badTo != null) Hint(badTo, bad = true)
         }
+        if (holding.network.family.kind.speeds.isNotEmpty()) Speeds(holding.network.family.kind.speeds, speed) { speed = it; changed() }
         if (gas != null) Note(gas, bad = true)
         error?.takeIf { it.first == Where.ALL }?.let { Note(it.second, bad = true) }
     }
     if (choosing) Sheet({ choosing = false }, say(R.string.choose_coin)) { for (h in choices) CoinRow(h) { picked = h.id; field.clearText(); changed(); choosing = false } }
+}
+
+/** Notes that do not explain the fee. */
+private val QUIET = setOf(Prepared.Note.UNUSED, Prepared.Note.WAITING)
+
+@Composable
+private fun Speeds(speeds: Map<Speed, Int>, chosen: Speed, onChoose: (Speed) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Say(say(R.string.speed), style = Type.label, color = colors.textMuted)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+        for ((speed, minutes) in speeds) {
+            val on = speed == chosen
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                Modifier.weight(1f).fillMaxHeight().clip(shape).background(if (on) colors.accentTint else colors.background).border(2.dp, if (on) colors.link else colors.fieldBorder, shape).selectable(on, role = Role.RadioButton) { onChoose(speed) }.heightIn(min = 62.dp).padding(6.dp, 8.dp),
+                Arrangement.Center, Alignment.CenterHorizontally,
+            ) {
+                Say(say(when (speed) { Speed.SLOW -> R.string.speed_slow; Speed.NORMAL -> R.string.speed_normal; Speed.FAST -> R.string.speed_fast }), style = Type.strong, color = if (on) colors.link else colors.text, align = TextAlign.Center)
+                Say(if (minutes >= 1440) say(R.string.one_day) else if (minutes == 60) say(R.string.one_hour) else say(R.string.minutes, "n" to minutes), style = Type.small, color = colors.textMuted, align = TextAlign.Center)
+            }
+        }
+    }
+    Say(say(R.string.speed_text), style = Type.small, color = colors.textMuted)
 }
 
 /** Everything here comes from the bytes that will be signed, not from the form. */
@@ -236,10 +272,11 @@ private fun Review(model: WalletModel, holding: Holding, native: Holding, ready:
             Prepared.Note.FIRST_TOKEN -> R.string.note_first_token
             Prepared.Note.TOKEN_ACCOUNT -> R.string.note_token_account
             Prepared.Note.UNUSED -> R.string.note_unused
-        }, "network" to holding.network.name, "symbol" to holding.symbol), bad = high && note != Prepared.Note.UNUSED)
-        if (high && ready.notes.all { it == Prepared.Note.UNUSED }) Note(say(R.string.high_fee), bad = true)
+            Prepared.Note.WAITING -> R.string.note_waiting
+        }, "network" to holding.network.name, "symbol" to holding.symbol), bad = high && note !in QUIET)
+        if (high && ready.notes.all { it in QUIET }) Note(say(R.string.high_fee), bad = true)
         Column {
-            Fact(say(R.string.from), "${model.accountName}, ${model.addressOn(holding.network).short}")
+            Fact(say(R.string.from), if (holding.network.family.kind.changes) model.accountName else "${model.accountName}, ${model.addressOn(holding.network).short}")
             Fact(say(R.string.network), holding.network.name)
             Fact(say(R.string.max_fee), fee)
             Fact(say(R.string.total_out), total, last = true)

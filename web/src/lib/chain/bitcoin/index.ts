@@ -1,0 +1,23 @@
+import type { ChainKind } from '../types'
+import { bitcoinServers, openBitcoin } from './chain'
+import { addressAt, BITCOIN, checkCoin, type Coin, ownsAddress, TESTNET } from './coin'
+import { readPlan, verifySigned } from './plan'
+
+const make = (coin: Coin): ChainKind => ({
+  name: coin.name,
+  start: coin.start,
+  check: (text) => checkCoin(coin, text),
+  fromScan: (text) => checkCoin(coin, text.trim().replace(new RegExp(`^${coin.scheme}:`, 'i'), '').split(/[?&]/)[0] ?? ''),
+  read: (unsigned, owner) => { const { to, amount } = readPlan(coin, owner, unsigned); return { to, asset: 'native', amount } },
+  verify: async (unsigned, signed, owner) => verifySigned(coin, owner, unsigned, signed),
+  receive: (owner, index) => addressAt(coin, owner, 0, index),
+  owns: (owner, address, count) => checkCoin(coin, address).address === address && ownsAddress(coin, owner, address, count),
+  speeds: { slow: 1440, normal: 60, fast: 20 },
+  open: async (network, url) => {
+    const servers = bitcoinServers(network, url ? [url] : network.rpc)
+    await servers.ready()
+    return openBitcoin(coin, network, servers)
+  },
+})
+export const bitcoin = make(BITCOIN)
+export const bitcoinTestnet = make(TESTNET)

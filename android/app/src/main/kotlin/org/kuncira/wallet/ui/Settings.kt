@@ -195,7 +195,7 @@ fun FullHistory(model: WalletModel, onBack: () -> Unit, onSaved: () -> Unit) {
 fun AddToken(model: WalletModel, scanned: Address?, onScan: (Network) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var network by remember { mutableStateOf(model.networks.first()) }
+    var network by remember { mutableStateOf(model.tokenNetworks.first()) }
     var text by remember { mutableStateOf(scanned?.text.orEmpty()) }
     var found by remember { mutableStateOf<FoundToken?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -220,7 +220,7 @@ fun AddToken(model: WalletModel, scanned: Address?, onScan: (Network) -> Unit, o
     }) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Say(say(R.string.network), style = Type.label)
-            for (pair in model.networks.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (n in pair) Chip(n.name, n == network, Modifier.weight(1f)) { network = n; reset() }; repeat(3 - pair.size) { Box(Modifier.weight(1f)) } }
+            for (pair in model.tokenNetworks.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (n in pair) Chip(n.name, n == network, Modifier.weight(1f)) { network = n; reset() }; repeat(3 - pair.size) { Box(Modifier.weight(1f)) } }
         }
         Column { Field(text, { text = it.filterNot(Char::isWhitespace); reset() }, say(R.string.contract), bad = problem != null, mono = true, wrap = true, keyboard = AddressKeyboard) { RoundAction(Icon.SCAN, say(R.string.scan), { onScan(network) }, colors.link) }; problem?.let { Hint(it, bad = true) } }
         if (token != null) {

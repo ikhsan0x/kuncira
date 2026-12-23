@@ -1,12 +1,18 @@
+import { bitcoin, bitcoinTestnet } from './bitcoin'
+import { forgetWallets } from './bitcoin/chain'
+import { forgetKeys } from './bitcoin/coin'
 import { evm } from './evm'
 import { type Family, type Feed, type Network, networkById, type Token } from './networks'
 import { solana } from './solana'
 import { tron } from './tron'
-import type { Address, AddressCheck, Chain, ChainKind, Holding } from './types'
+import type { Address, AddressCheck, Chain, ChainKind, Holding, Owner } from './types'
 
-export const KINDS: Record<Family, ChainKind> = { evm, tron, solana }
+export const KINDS: Record<Family, ChainKind> = { evm, tron, solana, bitcoin, 'bitcoin-testnet': bitcoinTestnet }
 export const kindOf = (network: Network) => KINDS[network.family]
 export const openChain = (network: Network, url?: string) => kindOf(network).open(network, url)
+
+/** Forgets what is known about the accounts of a wallet that was locked. */
+export function forgetAccounts() { forgetWallets(); forgetKeys() }
 
 export const checkAddress = (network: Network, text: string): AddressCheck => kindOf(network).check(text)
 /** The kind of network that an address belongs to, when it is not this one. */
@@ -20,7 +26,7 @@ export function addressGroups(a: Address): string[] {
 }
 
 /** Balances with prices. Feeds can live on another network, and a missing price never hides a balance. */
-export async function readBalances(chain: Chain, network: Network, owner: Address, custom: Token[], open: (network: Network) => Promise<Chain>): Promise<Holding[]> {
+export async function readBalances(chain: Chain, network: Network, owner: Owner, custom: Token[], open: (network: Network) => Promise<Chain>): Promise<Holding[]> {
   const feedOf = (asset: string) => (asset === 'native' ? network.native.usdFeed : network.tokens.find((t) => t.address === asset)?.usdFeed) ?? null
   const away = [network.native, ...network.tokens].map((c) => c.usdFeed).filter((f): f is Feed & { network: string } => !!f?.network)
   const prices = new Map<Feed, bigint | null>()

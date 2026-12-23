@@ -51,6 +51,7 @@ import org.kuncira.core.Network
 import org.kuncira.core.Networks
 import org.kuncira.core.Status
 import org.kuncira.core.check
+import org.kuncira.core.kind
 import org.kuncira.wallet.R
 import org.kuncira.wallet.WalletModel
 
@@ -109,6 +110,7 @@ private fun ReceiveAt(model: WalletModel, address: Address, networks: List<Netwo
             { Action(say(if (copied) R.string.copied else R.string.copy), { context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("address", address.text)); copied = true }, it, icon = if (copied) Icon.CHECK else Icon.COPY) },
             { Action(say(R.string.share), { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address.text), shareTitle)) }, it, Look.LINE, Icon.SHARE) },
         )
+        if (networks.first().family.kind.changes) Note(say(R.string.new_address), icon = Icon.CHECK)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Say(say(if (one) R.string.only_network else R.string.one_address, "networks" to names), Modifier.semantics { heading() }, Type.strong)
             Say(say(if (one) R.string.only_network_text else R.string.one_address_text), style = Type.small, color = colors.textMuted)
@@ -122,7 +124,8 @@ fun Coin(model: WalletModel, id: String, go: (Screen) -> Unit, onBack: () -> Uni
     val h = model.holding(id) ?: return Page(say(R.string.not_found), onBack) { }
     val items = model.history.filter { it.networkId == h.network.id && it.asset.equals(h.asset, ignoreCase = true) }
     Page(say(R.string.on_network, "asset" to h.name, "network" to h.network.name), onBack, {
-        Action(say(R.string.open_explorer), { openLink(context, h.network.addressUrl(model.addressOn(h.network))) }, Modifier.fillMaxWidth(), Look.PLAIN, Icon.EXT)
+        // One of many addresses would only show a part of the account.
+        if (!h.network.family.kind.changes) Action(say(R.string.open_explorer), { openLink(context, h.network.addressUrl(model.addressOn(h.network))) }, Modifier.fillMaxWidth(), Look.PLAIN, Icon.EXT)
         h.token?.takeIf { it.custom }?.let { token -> Action(say(R.string.remove_token), { onBack(); model.removeToken(h.network, token) }, Modifier.fillMaxWidth(), Look.PLAIN) }
     }) {
         Column {

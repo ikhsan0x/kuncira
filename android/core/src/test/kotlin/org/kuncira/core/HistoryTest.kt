@@ -53,12 +53,16 @@ class HistoryTest {
         val owner = evmAddress("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045")
         for (network in Networks.all) {
             val chain = network.open()
-            val owner = if (network.family == Family.EVM) owner else network.check(network.tokens.first().address).orNull!!
+            val owner = when {
+                network.family == Family.EVM -> owner
+                network.family.kind.changes -> Address(network.family, "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V") // the example of BIP-84
+                else -> network.check(network.tokens.first().address).orNull!!
+            }
             val holdings = chain.balances(network, owner, emptyList()) { it.open() }
             assertEquals(network.name, network.tokens.size + 1, holdings.size)
             if (!network.testnet) for (h in holdings) assertEquals("${network.name} ${h.symbol} has a price", true, h.price != null)
             assertEquals(Outcome.Pending, chain.outcome(if (network.family == Family.SOLANA) "1".repeat(64) else "0x" + "12".repeat(32)))
-            assertEquals(FoundToken.Warning.KNOWN, chain.lookup(network.check(network.tokens.first().address).orNull!!)!!.warning)
+            if (network.tokens.isNotEmpty()) assertEquals(FoundToken.Warning.KNOWN, chain.lookup(network.check(network.tokens.first().address).orNull!!)!!.warning)
         }
     }
 }

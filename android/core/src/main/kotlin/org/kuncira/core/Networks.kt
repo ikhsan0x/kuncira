@@ -12,6 +12,8 @@ enum class Family {
     @SerialName("evm") EVM,
     @SerialName("tron") TRON,
     @SerialName("solana") SOLANA,
+    @SerialName("bitcoin") BITCOIN,
+    @SerialName("bitcoin-testnet") BITCOIN_TESTNET,
 }
 
 /** [network] names the EVM network on which the price feed of a coin from another family lives. */
@@ -36,7 +38,9 @@ data class Network(
     val history: List<String> = emptyList(),
     /** True when those servers keep only the last days. */
     val shortHistory: Boolean = false,
-    /** The first block, which proves which Solana network a server is on. */
+    /** Seconds between two questions about a transaction that waits, when blocks are slow. */
+    val pace: Long = 0,
+    /** The first block, which proves which network of Solana or Bitcoin a server is on. */
     val genesis: String? = null,
 ) {
     fun transactionUrl(hash: String) = explorer.transaction.replace("{hash}", hash)

@@ -41,7 +41,7 @@ internal object Tron : ChainKind {
 
     override fun open(network: Network, url: String?, http: Http): Chain {
         /** The last four bytes of the first block's ID are the chain ID, so that block proves which network this is. */
-        fun servers(urls: List<String>) = Servers(http, urls, { it["Error"]?.toString() }) { ask ->
+        fun servers(urls: List<String>) = Servers(http, urls, { it["Error"]?.toString() }) { ask, _ ->
             val first = ask("/wallet/getblockbynum", buildJsonObject { put("num", 0) }).text("blockID").orEmpty()
             if (!first.endsWith(network.chainId.toString(16).padStart(8, '0'))) throw WrongNetworkException("Not ${network.name}")
         }

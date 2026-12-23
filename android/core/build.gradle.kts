@@ -28,6 +28,8 @@ tasks.test {
     systemProperty("kuncira.live", providers.environmentVariable("KUNCIRA_LIVE").getOrElse(""))
     systemProperty("kuncira.anvil", providers.environmentVariable("KUNCIRA_ANVIL").getOrElse(""))
     for (name in listOf("NODE", "KEY", "TOKEN")) systemProperty("kuncira.tron.${name.lowercase()}", providers.environmentVariable("KUNCIRA_TRON_$name").getOrElse(""))
+    // Used by the Bitcoin test node, which starts with the environment of these tests.
+    inputs.property("kuncira.bitcoin.core", providers.environmentVariable("KUNCIRA_BITCOIN_CORE").getOrElse(""))
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
 

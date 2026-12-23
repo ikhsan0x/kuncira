@@ -2,7 +2,7 @@ import type { Address as EvmAddress } from 'viem'
 import data from '../../../../shared/networks.json'
 
 /** Networks of one family share addresses, transactions and code. */
-export type Family = 'evm' | 'tron' | 'solana'
+export type Family = 'evm' | 'tron' | 'solana' | 'bitcoin' | 'bitcoin-testnet'
 
 /** `network` names the EVM network on which the price feed of a coin from another family lives. */
 export type Feed = { network?: string; address: EvmAddress; description: string; maxAgeSeconds: number }
@@ -16,7 +16,9 @@ export type Network = {
   history?: string[]
   /** True when those servers keep only the last days. */
   shortHistory?: boolean
-  /** The first block, which proves which Solana network a server is on. */
+  /** Seconds between two questions about a transaction that waits, when blocks are slow. */
+  pace?: number
+  /** The first block, which proves which network of Solana or Bitcoin a server is on. */
   genesis?: string
   l1FeeOracle: EvmAddress | null; etherscanFree: boolean
   native: { name: string; symbol: string; decimals: number; usdFeed: Feed | null }

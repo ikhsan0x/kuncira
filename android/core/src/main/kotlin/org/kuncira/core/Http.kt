@@ -14,6 +14,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 /** The server answered for another network than the one it was chosen for. */
 class WrongNetworkException(message: String) : IOException(message)
 
+/** The server answered, but not with a result. [body] can say why. */
+class HttpException(val code: Int, val body: String) : IOException("HTTP $code")
+
 /** Accepts https, or plain http for a node on this device. */
 fun checkRpcUrl(text: String): String? = runCatching {
     val url = URI(text.trim())
@@ -24,6 +27,8 @@ fun checkRpcUrl(text: String): String? = runCatching {
 class Http(private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(Duration.ofSeconds(15)).followRedirects(false).build()) {
     /** With [strict], an answer with an error status is a failure. Otherwise its JSON is still read, because some servers explain an error there. */
     suspend fun post(url: String, body: String, strict: Boolean = false): String = run(strict, Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType())))
+    /** Sends text as it is. */
+    suspend fun send(url: String, body: String): String = run(true, Request.Builder().url(url).post(body.toRequestBody("text/plain".toMediaType())))
     suspend fun get(url: String, query: Map<String, String>, strict: Boolean = false): String =
         run(strict, Request.Builder().url(url.toHttpUrl().newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()))
 
@@ -32,7 +37,7 @@ class Http(private val client: OkHttpClient = OkHttpClient.Builder().callTimeout
             val source = response.body.source()
             if (source.request(MAX_ANSWER + 1L)) throw IOException("The answer is too large")
             val text = source.readUtf8()
-            if (!response.isSuccessful && (strict || !text.startsWith("{"))) throw IOException("HTTP ${response.code}")
+            if (!response.isSuccessful && (strict || !text.startsWith("{"))) throw HttpException(response.code, text.take(400))
             text
         }
     }

@@ -22,6 +22,7 @@ import org.kuncira.core.Prepared
 import org.kuncira.core.RefusedException
 import org.kuncira.core.Servers
 import org.kuncira.core.Signature
+import org.kuncira.core.SendOptions
 import org.kuncira.core.Signed
 import org.kuncira.core.Token
 import org.kuncira.core.Transfer
@@ -79,7 +80,7 @@ internal class TronChain(private val network: Network, private val servers: Serv
         describeToken(network, contract, text(symbol), text(name), places)
     }
 
-    override suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?): Prepared = coroutineScope {
+    override suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?, options: SendOptions): Prepared = coroutineScope {
         fun fail(problem: Problem): Nothing = throw TransferException(problem)
         val token = holding.token?.let(::contract)
         if (to == token) fail(Problem.TOKEN_CONTRACT)

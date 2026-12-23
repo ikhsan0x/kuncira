@@ -2,8 +2,8 @@ package org.kuncira.core
 
 import fr.acinq.bitcoin.MnemonicCode
 
-/** The addresses of one account, one for each family of networks. */
-typealias AccountAddresses = Map<Family, Address>
+/** The addresses of one account, one for each family of networks. Where they change, it is the public key they come from. */
+typealias AccountAddresses = Map<Family, Owner>
 
 /** Turns the seed phrase into addresses and signatures. Nothing secret stays in memory after a call. */
 object Keys {
@@ -15,7 +15,7 @@ object Keys {
         List(count) { i -> all.mapValues { (_, list) -> list[i] } }
     }
 
-    fun sign(phrase: List<String>, account: Int, from: Address, unsigned: ByteArray): Signed = seed(phrase) { from.family.kind.sign(it, account, from, unsigned) }
+    fun sign(phrase: List<String>, account: Int, from: Owner, unsigned: ByteArray): Signed = seed(phrase) { from.family.kind.sign(it, account, from, unsigned) }
 
     private fun <T> seed(phrase: List<String>, use: (ByteArray) -> T): T {
         val seed = MnemonicCode.toSeed(phrase, "")

@@ -11,13 +11,13 @@
   import Icon from '#lib/ui/Icon.svelte'
   import Note from '#lib/ui/Note.svelte'
   import Scanner from '#lib/ui/Scanner.svelte'
-  let networkId = $state(app.networks[0]!.id)
+  let networkId = $state(app.tokenNetworks[0]?.id)
   let text = $state('')
   let busy = $state(false)
   let scanning = $state(false)
   let found = $state.raw<FoundToken | null>(null)
   let error = $state('')
-  const network = $derived(app.networks.find((n) => n.id === networkId)!)
+  const network = $derived(app.tokenNetworks.find((n) => n.id === networkId)!)
   const reset = () => { found = null; error = '' }
   const exists = $derived(!!found && (found.problem === 'known' || app.data.tokens.some((e) => e.networkId === networkId && e.token.address === found!.token.address)))
 
@@ -39,7 +39,7 @@
 <Bar title={t('addToken')} />
 <main class="page">
   <form class="stack" onsubmit={find}>
-    <div><label class="label" for="net">{t('network')}</label><div class="field"><select id="net" bind:value={networkId} onchange={reset}>{#each app.networks as n (n.id)}<option value={n.id}>{n.name}</option>{/each}</select><Icon name="down" size={20} /></div></div>
+    <div><label class="label" for="net">{t('network')}</label><div class="field"><select id="net" bind:value={networkId} onchange={reset}>{#each app.tokenNetworks as n (n.id)}<option value={n.id}>{n.name}</option>{/each}</select><Icon name="down" size={20} /></div></div>
     <div><label class="label" for="contract">{t('contract')}</label>
       <div class={['field', { bad: error }]}><input id="contract" class="mono" bind:value={text} oninput={reset} placeholder="{kindOf(network).start || network.name}…" autocomplete="off" autocapitalize="off" spellcheck="false" /><button type="button" class="icon" aria-label={t('scan')} onclick={() => (scanning = true)}><Icon name="scan" /></button></div>
       {#if error}<p class="hint bad" role="alert">{error}</p>{/if}</div>

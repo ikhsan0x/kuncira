@@ -435,6 +435,38 @@
       "etherscanFree": false
     },
     {
+      "id": "bitcoin",
+      "family": "bitcoin",
+      "chainId": 177005167,
+      "name": "Bitcoin",
+      "testnet": false,
+      "genesis": "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f",
+      "native": {
+        "name": "Bitcoin",
+        "symbol": "BTC",
+        "decimals": 8,
+        "usdFeed": {
+          "network": "polygon",
+          "address": "0xc907E116054Ad103354f2D350FD2514433D57F6f",
+          "description": "BTC / USD",
+          "maxAgeSeconds": 7200
+        }
+      },
+      "rpc": [
+        "https://mempool.space/api",
+        "https://blockstream.info/api"
+      ],
+      "pace": 30,
+      "explorer": {
+        "name": "mempool.space",
+        "address": "https://mempool.space/address/{address}",
+        "transaction": "https://mempool.space/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [],
+      "etherscanFree": false
+    },
+    {
       "id": "sepolia",
       "family": "evm",
       "chainId": 11155111,
@@ -540,6 +572,32 @@
           "usdFeed": null
         }
       ],
+      "etherscanFree": false
+    },
+    {
+      "id": "bitcoin-testnet4",
+      "family": "bitcoin-testnet",
+      "chainId": 3666604099,
+      "name": "Bitcoin Testnet4",
+      "testnet": true,
+      "genesis": "00000000da84f2bafbbc53dee25a72ae507ff4914b867c565be350b0da8bf043",
+      "native": {
+        "name": "Bitcoin",
+        "symbol": "BTC",
+        "decimals": 8,
+        "usdFeed": null
+      },
+      "rpc": [
+        "https://mempool.space/testnet4/api"
+      ],
+      "pace": 30,
+      "explorer": {
+        "name": "mempool.space",
+        "address": "https://mempool.space/testnet4/address/{address}",
+        "transaction": "https://mempool.space/testnet4/tx/{hash}"
+      },
+      "l1FeeOracle": null,
+      "tokens": [],
       "etherscanFree": false
     }
   ]

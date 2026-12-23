@@ -5,6 +5,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import org.kuncira.core.bitcoin.Account
+import org.kuncira.core.bitcoin.Bitcoin
+import org.kuncira.core.bitcoin.BitcoinTestnet
 import org.kuncira.core.evm.Evm
 import org.kuncira.core.solana.Solana
 import org.kuncira.core.tron.Tron
@@ -28,8 +31,16 @@ data class FoundToken(val token: Token, val warning: Warning) {
 
 /** [least] is the smallest amount that the network allows, for the problems that start with MIN. */
 class TransferException(val problem: Problem, val least: java.math.BigInteger? = null) : Exception(problem.name) {
-    enum class Problem { TOKEN_CONTRACT, AMOUNT, BALANCE, GAS, REJECTED, EXPIRED, SELF, CONTRACT, INVALID, FROZEN, MIN_NEW, MIN_LEFT }
+    enum class Problem { TOKEN_CONTRACT, AMOUNT, BALANCE, GAS, REJECTED, EXPIRED, SELF, CONTRACT, INVALID, FROZEN, WAITING, MIN_SEND, MIN_NEW, MIN_LEFT }
 }
+
+/** What an account is on a network: its address, or on networks like Bitcoin the public key that all its addresses come from. */
+typealias Owner = Address
+
+/** How soon a transaction should be carried out, on networks where a higher fee is faster. */
+enum class Speed { SLOW, NORMAL, FAST }
+/** [pending] are the transactions of this account that still wait, so that their coins are not spent a second time. */
+class SendOptions(val speed: Speed = Speed.NORMAL, val pending: List<String> = emptyList())
 
 /** What a transaction does, read from its bytes. The confirmation screen shows only this. */
 data class Transfer(val to: Address, val asset: String, val amount: BigInteger)
@@ -45,7 +56,7 @@ class Prepared(
     val notes: List<Note> = emptyList(),
 ) {
     /** What the user should know about the recipient. The first three explain why the fee is higher than usual. */
-    enum class Note { ACTIVATION, FIRST_TOKEN, TOKEN_ACCOUNT, UNUSED }
+    enum class Note { ACTIVATION, FIRST_TOKEN, TOKEN_ACCOUNT, UNUSED, WAITING }
 }
 
 /** [text] is what the network's server accepts, and [hash] is the transaction's ID. */
@@ -64,11 +75,13 @@ interface Chain {
     /** Fails unless the server answers for this network. */
     suspend fun check()
     /** The network's own coin first, then every token. It fails rather than show a balance that was not read. */
-    suspend fun holdings(owner: Address, custom: List<Token>): List<Holding>
+    suspend fun holdings(owner: Owner, custom: List<Token>): List<Holding>
+    /** The number of the first address that was never used, for networks where it changes. Known after [holdings]. */
+    fun next(owner: Owner): Int? = null
     /** Reads a token contract the user pasted. Names are untrusted text. */
     suspend fun lookup(contract: Address): FoundToken?
     /** Builds a transfer on this device, and reads it back from its bytes. A null [amount] sends everything. */
-    suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?): Prepared
+    suspend fun prepare(from: Owner, to: Address, holding: Holding, native: Holding, amount: BigInteger?, options: SendOptions = SendOptions()): Prepared
     /** True on networks where a transaction is valid for less than a minute, so that [renew] is needed right before signing. */
     val renews: Boolean get() = false
     /** Refers to a newer block. Nothing else changes. */
@@ -78,7 +91,7 @@ interface Chain {
     /** [time] is when it was sent. With [expires], a transaction that never arrived counts as failed some time after that moment. */
     suspend fun outcome(hash: String, time: Long = System.currentTimeMillis(), expires: Long? = null): Outcome
     /** Transfers of this address, for families that need no Etherscan. */
-    suspend fun history(owner: Address, custom: List<Token>): HistoryPage? = null
+    suspend fun history(owner: Owner, custom: List<Token>): HistoryPage? = null
     /** Reads Chainlink price feeds on this network. A feed without a fresh price gives null. */
     suspend fun prices(feeds: List<Feed>): List<BigInteger?> = feeds.map { null }
 }
@@ -91,10 +104,18 @@ interface ChainKind {
     fun check(text: String): AddressCheck
     /** A QR code can hold a bare address or a payment link. Anything beyond the address is ignored. */
     fun scan(text: String): AddressCheck
-    /** The addresses of the first [count] accounts. */
-    fun addresses(seed: ByteArray, count: Int): List<Address>
-    /** Signs exactly [unsigned], and only if it is a transfer that this wallet makes itself, from the address [from]. */
-    fun sign(seed: ByteArray, account: Int, from: Address, unsigned: ByteArray): Signed
+    /** The choice of speeds, with the minutes that each usually takes. */
+    val speeds: Map<Speed, Int> get() = emptyMap()
+    /** True when an account has many addresses, and shows a new one after each use. */
+    val changes: Boolean get() = false
+    /** One address of an account, by its number. */
+    fun receive(owner: Owner, index: Int): Address = owner
+    /** Whether an address belongs to the account, looking at the first [count] of its addresses. */
+    fun owns(owner: Owner, address: Address, count: Int): Boolean = owner == address
+    /** What the first [count] accounts are on this network. */
+    fun addresses(seed: ByteArray, count: Int): List<Owner>
+    /** Signs exactly [unsigned], and only if it is a transfer that this wallet makes itself, from the account [from]. */
+    fun sign(seed: ByteArray, account: Int, from: Owner, unsigned: ByteArray): Signed
     fun open(network: Network, url: String?, http: Http): Chain
 }
 
@@ -102,7 +123,11 @@ val Family.kind: ChainKind get() = when (this) {
     Family.EVM -> Evm
     Family.TRON -> Tron
     Family.SOLANA -> Solana
+    Family.BITCOIN -> Bitcoin
+    Family.BITCOIN_TESTNET -> BitcoinTestnet
 }
+/** Forgets what is known about the accounts of a wallet that was locked. */
+fun forgetAccounts() = Account.forget()
 /** The kind of network that an address belongs to, when it is not this one. */
 fun Network.otherKind(text: String): ChainKind? = Family.entries.filter { it != family }.map { it.kind }.find { it.check(text) is AddressCheck.Valid }
 fun Network.check(text: String): AddressCheck = family.kind.check(text)
@@ -111,7 +136,7 @@ fun Network.scan(text: String): AddressCheck = family.kind.scan(text)
 fun Network.open(url: String? = null, http: Http = Http()): Chain = family.kind.open(this, url, http)
 
 /** Balances with prices. Feeds can live on another network, and a missing price never hides a balance. */
-suspend fun Chain.balances(network: Network, owner: Address, custom: List<Token>, open: (Network) -> Chain): List<Holding> = coroutineScope {
+suspend fun Chain.balances(network: Network, owner: Owner, custom: List<Token>, open: (Network) -> Chain): List<Holding> = coroutineScope {
     val away = (listOf(network.native.usdFeed) + network.tokens.map { it.usdFeed }).filterNotNull().filter { it.network != null }.distinct()
     val prices = away.groupBy { it.network }.map { (id, feeds) -> async {
         val home = id?.let(Networks::byId) ?: return@async emptyList()

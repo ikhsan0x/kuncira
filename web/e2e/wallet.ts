@@ -1,6 +1,7 @@
 import { test as base, expect, type Page } from '@playwright/test'
 import data from '../../shared/networks.json' with { type: 'json' }
 import { newMnemonic } from '../src/lib/vault/entropy.ts'
+import { BitcoinNode } from './bitcoin.ts'
 import { portOf } from './chains.ts'
 import { SolanaNode } from './solana.ts'
 import { TronNode } from './tron.ts'
@@ -8,24 +9,30 @@ import { TronNode } from './tron.ts'
 export { expect }
 export const PASSWORD = 'kopi hujan sore 77'
 const HOSTS = new Map(data.networks.flatMap((n) => [...n.rpc, ...(n.history ?? [])].map((url) => [new URL(url).host, n.id])))
+/** The longest path first. */
+const BITCOIN = Map.groupBy(data.networks.filter((n) => n.family.startsWith('bitcoin')).flatMap((n) => n.rpc.map((u) => [new URL(u).host, new URL(u).pathname, n.id] as const)), ([host]) => host)
+  .entries().reduce((all, [host, list]) => all.set(host, list.map(([, path, id]) => [path, id] as [string, string]).sort(([a], [b]) => b.length - a.length)), new Map<string, [string, string][]>())
 const SOLANA = new Set(data.networks.filter((n) => n.family === 'solana').map((n) => n.id))
 const TRON = new Set(data.networks.filter((n) => n.family === 'tron').map((n) => n.id))
-export type Traffic = { down: Set<string>; hosts: Set<string>; asked: { id: string; body: string }[]; tron: TronNode; solana: SolanaNode; problems: string[]; hideReceipts?: boolean; gas?: bigint; etherscan?: (query: URLSearchParams) => unknown }
+export type Traffic = { down: Set<string>; hosts: Set<string>; asked: { id: string; body: string }[]; tron: TronNode; solana: SolanaNode; bitcoin: BitcoinNode; problems: string[]; hideReceipts?: boolean; gas?: bigint; etherscan?: (query: URLSearchParams) => unknown }
 
 /** Sends the app's requests to the local chains and records anything it should not do. */
 export const test = base.extend<{ traffic: Traffic }>({
   traffic: [async ({ context }, use) => {
-    const traffic: Traffic = { down: new Set(), hosts: new Set(), asked: [], tron: new TronNode(), solana: new SolanaNode(), problems: [] }
+    const traffic: Traffic = { down: new Set(), hosts: new Set(), asked: [], tron: new TronNode(), solana: new SolanaNode(), bitcoin: new BitcoinNode(), problems: [] }
     await context.route((url) => url.host !== '127.0.0.1:8420' && url.protocol.startsWith('http'), async (route) => {
       const url = new URL(route.request().url())
       traffic.hosts.add(url.host)
       const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
       if (url.host === 'api.etherscan.io' && traffic.etherscan) return route.fulfill({ json: traffic.etherscan(url.searchParams), headers })
-      const id = HOSTS.get(url.host)
+      // One host can serve a network and its test network.
+      const id = BITCOIN.get(url.host)?.find(([path]) => url.pathname.startsWith(`${path}/`))?.[1] ?? HOSTS.get(url.host)
       if (!id || traffic.down.has(id)) return route.abort()
       const post = route.request().postData() ?? ''
       traffic.asked.push({ id, body: post })
+      const base = BITCOIN.get(url.host)?.find(([, n]) => n === id)?.[0]
+      if (base) { const { status, body } = await (id === 'bitcoin' ? traffic.bitcoin : new BitcoinNode(id)).answer(url.pathname.slice(base.length), url.searchParams, route.request().postData() ?? undefined); return route.fulfill({ status, body, headers }) }
       if (SOLANA.has(id)) return route.fulfill({ json: traffic.solana.answer(id, post), headers })
       if (TRON.has(id)) return route.fulfill({ json: await traffic.tron.answer(id, url, post), headers })
       if (traffic.hideReceipts && post.includes('eth_getTransactionReceipt')) return route.fulfill({ json: { jsonrpc: '2.0', id: JSON.parse(post).id, result: null }, headers })

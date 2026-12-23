@@ -12,6 +12,7 @@ import org.kuncira.core.Http
 import org.kuncira.core.Network
 import org.kuncira.core.Outcome
 import org.kuncira.core.Prepared
+import org.kuncira.core.SendOptions
 import org.kuncira.core.Signed
 import org.kuncira.core.Token
 import org.kuncira.core.child
@@ -57,7 +58,7 @@ private class EvmChain(private val rpc: Rpc) : Chain {
     override suspend fun check() { rpc.call("eth_chainId") }
     override suspend fun holdings(owner: Address, custom: List<Token>): List<Holding> = balances.read(owner, custom)
     override suspend fun lookup(contract: Address): FoundToken? = balances.lookup(contract)
-    override suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?): Prepared = transfers.prepare(from, to, holding, native, amount)
+    override suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?, options: SendOptions): Prepared = transfers.prepare(from, to, holding, native, amount)
     override suspend fun broadcast(signed: Signed) = transfers.broadcast(signed.text)
     override suspend fun outcome(hash: String, time: Long, expires: Long?): Outcome = transfers.outcome(hash)
     override suspend fun prices(feeds: List<Feed>): List<BigInteger?> = balances.prices(feeds)

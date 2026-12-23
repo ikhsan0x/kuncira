@@ -4,7 +4,7 @@
   import { amountOf, app, valueOf } from '#lib/app.svelte.ts'
   import { parseAmount, showCents, showExact, toCents } from '#lib/amount.ts'
   import { checkAddress, kindOf, shortAddress } from '#lib/chain/index.ts'
-  import { type Prepared, TransferError } from '#lib/chain/types.ts'
+  import { type Prepared, type Speed, TransferError } from '#lib/chain/types.ts'
   import { dollars, settings, t } from '#lib/settings.svelte.ts'
   import { addressProblem } from '#lib/ui/address-text.ts'
   import Bar from '#lib/ui/Bar.svelte'
@@ -15,7 +15,11 @@
   import Note from '#lib/ui/Note.svelte'
   import Scanner from '#lib/ui/Scanner.svelte'
 
-  const NOTES = { activation: 'noteActivation', 'first-token': 'noteFirstToken', 'token-account': 'noteTokenAccount', unused: 'noteUnused' } as const
+  const NOTES = { activation: 'noteActivation', 'first-token': 'noteFirstToken', 'token-account': 'noteTokenAccount', unused: 'noteUnused', waiting: 'noteWaiting' } as const
+  /** Notes that do not explain the fee. */
+  const QUIET = ['unused', 'waiting']
+  const SPEEDS = { slow: 'speedSlow', normal: 'speedNormal', fast: 'speedFast' } as const
+  const duration = (minutes: number) => (minutes >= 1440 ? t('oneDay') : minutes === 60 ? t('oneHour') : t('minutes', { n: minutes }))
   const id = (h: { network: { id: string }; asset: string }) => `${h.network.id}/${h.asset}`
   const choices = $derived(app.visible.filter((h) => h.balance > 0n))
   let picked = $state(page.url.hash.split('?')[1] ?? '')
@@ -27,6 +31,7 @@
   let recipient = $state('')
   let text = $state('')
   let all = $state(false)
+  let speed = $state<Speed>('normal')
   let tried = $state(false)
   let scanning = $state(false)
   let busy = $state(false)
@@ -35,7 +40,7 @@
 
   const to = $derived(holding ? checkAddress(holding.network, recipient) : null)
   const amount = $derived(holding ? parseAmount(text.replace(settings.separators.decimal, '.'), holding.decimals) : null)
-  const toError = $derived(recipient.trim() && to?.problem && (tried || recipient.length > 20 || to.problem !== 'short') ? addressProblem(to, holding!.network, recipient) : '')
+  const toError = $derived(recipient.trim() && to?.problem && (tried || recipient.length > 20 || !['short', 'length'].includes(to.problem)) ? addressProblem(to, holding!.network, recipient) : '')
   const amountError = $derived.by(() => {
     if (!holding || !text || all) return ''
     if (amount === null) return (text.split(settings.separators.decimal)[1] ?? '').length > holding.decimals ? t('amountPrecise', { symbol: holding.symbol, n: holding.decimals }) : t('amountBad', { example: `0${settings.separators.decimal}05` })
@@ -61,14 +66,15 @@
     const [h, target] = [holding, to.address]
     try {
       const chain = await app.chain(h.network)
-      const result = await chain.prepare({ from: app.addressOn(h.network), to: target, holding: h, native, amount: all ? 'all' : amount! })
+      const result = await chain.prepare({ from: app.ownerOn(h.network), to: target, holding: h, native, amount: all ? 'all' : amount!, speed, pending: app.waitingOn(h.network) })
       if (holding && id(holding) === id(h) && to?.address === target) prepared = result
     } catch (e) {
       const values = { network: h.network.name, symbol: h.network.native.symbol, amount: amountOf(h) }
       const problem = e instanceof TransferError ? e.problem : null
       if (problem === 'gas') error = { field: 'amount', text: t('gasNone', values), gas: true }
       else if (problem === 'self' || problem === 'contract' || problem === 'invalid') error = { field: 'to', text: t(problem === 'self' ? 'selfTransfer' : problem === 'contract' ? 'contractRecipient' : 'invalidRecipient', values) }
-      else if (problem === 'min-new' || problem === 'min-left') error = { field: 'amount', text: t(problem === 'min-new' ? 'minNew' : 'minLeft', { ...values, amount: showExact((e as TransferError).least, h.network.native.decimals, settings.separators) }) }
+      else if (problem === 'waiting') error = { field: 'amount', text: t('waitingCoins', values) }
+      else if (problem === 'min-new' || problem === 'min-left' || problem === 'min-send') error = { field: 'amount', text: t(problem === 'min-new' ? 'minNew' : problem === 'min-left' ? 'minLeft' : 'minSend', { ...values, amount: showExact((e as TransferError).least, h.network.native.decimals, settings.separators) }) }
       else if (problem === 'token-contract') error = { field: 'to', text: t('tokenContract') }
       else if (problem === 'balance') error = { field: 'amount', text: t('amountOver', { ...values, symbol: h.symbol }) }
       else if (problem === 'amount') error = { field: 'amount', text: t('amountZero') }
@@ -122,7 +128,7 @@
       </div>
       <div>
         <label class="label" for="to">{t('recipient')}</label>
-        <div class={['field', { bad: toError || error?.field === 'to' }]}><input id="to" class="mono" bind:value={recipient} oninput={change} placeholder="{kindOf(holding.network).start || holding.network.name}…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={!!toError} aria-describedby="to-hint" />
+        <div class={['field', { bad: toError || error?.field === 'to' }]}><input id="to" class="mono" bind:value={recipient} oninput={change} placeholder="{kindOf(holding.network).start.split(', ')[0] || holding.network.name}…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={!!toError} aria-describedby="to-hint" />
           <button type="button" class="icon link-color" aria-label={t('scan')} onclick={() => (scanning = true)}><Icon name="scan" /></button></div>
         <div id="to-hint" aria-live="polite">{#if toError || error?.field === 'to'}<p class="hint bad"><Icon name="alert" size={18} width={2} /><span>{toError || error?.text}</span></p>{/if}</div>
       </div>
@@ -134,6 +140,11 @@
           {:else if value}<p class="hint">{t('about', { value: dollars(value) })}</p>{/if}
         </div>
       </div>
+      {#if kindOf(holding.network).speeds}
+        <fieldset class="speeds" aria-describedby="speed-hint"><legend class="label">{t('speed')}</legend>
+          {#each Object.entries(kindOf(holding.network).speeds!) as [name, minutes] (name)}<label><input type="radio" name="speed" value={name} bind:group={speed} onchange={change} /><b>{t(SPEEDS[name as Speed])}</b><small>{duration(minutes)}</small></label>{/each}</fieldset>
+        <p id="speed-hint" class="hint speed-hint">{t('speedText')}</p>
+      {/if}
       {#if error && !error.field}<Note bad>{error.text}</Note>{/if}
       <div class="bottom stack tight go">
         <button class="btn" disabled={busy || !recipient || !text || !!toError || !!amountError || !app.online}>{t(busy && !view ? 'preparing' : 'next')}</button>
@@ -146,10 +157,10 @@
         <div class="card stack tight"><div class="row between"><h2>{t('toLabel')}</h2><KeyMark address={view.to} width={66} /></div><FullAddress address={view.to} large /></div>
         {#if view.familiar || !prepared?.notes?.includes('unused')}<Note icon={view.familiar ? 'check' : 'alert'}>{view.relation}</Note>{/if}
         {#if holding.network.testnet}<Note icon="alert">{t('testCoins')}</Note>{/if}
-        {#each prepared?.notes as note (note)}<Note icon="alert" bad={view.high && note !== 'unused'}>{t(NOTES[note], { network: holding.network.name, symbol: holding.symbol })}</Note>{/each}
-        {#if view.high && !prepared?.notes?.some((n) => n !== 'unused')}<Note bad>{t('highFee')}</Note>{/if}
+        {#each prepared?.notes as note (note)}<Note icon="alert" bad={view.high && !QUIET.includes(note)}>{t(NOTES[note], { network: holding.network.name, symbol: holding.symbol })}</Note>{/each}
+        {#if view.high && !prepared?.notes?.some((n) => !QUIET.includes(n))}<Note bad>{t('highFee')}</Note>{/if}
         <dl class="facts">
-          <div><dt>{t('from')}</dt><dd>{app.accountName}, <span class="nowrap">{shortAddress(app.addressOn(holding.network))}</span></dd></div>
+          <div><dt>{t('from')}</dt><dd>{app.accountName}{#if !kindOf(holding.network).receive}, <span class="nowrap">{shortAddress(app.addressOn(holding.network))}</span>{/if}</dd></div>
           <div><dt>{t('network')}</dt><dd>{holding.network.name}</dd></div>
           <div><dt>{t('maxFee')}</dt><dd>{view.fee}{#if view.feeValue}, <span class="nowrap">{view.feeValue}</span>{/if}</dd></div>
           <div><dt>{t('totalOut')}</dt><dd class="strong">{view.total}</dd></div>
@@ -171,6 +182,13 @@
   .amount input { font-size: clamp(24px, 8vw, 34px); font-weight: 700; letter-spacing: -0.02em; padding: 6px 0; }
   .amount { padding-right: 16px; }
   .amount b { font-size: 18px; }
+  .speeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
+  .speeds label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 62px; padding: 8px 6px; border: 2px solid var(--field-border); border-radius: 16px; text-align: center; cursor: pointer; }
+  .speeds label:has(:checked) { border-color: var(--link); background: var(--accent-tint); color: var(--link); }
+  .speeds label:has(:focus-visible) { outline: 3px solid var(--link); outline-offset: 2px; }
+  .speeds input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .speeds small { color: var(--text-muted); }
+  .speed-hint { margin-top: -10px; }
   .big { font-size: clamp(26px, 9vw, 40px); line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; overflow-wrap: anywhere; }
   .review h2 { font-size: 15px; font-weight: 600; color: var(--text-muted); }
   .review { gap: 18px; }

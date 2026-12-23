@@ -3,6 +3,7 @@
   import { page } from '$app/state'
   import { app, valueOf } from '#lib/app.svelte.ts'
   import { showCents, showExact } from '#lib/amount.ts'
+  import { kindOf } from '#lib/chain/index.ts'
   import { addressUrl } from '#lib/chain/networks.ts'
   import { dollars, settings, t } from '#lib/settings.svelte.ts'
   import Bar from '#lib/ui/Bar.svelte'
@@ -26,7 +27,8 @@
     {#if h.asset !== 'native'}<div class="card stack tight"><h3>{t('contract')}</h3><FullAddress address={h.asset} /></div>{/if}
     <section><h2>{t('history')}</h2><HistoryList {items} />{#if h.network.family === 'evm' && !app.data.etherscanKey}<a class="link" href="#/settings/history">{t('historyOn')}</a>{/if}</section>
     <div class="bottom stack tight">
-      <a class="btn plain" href={addressUrl(h.network, app.addressOn(h.network))} target="_blank" rel="noreferrer noopener"><Icon name="ext" size={20} width={2} />{t('openExplorer')}</a>
+      <!-- One of many addresses would only show a part of the account. -->
+      {#if !kindOf(h.network).receive}<a class="btn plain" href={addressUrl(h.network, app.addressOn(h.network))} target="_blank" rel="noreferrer noopener"><Icon name="ext" size={20} width={2} />{t('openExplorer')}</a>{/if}
       {#if h.custom}<button type="button" class="btn plain" onclick={async () => { const { network, asset } = h; await goto('#/'); await app.removeToken(network, asset) }}>{t('removeToken')}</button>{/if}
     </div>
   </main>

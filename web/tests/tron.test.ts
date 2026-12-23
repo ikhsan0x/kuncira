@@ -112,7 +112,7 @@ describe('one network', () => {
   it('sends everything, down to the last sun', async () => {
     const { transfer, maxFee, unsigned } = await node().chain.prepare({ ...request, amount: 'all' })
     expect(transfer.amount + maxFee).toBe(100n * TRX)
-    expect(tron.read(unsigned)).toEqual(transfer)
+    expect(tron.read(unsigned, me)).toEqual(transfer)
   })
   it('explains why a transfer cannot work', async () => {
     const problem = (change: Record<string, unknown>, more = {}) => node(change).chain.prepare({ ...request, ...more }).then(() => 'none', (e) => e.problem ?? e.message)

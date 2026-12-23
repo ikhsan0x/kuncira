@@ -2,6 +2,8 @@
 import { ed25519 } from '@noble/curves/ed25519.js'
 import { type Hex, hexToBytes, parseTransaction, serializeTransaction, sha256, toHex } from 'viem'
 import { HDKey, hdKeyToAccount, privateKeyToAddress, sign } from 'viem/accounts'
+import { BITCOIN, type Coin, TESTNET } from '../chain/bitcoin/coin'
+import { readPlan, signPlan } from '../chain/bitcoin/plan'
 import type { Family } from '../chain/networks'
 import { fromBytes } from '../chain/solana/address'
 import { attachSignature as attachToMessage, decodeMessage } from '../chain/solana/message'
@@ -10,7 +12,7 @@ import { attachSignature, decodeTransaction } from '../chain/tron/transaction'
 import { ed25519Secret } from './slip10'
 
 export type Signer = {
-  /** The addresses of the first `count` accounts. */
+  /** What the first `count` accounts are on this network. */
   addresses(seed: Uint8Array, count: number): string[]
   /** Signs exactly the bytes that the confirmation screen decoded, and nothing this wallet does not know. */
   sign(seed: Uint8Array, account: number, unsigned: string): Promise<string>
@@ -25,6 +27,18 @@ function keyAt(root: HDKey, path: string): Hex {
 }
 const tronKey = (root: HDKey, account: number) => keyAt(root, `m/44'/195'/0'/0/${account}`)
 const solanaKey = (seed: Uint8Array, account: number) => ed25519Secret(seed, [44, 501, account, 0])
+
+/** BIP-84. An account is given as its extended public key, because its addresses change. */
+const likeBitcoin = (coin: Coin): Signer => {
+  const account = (seed: Uint8Array, index: number) => HDKey.fromMasterSeed(seed).derive(`m/84'/${coin.type}'/${index}'`)
+  return {
+    addresses: (seed, count) => each(count, (i) => account(seed, i).publicExtendedKey),
+    async sign(seed, index, unsigned) {
+      const node = account(seed, index)
+      return signPlan(readPlan(coin, node.publicExtendedKey, unsigned), ([branch, i]) => node.deriveChild(branch).deriveChild(i).privateKey!.slice())
+    },
+  }
+}
 
 export const SIGNERS: Record<Family, Signer> = {
   evm: {
@@ -54,7 +68,9 @@ export const SIGNERS: Record<Family, Signer> = {
       } finally { key.fill(0) }
     },
   },
+  bitcoin: likeBitcoin(BITCOIN),
+  'bitcoin-testnet': likeBitcoin(TESTNET),
 }
 export const FAMILIES = Object.keys(SIGNERS) as Family[]
-/** The addresses of one account, one for each family. */
+/** The addresses of one account, one for each family. Where they change, it is the public key they come from. */
 export type AccountAddresses = Record<Family, string>

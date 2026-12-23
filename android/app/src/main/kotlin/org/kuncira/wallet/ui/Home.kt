@@ -91,9 +91,9 @@ fun Home(model: WalletModel, go: (Screen) -> Unit) {
                     Say(say(R.string.empty_title), Modifier.semantics { heading() }, Type.title.copy(fontSize = 24.sp, lineHeight = 30.sp))
                     Say(say(R.string.empty_text), color = colors.textMuted)
                     Action(say(R.string.empty_go), { go(Screen.Receive()) }, Modifier.fillMaxWidth(), icon = Icon.RECV)
-                    Action(say(R.string.add_token), { go(Screen.AddToken) }, Modifier.fillMaxWidth(), Look.LINE, Icon.PLUS)
+                    if (model.tokenNetworks.isNotEmpty()) Action(say(R.string.add_token), { go(Screen.AddToken) }, Modifier.fillMaxWidth(), Look.LINE, Icon.PLUS)
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Say(say(R.string.assets), Modifier.weight(1f).semantics { heading() }, Type.section); TextAction(say(R.string.add_token), { go(Screen.AddToken) }, Icon.PLUS) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Say(say(R.string.assets), Modifier.weight(1f).semantics { heading() }, Type.section); if (model.tokenNetworks.isNotEmpty()) TextAction(say(R.string.add_token), { go(Screen.AddToken) }, Icon.PLUS) }
                     for (h in model.visible) CoinRow(h) { go(Screen.Coin(h.id)) }
                 }
             }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from '../app.svelte'
+  import { kindOf } from '../chain'
   import type { Network } from '../chain/networks'
   import type { Address } from '../chain/types'
   import { list, t } from '../settings.svelte'
@@ -8,6 +9,7 @@
   import FullAddress from '../ui/FullAddress.svelte'
   import Icon from '../ui/Icon.svelte'
   import KeyMark from '../ui/KeyMark.svelte'
+  import Note from '../ui/Note.svelte'
   import QrCode from '../ui/QrCode.svelte'
   let { address, networks }: { address: Address; networks: Network[] } = $props()
   let copied = $state(false)
@@ -22,6 +24,7 @@
     <button type="button" class="btn" onclick={copy}><Icon name={copied ? 'check' : 'copy'} size={20} width={2} /><span aria-live="polite">{t(copied ? 'copied' : 'copy')}</span></button>
     {#if 'share' in navigator}<button type="button" class="btn line" onclick={() => navigator.share({ text: address }).catch(() => {})}><Icon name="share" size={20} width={2} />{t('share')}</button>{/if}
   </div>
+  {#if kindOf(networks[0]!).receive}<Note icon="check">{t('newAddress')}</Note>{/if}
   <section><h2>{t(networks.length > 1 ? 'oneAddress' : 'onlyNetwork', { networks: names })}</h2><p class="muted">{t(networks.length > 1 ? 'oneAddressText' : 'onlyNetworkText', { networks: names })}</p></section>
 </main>
 
