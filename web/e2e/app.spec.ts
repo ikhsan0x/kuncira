@@ -385,10 +385,12 @@ test('manages accounts, password, language and theme @both', async ({ page }) =>
 
   await go(page, '#/settings')
   await page.screenshot({ ...shot('settings'), fullPage: true })
+  await expect(page.getByRole('link', { name: 'Kebijakan privasi' })).toHaveAttribute('href', 'https://kuncira.kevincode.space/id/privacy')
   await page.getByLabel('Tampilan').selectOption('dark')
   await page.getByLabel('Bahasa').selectOption('en')
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await page.screenshot({ ...shot('settings-dark'), fullPage: true })
+  await expect(page.getByRole('link', { name: 'Terms of service' })).toHaveAttribute('href', 'https://kuncira.kevincode.space/terms')
   await go(page, '#/receive')
   await page.screenshot(shot('receive-dark'))
 })

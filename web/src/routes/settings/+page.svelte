@@ -27,6 +27,8 @@
     <li><label class="set"><span class="grow">{t('theme')}</span><select value={settings.theme} onchange={(e) => settings.setTheme(e.currentTarget.value as Theme)}><option value="auto">{t('themeAuto')}</option><option value="light">{t('themeLight')}</option><option value="dark">{t('themeDark')}</option></select></label></li>
     <li class="set"><span class="grow">{t('version')}</span><span class="muted small mono">{app.version}</span></li>
     <li><a class="set" href="https://github.com/ikhsan0x/kuncira" target="_blank" rel="noreferrer noopener"><span class="grow">{t('source')}</span><Icon name="ext" size={18} /></a></li>
+    <li><a class="set" href="{t('siteUrl')}/terms" target="_blank" rel="noreferrer noopener"><span class="grow">{t('terms')}</span><Icon name="ext" size={18} /></a></li>
+    <li><a class="set" href="{t('siteUrl')}/privacy" target="_blank" rel="noreferrer noopener"><span class="grow">{t('privacy')}</span><Icon name="ext" size={18} /></a></li>
   </ul></section>
   {#if erasing}<EraseForm />{:else}<button type="button" class="btn plain red" onclick={() => (erasing = true)}>{t('erase')}</button>{/if}
 </main>

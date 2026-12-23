@@ -271,6 +271,9 @@
     <string name="theme_dark">Dark</string>
     <string name="version">Version</string>
     <string name="source">Source code and license</string>
+    <string name="terms">Terms of service</string>
+    <string name="privacy">Privacy policy</string>
+    <string name="site_url">https://kuncira.kevincode.space</string>
     <string name="reveal_text">Enter your password to see the seed phrase. Make sure no person or camera can see the screen.</string>
     <string name="reveal">Show</string>
     <string name="reveal_hide">Hide</string>

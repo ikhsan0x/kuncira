@@ -271,6 +271,9 @@
     <string name="theme_dark">Gelap</string>
     <string name="version">Versi</string>
     <string name="source">Kode sumber dan lisensi</string>
+    <string name="terms">Ketentuan layanan</string>
+    <string name="privacy">Kebijakan privasi</string>
+    <string name="site_url">https://kuncira.kevincode.space/id</string>
     <string name="reveal_text">Masukkan password untuk melihat seed phrase. Pastikan tidak ada orang atau kamera yang melihat layar.</string>
     <string name="reveal">Tampilkan</string>
     <string name="reveal_hide">Sembunyikan</string>

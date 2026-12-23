@@ -12,6 +12,7 @@ import org.junit.Test
 import org.kuncira.core.Networks
 import org.kuncira.core.Phrase
 import org.kuncira.wallet.ui.say
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 class ManageTest : AppTest() {
@@ -60,6 +61,18 @@ class ManageTest : AppTest() {
         assertFalse(model.networks.any { it.testnet })
         press(R.string.testnets)
         until("Sepolia") { model.networks.any { it.testnet } }
+    }
+
+    @Test fun opensTheTermsAndThePrivacyPolicyInTheUsersLanguage() {
+        opened()
+        press(R.string.settings)
+        val next = { shadowOf(compose.activity).nextStartedActivity?.dataString }
+        while (next() != null) { /* nothing from before */ }
+        press(R.string.terms)
+        assertEquals("https://kuncira.kevincode.space/id/terms", next())
+        press(R.string.privacy)
+        assertEquals("https://kuncira.kevincode.space/id/privacy", next())
+        shot("AndPengaturanBawah")
     }
 
     @Test fun hidesANetworkAndLeavesItsServersAlone() {

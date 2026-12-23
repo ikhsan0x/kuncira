@@ -100,6 +100,9 @@ fun SettingsPage(model: WalletModel, go: (Screen) -> Unit) {
                 open(context, intent)
             })
             Option(Icon.EXT, say(R.string.source), "github.com/ikhsan0x/kuncira", { openLink(context, "https://github.com/ikhsan0x/kuncira") })
+            val site = say(R.string.site_url)
+            Option(Icon.EXT, say(R.string.terms), site.substringAfter("//").substringBefore('/'), { openLink(context, "$site/terms") })
+            Option(Icon.EXT, say(R.string.privacy), site.substringAfter("//").substringBefore('/'), { openLink(context, "$site/privacy") })
             Option(Icon.COPY, say(R.string.licenses), say(R.string.licenses_sub), { go(Screen.Licenses) })
             Option(Icon.GEAR, say(R.string.version), "${BuildConfig.VERSION_NAME}, ${BuildConfig.COMMIT}", null)
         }
