@@ -157,6 +157,22 @@ async function xrp(network, url) {
   need(Number((await ask('fee')).drops.open_ledger_fee) >= 10 && (await ask('account_tx', { account: Account, limit: 2 })).transactions.length > 0, `${network.id}: ${url} has no fee or no history`)
   need((await ask('tx', { transaction: 'AB'.repeat(32) })).error === 'txnNotFound' && (await ask('submit', { tx_blob: '1200' })).error === 'invalidTransaction', `${network.id}: ${url} does not explain a refusal`)
 }
+async function sui(network, url) {
+  const ask = async (query, variables = {}) => {
+    const res = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(20000), headers: { origin: 'https://example.org', 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }) })
+    need(['*', 'https://example.org'].includes(res.headers.get('access-control-allow-origin')), `${network.id}: ${url} blocks browsers`)
+    return res.json()
+  }
+  const { data } = await ask('query($c: String!) { chainIdentifier epoch { epochId startTimestamp referenceGasPrice } coinMetadata(coinType: $c) { symbol decimals } }', { c: network.tokens[0].address })
+  need(data.chainIdentifier === network.genesis && Number(data.epoch.referenceGasPrice) > 0, `${network.id}: ${url} answers for another chain`)
+  need(data.coinMetadata.symbol === network.tokens[0].onchainSymbol && data.coinMetadata.decimals === network.tokens[0].decimals, `${network.id}: ${network.tokens[0].symbol} is another token`)
+  // The second transfer of the test vectors comes from an address without money, so it must be refused, and the reason must be clear.
+  const { transactions: [, first] } = JSON.parse(readFileSync(new URL('../shared/test-vectors/sui.json', import.meta.url), 'utf8'))
+  const refused = await ask('mutation($t: Base64!, $s: [Base64!]!) { executeTransaction(transactionDataBcs: $t, signatures: $s) { effects { status } } }', { t: first.unsigned, s: [first.signature] })
+  need(refused.errors?.[0].extensions.code === 'BAD_USER_INPUT', `${network.id}: ${url} does not explain a refusal: ${JSON.stringify(refused).slice(0, 200)}`)
+  const known = await ask('query($a: SuiAddress!) { address(address: $a) { balance(coinType: "0x2::sui::SUI") { totalBalance coinBalance addressBalance } objects(first: 1, filter: { type: "0x2::coin::Coin<0x2::sui::SUI>" }) { nodes { version digest contents { json } } } } transactions(last: 1, filter: { affectedAddress: $a }) { nodes { digest effects { status timestamp gasEffects { gasSummary { computationCost storageCost storageRebate } } balanceChanges { nodes { amount } } } } } }', { a: first.order.sender })
+  need(/^\d+$/.test(known.data?.address.balance.addressBalance) && Array.isArray(known.data.transactions.nodes), `${network.id}: ${url} cannot show an address`)
+}
 /** The free servers of TON speak two languages, and allow about one question per second. */
 async function ton(network, url) {
   const other = new URL(url).hostname.endsWith('tonapi.io')
@@ -191,7 +207,7 @@ const later = (ms) => new Promise((r) => setTimeout(r, ms))
 await Promise.all([...networks.filter((n) => n.family === 'tron').flatMap((n) => [
   ...n.rpc.map((url) => tron(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
   ...n.history.map((url) => later(7000).then(() => tronHistory(n, url)).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`))),
-]), ...networks.filter((n) => n.family === 'solana').flatMap((n) => n.rpc.map((url) => solana(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => /^(bitcoin|litecoin)/.test(n.family)).flatMap((n) => n.rpc.map((url) => bitcoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('xrp')).flatMap((n) => n.rpc.map((url) => xrp(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('dogecoin')).flatMap((n) => [...new Set([...n.rpc, ...n.history])].map((url) => dogecoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('ton')).flatMap((n) => n.rpc.map((url) => ton(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...evm.flatMap((n) => [
+]), ...networks.filter((n) => n.family === 'solana').flatMap((n) => n.rpc.map((url) => solana(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => /^(bitcoin|litecoin)/.test(n.family)).flatMap((n) => n.rpc.map((url) => bitcoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('sui')).flatMap((n) => n.rpc.map((url) => sui(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('xrp')).flatMap((n) => n.rpc.map((url) => xrp(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('dogecoin')).flatMap((n) => [...new Set([...n.rpc, ...n.history])].map((url) => dogecoin(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...networks.filter((n) => n.family.startsWith('ton')).flatMap((n) => n.rpc.map((url) => ton(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message}`)))), ...evm.flatMap((n) => [
   ...n.rpc.map((url) => rpcServer(n, url).catch((e) => problems.push(`${n.id}: ${url} ${e.message.split('\n')[0]}`))),
   contracts(n, n.rpc[0]).catch((e) => problems.push(`${n.id}: ${e.shortMessage ?? e.message}`)),
 ])])

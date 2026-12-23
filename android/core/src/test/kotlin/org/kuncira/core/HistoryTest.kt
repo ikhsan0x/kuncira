@@ -56,6 +56,7 @@ class HistoryTest {
             val owner = when {
                 network.family == Family.EVM -> owner
                 network.family.kind.changes -> Address(network.family, "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V") // the example of BIP-84
+                network.family in setOf(Family.SUI, Family.SUI_TESTNET) -> network.check("0x9679ea39e5d8689b02630e7a763860aca8c7fcf02eee68da3b09614136249b4d").orNull!!
                 network.family.kind.tag -> network.check("rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh").orNull!!
                 network.family.kind.memoBytes != null -> network.check("UQAzWZa6nM5mJev91wGc7VCSfBoIsYRqKJpV78N8Add9-RKY").orNull!!
                 network.family == Family.DOGECOIN -> network.check("DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L").orNull!!
@@ -65,8 +66,8 @@ class HistoryTest {
             val holdings = chain.balances(network, owner, emptyList()) { it.open() }
             assertEquals(network.name, network.tokens.size + 1, holdings.size)
             if (!network.testnet) for (h in holdings) assertEquals("${network.name} ${h.symbol} has a price", true, h.price != null)
-            assertEquals(Outcome.Pending, chain.outcome(if (network.family == Family.SOLANA) "1".repeat(64) else (if (network.family == Family.EVM) "0x" else "") + "12".repeat(32), owner = owner))
-            if (network.tokens.isNotEmpty()) assertEquals(FoundToken.Warning.KNOWN, chain.lookup(network.check(network.tokens.first().address).orNull!!)!!.warning)
+            assertEquals(Outcome.Pending, chain.outcome(if (network.family == Family.SOLANA) "1".repeat(64) else if (network.family in setOf(Family.SUI, Family.SUI_TESTNET)) network.genesis!! else (if (network.family == Family.EVM) "0x" else "") + "12".repeat(32), owner = owner))
+            if (network.tokens.isNotEmpty()) assertEquals(FoundToken.Warning.KNOWN, chain.lookup(network.checkContract(network.tokens.first().address).orNull!!)!!.warning)
         }
     }
 }

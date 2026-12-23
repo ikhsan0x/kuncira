@@ -15,6 +15,8 @@ import org.kuncira.core.xrp.Xrp
 import org.kuncira.core.xrp.XrpTestnet
 import org.kuncira.core.evm.Evm
 import org.kuncira.core.solana.Solana
+import org.kuncira.core.sui.Sui
+import org.kuncira.core.sui.SuiTestnet
 import org.kuncira.core.ton.Ton
 import org.kuncira.core.ton.TonTestnet
 import org.kuncira.core.tron.Tron
@@ -56,7 +58,7 @@ class Prepared(
     val unsigned: ByteArray, val transfer: Transfer,
     /** In the smallest unit of the network's own coin. */
     val maxFee: BigInteger,
-    /** When the network stops accepting the transaction, by its own clock: milliseconds on TRON and TON, the number of a block on Solana and the XRP Ledger. */
+    /** When the network stops accepting the transaction, by its own clock: milliseconds on TRON and TON, the number of a block on Solana and the XRP Ledger, and of a day on Sui. */
     val expires: Long? = null,
     /** This device's time after which the review is too old, so that a wrong clock on either side does no harm. */
     val stale: Long? = null,
@@ -111,6 +113,8 @@ interface ChainKind {
     fun check(text: String): AddressCheck
     /** A QR code can hold a bare address or a payment link. Anything beyond the address and the memo is ignored. */
     fun scan(text: String): AddressCheck
+    /** The contract of a token, where it does not look like an address of an account. */
+    fun contract(text: String): AddressCheck = check(text)
     /** The longest memo in bytes, for networks where a transfer can carry one. */
     val memoBytes: Int? get() = null
     /** True when the memo is a number, which exchanges call a destination tag. */
@@ -143,6 +147,8 @@ val Family.kind: ChainKind get() = when (this) {
     Family.DOGECOIN_TESTNET -> DogecoinTestnet
     Family.XRP -> Xrp
     Family.XRP_TESTNET -> XrpTestnet
+    Family.SUI -> Sui
+    Family.SUI_TESTNET -> SuiTestnet
     Family.TON -> Ton
     Family.TON_TESTNET -> TonTestnet
 }
@@ -151,6 +157,7 @@ fun forgetAccounts() = Account.forget()
 /** The kind of network that an address belongs to, when it is not this one. */
 fun Network.otherKind(text: String): ChainKind? = Family.entries.filter { it != family }.map { it.kind }.find { it.check(text) is AddressCheck.Valid }
 fun Network.check(text: String): AddressCheck = family.kind.check(text)
+fun Network.checkContract(text: String): AddressCheck = family.kind.contract(text)
 fun Network.scan(text: String): AddressCheck = family.kind.scan(text)
 /** A custom server is used alone, for privacy. */
 fun Network.open(url: String? = null, http: Http = Http()): Chain = family.kind.open(this, url, http)

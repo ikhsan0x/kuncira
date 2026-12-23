@@ -34,6 +34,7 @@
   },
   "devDependencies": {
     "@foundry-rs/anvil": "1.7.1",
+    "@mysten/sui": "3.2.0",
     "@playwright/test": "1.66.1",
     "@solana/kit": "8.7.0",
     "@sveltejs/adapter-static": "4.0.2",
@@ -46,6 +47,7 @@
     "@types/node": "26.6.12",
     "bitcoinjs-lib": "7.0.5",
     "fake-indexeddb": "6.2.9",
+    "graphql": "17.1.0",
     "litesvm": "1.6.5",
     "svelte": "5.63.0",
     "svelte-check": "4.8.2",

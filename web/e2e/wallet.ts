@@ -5,6 +5,7 @@ import { BitcoinNode } from './bitcoin.ts'
 import { portOf } from './chains.ts'
 import { DogecoinNode } from './dogecoin.ts'
 import { SolanaNode } from './solana.ts'
+import { SuiNode } from './sui.ts'
 import { TonNode } from './ton.ts'
 import { TronNode } from './tron.ts'
 import { answer, XrpLedger } from './xrp.ts'
@@ -19,12 +20,12 @@ const DOGE = new Set(data.networks.filter((n) => n.family.startsWith('dogecoin')
 const SOLANA = new Set(data.networks.filter((n) => n.family === 'solana').map((n) => n.id))
 const TON = new Set(data.networks.filter((n) => n.family.startsWith('ton')).map((n) => n.id))
 const TRON = new Set(data.networks.filter((n) => n.family === 'tron').map((n) => n.id))
-export type Traffic = { down: Set<string>; hosts: Set<string>; asked: { id: string; body: string }[]; tron: TronNode; solana: SolanaNode; bitcoin: BitcoinNode; litecoin: BitcoinNode; dogecoin: DogecoinNode; xrp: XrpLedger; ton: TonNode; problems: string[]; hideReceipts?: boolean; gas?: bigint; etherscan?: (query: URLSearchParams) => unknown }
+export type Traffic = { down: Set<string>; hosts: Set<string>; asked: { id: string; body: string }[]; tron: TronNode; solana: SolanaNode; bitcoin: BitcoinNode; litecoin: BitcoinNode; dogecoin: DogecoinNode; xrp: XrpLedger; sui: SuiNode; ton: TonNode; problems: string[]; hideReceipts?: boolean; gas?: bigint; etherscan?: (query: URLSearchParams) => unknown }
 
 /** Sends the app's requests to the local chains and records anything it should not do. */
 export const test = base.extend<{ traffic: Traffic }>({
   traffic: [async ({ context }, use) => {
-    const traffic: Traffic = { down: new Set(), hosts: new Set(), asked: [], tron: new TronNode(), solana: new SolanaNode(), bitcoin: new BitcoinNode(), litecoin: new BitcoinNode('litecoin'), dogecoin: new DogecoinNode(), xrp: new XrpLedger(), ton: new TonNode(), problems: [] }
+    const traffic: Traffic = { down: new Set(), hosts: new Set(), asked: [], tron: new TronNode(), solana: new SolanaNode(), bitcoin: new BitcoinNode(), litecoin: new BitcoinNode('litecoin'), dogecoin: new DogecoinNode(), xrp: new XrpLedger(), sui: new SuiNode(), ton: new TonNode(), problems: [] }
     await context.route((url) => url.host !== '127.0.0.1:8420' && url.protocol.startsWith('http'), async (route) => {
       const url = new URL(route.request().url())
       traffic.hosts.add(url.host)
@@ -44,6 +45,7 @@ export const test = base.extend<{ traffic: Traffic }>({
         const { status, body } = await node[base.endsWith('/v2') ? 'answerBook' : 'answer'](url.pathname.slice(base.length), url.searchParams, route.request().postData() ?? undefined)
         return route.fulfill({ status, body, headers })
       }
+      if (id.startsWith('sui')) { const { status, body } = await (id === 'sui' ? traffic.sui : new SuiNode(id)).answer(post); return route.fulfill({ status, body, headers }) }
       if (id.startsWith('xrp')) { const { status, body } = await answer(id === 'xrp' ? traffic.xrp : new XrpLedger(1), post); return route.fulfill({ status, body, headers }) }
       if (TON.has(id)) { const { status, body } = await (id === 'ton' ? traffic.ton : new TonNode(id)).answer(url.host, url.pathname.replace('/api/v2', ''), url.searchParams, post || undefined); return route.fulfill({ status, body, headers }) }
       if (SOLANA.has(id)) return route.fulfill({ json: traffic.solana.answer(id, post), headers })

@@ -316,7 +316,7 @@ test('hides a network and leaves its servers alone', async ({ page, traffic }) =
   await setNative('base', address, ETH)
   await setNative('bnb', address, ETH)
   await go(page, '#/settings')
-  await page.getByRole('link', { name: 'Jaringan 17 dari 17' }).click()
+  await page.getByRole('link', { name: 'Jaringan 18 dari 18' }).click()
   await page.getByRole('switch', { name: 'BNB Chain' }).uncheck()
   await page.screenshot(shot('networks'))
   traffic.asked.length = 0
@@ -330,7 +330,7 @@ test('hides a network and leaves its servers alone', async ({ page, traffic }) =
   await page.getByRole('switch', { name: 'BNB Chain' }).check()
   await go(page, '#/')
   await expect(page.getByText('BNB Chain')).toBeVisible()
-  for (const name of ['Ethereum', 'Base', 'Arbitrum', 'Optimism', 'Polygon', 'TRON', 'Solana', 'Bitcoin', 'Litecoin', 'Dogecoin', 'XRP Ledger', 'TON', 'Avalanche', 'HyperEVM', 'Plasma', 'Monad']) { await go(page, '#/settings/networks'); await page.getByRole('switch', { name }).uncheck() }
+  for (const name of ['Ethereum', 'Base', 'Arbitrum', 'Optimism', 'Polygon', 'TRON', 'Solana', 'Bitcoin', 'Litecoin', 'Dogecoin', 'XRP Ledger', 'Sui', 'TON', 'Avalanche', 'HyperEVM', 'Plasma', 'Monad']) { await go(page, '#/settings/networks'); await page.getByRole('switch', { name }).uncheck() }
   await expect(page.getByRole('switch', { name: 'BNB Chain' })).toBeDisabled() // one always stays on
 })
 

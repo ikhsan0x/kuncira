@@ -5,12 +5,13 @@ import { dogecoin, dogecoinTestnet } from './dogecoin'
 import { evm } from './evm'
 import { type Family, type Feed, type Network, networkById, type Token } from './networks'
 import { solana } from './solana'
+import { sui, suiTestnet } from './sui'
 import { ton, tonTestnet } from './ton'
 import { tron } from './tron'
 import { xrp, xrpTestnet } from './xrp'
 import type { Address, AddressCheck, Chain, ChainKind, Holding, Owner } from './types'
 
-export const KINDS: Record<Family, ChainKind> = { evm, tron, solana, bitcoin, 'bitcoin-testnet': bitcoinTestnet, litecoin, dogecoin, 'dogecoin-testnet': dogecoinTestnet, xrp, 'xrp-testnet': xrpTestnet, ton, 'ton-testnet': tonTestnet }
+export const KINDS: Record<Family, ChainKind> = { evm, tron, solana, bitcoin, 'bitcoin-testnet': bitcoinTestnet, litecoin, dogecoin, 'dogecoin-testnet': dogecoinTestnet, xrp, 'xrp-testnet': xrpTestnet, sui, 'sui-testnet': suiTestnet, ton, 'ton-testnet': tonTestnet }
 export const kindOf = (network: Network) => KINDS[network.family]
 export const openChain = (network: Network, url?: string) => kindOf(network).open(network, url)
 
@@ -18,6 +19,8 @@ export const openChain = (network: Network, url?: string) => kindOf(network).ope
 export function forgetAccounts() { forgetWallets(); forgetKeys() }
 
 export const checkAddress = (network: Network, text: string): AddressCheck => kindOf(network).check(text)
+/** Checks the contract of a token. */
+export const checkContract = (network: Network, text: string): AddressCheck => (kindOf(network).contract ?? kindOf(network).check)(text)
 /** The kind of network that an address belongs to, when it is not this one. */
 export const otherKind = (network: Network, text: string) => Object.values(KINDS).find((k) => k !== kindOf(network) && k.check(text).address)
 

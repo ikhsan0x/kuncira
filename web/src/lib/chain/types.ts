@@ -29,7 +29,7 @@ export type Prepared = {
   unsigned: string; transfer: Transfer
   /** In the smallest unit of the network's own coin. */
   maxFee: bigint
-  /** When the network stops accepting the transaction, by its own clock: milliseconds on TRON and TON, the number of a block on Solana and the XRP Ledger. */
+  /** When the network stops accepting the transaction, by its own clock: milliseconds on TRON and TON, the number of a block on Solana and the XRP Ledger, and of a day on Sui. */
   expires?: number
   /** This device's time after which the review is too old, so that a wrong clock on either side does no harm. */
   stale?: number
@@ -89,6 +89,8 @@ export interface ChainKind {
   read(unsigned: string, owner: Owner): Transfer
   /** Confirms that the vault signed these bytes with this account. Returns the transaction's ID. */
   verify(unsigned: string, signed: string, from: Owner): Promise<string>
+  /** The contract of a token, where it does not look like an address of an account. */
+  contract?(text: string): AddressCheck
   /** The longest memo in bytes, for networks where a transfer can carry one. */
   memo?: number
   /** True when the memo is a number, which exchanges call a destination tag. */

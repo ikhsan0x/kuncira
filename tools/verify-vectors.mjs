@@ -7,6 +7,7 @@ import { wordlist } from '@scure/bip39/wordlists/english.js'
 import { getAddress, HDNodeWallet, id, Interface, Transaction, Wallet } from 'ethers'
 import * as bitcoin from './vectors-bitcoin.mjs'
 import * as dogecoin from './vectors-dogecoin.mjs'
+import * as sui from './vectors-sui.mjs'
 import * as xrp from './vectors-xrp.mjs'
 import * as solana from './vectors-solana.mjs'
 import * as ton from './vectors-ton.mjs'
@@ -81,6 +82,7 @@ await solana.verify(load('solana'), each)
 for (const coin of ['bitcoin', 'litecoin']) await bitcoin.verify(load(coin), each, coin)
 await dogecoin.verify(load('dogecoin'), each)
 await xrp.verify(load('xrp'), each)
+await sui.verify(load('sui'), each)
 await ton.verify(load('ton'), each)
 each(load('account-key').vectors, (v) => assert.deepEqual(v.depths, [...(v.address.startsWith('0x') ? v.address : id(v.address)).toLowerCase().slice(2, 9)].map((c) => '0123456789abcdef'.indexOf(c) % 5)))
 console.log(`vectors: ${count} verified independently`)

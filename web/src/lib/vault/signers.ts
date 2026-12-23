@@ -9,6 +9,8 @@ import { fromBytes } from '../chain/solana/address'
 import { attachSignature as attachToMessage, decodeMessage } from '../chain/solana/message'
 import { formatAddress, MAINNET, TESTNET as TON_TESTNET, type TonNet } from '../chain/ton/address'
 import { accountOfKey, signOrder } from '../chain/ton/message'
+import { addressOfKey as suiAddress, chainOf } from '../chain/sui/address'
+import { signOrder as signSui } from '../chain/sui/transaction'
 import { fromEvm } from '../chain/tron/address'
 import { attachSignature, decodeTransaction } from '../chain/tron/transaction'
 import { accountOfKey as xrpAccount, signPayment } from '../chain/xrp/transaction'
@@ -64,6 +66,15 @@ const likeXrp = (type: number): Signer => {
   }
 }
 
+/** The path that Sui's own wallet uses, and Trust Wallet for the first account. */
+const likeSui = (family: 'sui' | 'sui-testnet'): Signer => {
+  const withKey = <T>(seed: Uint8Array, account: number, use: (secret: Uint8Array) => T): T => { const key = ed25519Secret(seed, [44, 784, account, 0, 0]); try { return use(key) } finally { key.fill(0) } }
+  return {
+    addresses: (seed, count) => each(count, (i) => withKey(seed, i, (key) => suiAddress(ed25519.getPublicKey(key)))),
+    sign: async (seed, account, unsigned) => withKey(seed, account, (key) => signSui(unsigned, chainOf(family), key)),
+  }
+}
+
 /** The path and the contract that Trust Wallet uses. */
 const likeTon = (net: TonNet): Signer => {
   const withKey = <T>(seed: Uint8Array, account: number, use: (secret: Uint8Array) => T): T => { const key = ed25519Secret(seed, [44, 607, account]); try { return use(key) } finally { key.fill(0) } }
@@ -110,6 +121,8 @@ export const SIGNERS: Record<Family, Signer> = {
   xrp: likeXrp(144),
   // Payments do not name their network. With another key, one of test coins can never be repeated with real ones.
   'xrp-testnet': likeXrp(1),
+  sui: likeSui('sui'),
+  'sui-testnet': likeSui('sui-testnet'),
   ton: likeTon(MAINNET),
   'ton-testnet': likeTon(TON_TESTNET),
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
   import { app } from '#lib/app.svelte.ts'
-  import { checkAddress, kindOf } from '#lib/chain/index.ts'
+  import { checkContract, kindOf } from '#lib/chain/index.ts'
   import type { FoundToken } from '#lib/chain/types.ts'
   import { t } from '#lib/settings.svelte.ts'
   import { addressProblem } from '#lib/ui/address-text.ts'
@@ -24,7 +24,7 @@
   async function find(e?: SubmitEvent) {
     e?.preventDefault()
     reset()
-    const check = checkAddress(network, text)
+    const check = checkContract(network, text)
     if (!check.address) { error = addressProblem(check, network, text); return }
     busy = true
     try {

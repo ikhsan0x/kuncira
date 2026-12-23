@@ -1,8 +1,8 @@
 import type { Address as EvmAddress } from 'viem'
-import data from '../../../../shared/networks.json'
+import data from '../../../../shared/networks.json' with { type: 'json' }
 
 /** Networks of one family share addresses, transactions and code. */
-export type Family = 'evm' | 'tron' | 'solana' | 'bitcoin' | 'bitcoin-testnet' | 'litecoin' | 'dogecoin' | 'dogecoin-testnet' | 'xrp' | 'xrp-testnet' | 'ton' | 'ton-testnet'
+export type Family = 'evm' | 'tron' | 'solana' | 'bitcoin' | 'bitcoin-testnet' | 'litecoin' | 'dogecoin' | 'dogecoin-testnet' | 'xrp' | 'xrp-testnet' | 'sui' | 'sui-testnet' | 'ton' | 'ton-testnet'
 
 /** `network` names the EVM network on which the price feed of a coin from another family lives. */
 export type Feed = { network?: string; address: EvmAddress; description: string; maxAgeSeconds: number }
@@ -20,7 +20,7 @@ export type Network = {
   keepsHistory?: boolean
   /** Seconds between two questions about a transaction that waits, when blocks are slow. */
   pace?: number
-  /** The first block, which proves which network of Solana, Bitcoin, Litecoin, Dogecoin or TON a server is on. */
+  /** The first block, which proves which network of Solana, Bitcoin, Litecoin, Dogecoin, Sui or TON a server is on. */
   genesis?: string
   l1FeeOracle: EvmAddress | null; etherscanFree: boolean
   native: { name: string; symbol: string; decimals: number; usdFeed: Feed | null }

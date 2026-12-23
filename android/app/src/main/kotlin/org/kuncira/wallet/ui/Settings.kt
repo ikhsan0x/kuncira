@@ -54,6 +54,7 @@ import org.kuncira.core.Network
 import org.kuncira.core.Networks
 import org.kuncira.core.WrongNetworkException
 import org.kuncira.core.check
+import org.kuncira.core.checkContract
 import org.kuncira.core.checkRpcUrl
 import org.kuncira.wallet.BuildConfig
 import org.kuncira.wallet.Gates
@@ -200,7 +201,7 @@ fun AddToken(model: WalletModel, scanned: Address?, onScan: (Network) -> Unit, o
     var found by remember { mutableStateOf<FoundToken?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val check = network.check(text)
+    val check = network.checkContract(text)
     val problem = (check as? AddressCheck.Invalid)?.takeIf { text.length > 20 }?.let { problemText(it, network, text) } ?: error
     fun reset() { found = null; error = null }
     fun find() {
@@ -226,7 +227,7 @@ fun AddToken(model: WalletModel, scanned: Address?, onScan: (Network) -> Unit, o
         if (token != null) {
             Card {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { CoinBadge(token.symbol, 44.dp); Column { Say(token.name, Modifier.semantics { heading() }, Type.strong); Say(say(R.string.token_decimals, "symbol" to token.symbol, "n" to token.decimals), style = Type.small, color = colors.textMuted) } }
-                network.check(token.address).orNull?.let { FullAddress(it) }
+                network.checkContract(token.address).orNull?.let { FullAddress(it) }
             }
             if (known) Note(say(R.string.token_known), icon = Icon.CHECK) else Note(say(when (found?.warning) { FoundToken.Warning.UNSUPPORTED -> R.string.token_unsupported; FoundToken.Warning.IMPOSTOR -> R.string.token_impostor; else -> R.string.token_warn }), bad = true)
         }

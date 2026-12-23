@@ -52,6 +52,7 @@ import org.kuncira.core.Network
 import org.kuncira.core.Networks
 import org.kuncira.core.Status
 import org.kuncira.core.check
+import org.kuncira.core.checkContract
 import org.kuncira.core.kind
 import org.kuncira.wallet.R
 import org.kuncira.wallet.WalletModel
@@ -143,7 +144,7 @@ fun Coin(model: WalletModel, id: String, go: (Screen) -> Unit, onBack: () -> Uni
             { Action(say(R.string.send), { go(Screen.Send(h.id)) }, it, icon = Icon.SEND, enabled = h.balance.signum() > 0 && model.online) },
             { Action(say(R.string.receive), { go(Screen.Receive(h.network.id)) }, it, Look.LINE, Icon.RECV) },
         )
-        h.token?.let { Card(gap = 10.dp) { Say(say(R.string.contract), style = Type.label, color = colors.textMuted); h.network.check(it.address).orNull?.let { a -> FullAddress(a) } } }
+        h.token?.let { Card(gap = 10.dp) { Say(say(R.string.contract), style = Type.label, color = colors.textMuted); h.network.checkContract(it.address).orNull?.let { a -> FullAddress(a) } } }
         Column {
             Say(say(R.string.history), Modifier.semantics { heading() }, Type.section)
             if (items.isEmpty()) Say(say(R.string.no_history), Modifier.padding(vertical = 14.dp), color = colors.textMuted)
