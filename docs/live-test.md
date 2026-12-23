@@ -1,6 +1,6 @@
 # The tests on the website
 
-Visitors of the website can press a button and run a part of Kuncira's tests in their own browser. The button loads one file, `live-test.js`. This page explains what it does and how to check that it came from this source code.
+Visitors of [the website](https://kuncira.kevincode.space/#live) can press a button and run a part of Kuncira's tests in their own browser. The button loads one file, `live-test.js`. This page explains what it does and how to check that it came from this source code.
 
 ## What it does
 

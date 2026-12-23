@@ -5,6 +5,8 @@
 
 Open-source, self-custodial crypto wallet. Your keys, your coins.
 
+**Website:** <https://kuncira.kevincode.space>, with tests that you can run in your browser, the [terms](https://kuncira.kevincode.space/terms) and the [privacy policy](https://kuncira.kevincode.space/privacy).
+
 The name comes from *kunci*, the Indonesian word for "key".
 
 ## Status
@@ -15,7 +17,7 @@ The web app installs, opens offline and can be self-hosted. The Android app is n
 
 ## Stay safe
 
-- This repository is the official source for Kuncira.
+- This repository is the official source for Kuncira, and <https://kuncira.kevincode.space> is its only website. The website has nothing to type into, and it is not the wallet.
 - Nobody from this project will ever ask for your seed phrase or private keys.
 - The phrases and private keys in `shared/test-vectors` are public. Never send funds to them.
 
