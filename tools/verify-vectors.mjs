@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { HDKey } from '@scure/bip32'
 import { entropyToMnemonic, mnemonicToEntropy, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39'
 import { wordlist } from '@scure/bip39/wordlists/english.js'
-import { getAddress, getBytes, HDNodeWallet, id, Interface, Transaction, Wallet } from 'ethers'
+import { getAddress, getBytes, HDNodeWallet, id, Interface, Transaction, TypedDataEncoder, Wallet } from 'ethers'
 import * as bitcoin from './vectors-bitcoin.mjs'
 import * as dogecoin from './vectors-dogecoin.mjs'
 import * as sui from './vectors-sui.mjs'
@@ -73,6 +73,30 @@ each(txs.refused, (v) => assert.equal(Transaction.from(v.unsigned).unsignedSeria
 const messages = load('messages')
 assert.equal(messages.from, signer.address)
 each(messages.vectors, (v) => assert.equal(signer.signMessageSync(getBytes(v.message)), v.signature, v.name))
+
+const calls = load('calls')
+assert.equal(calls.from, signer.address)
+each(calls.vectors, (v) => {
+  const tx = Transaction.from(v.unsigned)
+  assert.equal(tx.unsignedSerialized, v.unsigned, v.name)
+  tx.signature = signer.signingKey.sign(tx.unsignedHash)
+  assert.equal(tx.serialized, v.signed, v.name)
+  assert.equal(tx.hash, v.hash, v.name)
+})
+each(calls.refused, (v) => assert.equal(Transaction.from(v.unsigned).unsignedSerialized, v.unsigned, v.name))
+
+const typed = load('typed-data')
+assert.equal(typed.from, signer.address)
+each(typed.vectors, (v) => {
+  const { types: { EIP712Domain, ...types }, primaryType, domain, message } = JSON.parse(v.text)
+  assert.deepEqual(EIP712Domain.map((f) => f.name), Object.keys(domain), v.name)
+  assert.equal(TypedDataEncoder.getPrimaryType(types), primaryType, v.name)
+  assert.equal(TypedDataEncoder.hash(domain, types, message), v.digest, v.name)
+  assert.equal(signer.signingKey.sign(v.digest).serialized, v.signature, v.name)
+})
+// The hash that the standard itself gives for its example.
+assert.equal(typed.vectors[0].digest, '0xbe609aee343fb3c4b28e1df9e632fca64fcfaede20f02e86244efddf30957bd2')
+each(typed.refused, (v) => assert.equal(typeof JSON.parse(v.text).primaryType, 'string', v.name))
 
 const units = (text, decimals) => {
   if (!/^(\d+\.?\d*|\.\d+)$/.test(text)) throw new Error('invalid')

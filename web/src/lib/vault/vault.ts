@@ -7,7 +7,7 @@ import { newMnemonic, type WordCount } from './entropy'
 import { passkeyEntropy, PasskeyError, type PasskeySecret, passkeyVaultKey } from './passkey-keys'
 import { checkPhrase } from './phrase'
 import { judgePassword } from './password'
-import { type AccountAddresses, FAMILIES, SIGNERS, signMessage } from './signers'
+import { type AccountAddresses, FAMILIES, SIGNERS, signCall, signMessage, signTypedData } from './signers'
 import { deriveKey, fromBase64, newKdf, open, type PasskeyRecord, type PasswordRecord, seal, sealingKey, toBase64, type VaultRecord, WrongPassword } from './seal'
 
 export interface VaultStore {
@@ -141,6 +141,16 @@ export class Vault {
   async signMessage(account: number, message: Hex): Promise<Hex> {
     const { seed } = this.#require()
     return signMessage(seed, account, message)
+  }
+  /** Signs a call of a contract with the EVM account. It refuses transfers, which have their own way. */
+  async signCall(account: number, unsigned: Hex): Promise<Hex> {
+    const { seed } = this.#require()
+    return signCall(seed, account, unsigned)
+  }
+  /** Signs structured data of an app with the EVM account, exactly as the confirmation screen lists it. */
+  async signTypedData(account: number, text: string): Promise<Hex> {
+    const { seed } = this.#require()
+    return signTypedData(seed, account, text)
   }
 
   setIdle(minutes: number) {

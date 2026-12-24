@@ -8,7 +8,9 @@ import { Vault, VaultLocked, type VaultStore, WrongPassword } from '../src/lib/v
 import txs from '../../shared/test-vectors/transactions.json'
 import tronVectors from '../../shared/test-vectors/tron.json'
 import accounts from '../../shared/test-vectors/accounts.json'
+import calls from '../../shared/test-vectors/calls.json'
 import messages from '../../shared/test-vectors/messages.json'
+import typed from '../../shared/test-vectors/typed-data.json'
 
 const published = vi.hoisted(() => ({ allow: false }))
 vi.mock('../src/lib/vault/phrase', async (original) => {
@@ -182,5 +184,20 @@ describe('vault', { timeout: 30_000 }, () => {
     await expect(vault.signMessage(0, 'Hello' as Hex)).rejects.toThrow('Not a message')
     vault.lock()
     await expect(vault.signMessage(0, '0x00')).rejects.toThrow('locked')
+  })
+  it('signs calls and structured data like the shared vectors, and nothing through the wrong door', async () => {
+    published.allow = true
+    const vault = new Vault(new Memory())
+    await vault.create(accounts.vectors[0]!.mnemonic, PASSWORD, {})
+    for (const v of calls.vectors) {
+      expect(await vault.signCall(0, v.unsigned as Hex), v.name).toBe(v.signed)
+      await expect(vault.sign('evm', 0, v.unsigned), v.name).rejects.toThrow()
+    }
+    for (const v of [...calls.refused, ...txs.vectors]) await expect(vault.signCall(0, v.unsigned as Hex), v.name).rejects.toThrow()
+    for (const v of typed.vectors) expect(await vault.signTypedData(0, v.text), v.name).toBe(v.signature)
+    for (const v of typed.refused) await expect(vault.signTypedData(0, v.text), v.name).rejects.toThrow()
+    vault.lock()
+    await expect(vault.signCall(0, calls.vectors[0]!.unsigned as Hex)).rejects.toThrow('locked')
+    await expect(vault.signTypedData(0, typed.vectors[0]!.text)).rejects.toThrow('locked')
   })
 })

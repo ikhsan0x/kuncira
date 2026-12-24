@@ -3,7 +3,7 @@ import { createHash, hkdfSync } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { entropyToMnemonic } from '@scure/bip39'
 import { wordlist } from '@scure/bip39/wordlists/english.js'
-import { encodeFunctionData, erc20Abi, getAddress, keccak256, parseTransaction, serializeTransaction, stringToHex } from 'viem'
+import { encodeFunctionData, erc20Abi, erc721Abi, getAddress, hashTypedData, keccak256, parseAbi, parseTransaction, serializeTransaction, stringToHex } from 'viem'
 import { mnemonicToAccount } from 'viem/accounts'
 import * as bitcoin from './vectors-bitcoin.mjs'
 import * as dogecoin from './vectors-dogecoin.mjs'
@@ -162,6 +162,82 @@ save('messages.json', {
     const message = text.startsWith('0x') ? text : stringToHex(text)
     return { name, message, signature: await from.signMessage({ message: { raw: message } }) }
   })),
+})
+
+// Calls of contracts have a door of their own in the vault, which refuses transfers.
+const swap = encodeFunctionData({ abi: parseAbi(['function swap(address give, uint256 amount, address take, uint256 back)']), functionName: 'swap', args: [USDC, 20000000n, TO, 1n] })
+const CALLS = [
+  ['permission to take an amount of a token', token('approve', [TO, 50000000n])],
+  ['permission without a limit', token('approve', [TO, 2n ** 256n - 1n])],
+  ['permission taken back', token('approve', [TO, 0n])],
+  ['permission for all NFTs', { to: USDC, data: encodeFunctionData({ abi: erc721Abi, functionName: 'setApprovalForAll', args: [TO, true] }) }],
+  ['an exchange', { to: TO, gas: 250000n, data: swap }],
+  ['a call that also pays', { to: TO, value: 1n, data: '0xd0e30db0' }],
+  ['more data than a length of one byte can tell', { to: TO, gas: 900000n, data: `0x12345678${'ab'.repeat(400)}` }],
+]
+const NO_CALLS = [
+  ['a plain transfer', { value: 1n }],
+  ['a token transfer', token('transfer', [TO, 1n])],
+  ['a token transfer with something behind it', { to: USDC, data: `${transfer(TO, 1n)}00` }],
+  ['too little data for a function', { to: USDC, data: '0x095ea7' }],
+  ['a permission with something behind it', { to: USDC, data: `${token('approve', [TO, 1n]).data}00` }],
+  ['a permission that also pays', { ...token('approve', [TO, 1n]), value: 1n }],
+  ['a new contract', { to: undefined, data: '0x60006000' }],
+  ['an access list', { data: '0xd0e30db0', accessList: [{ address: USDC, storageKeys: [] }] }],
+]
+save('calls.json', {
+  about: 'Calls of contracts that an app asks for, with the first account of transactions.json. Transfers and unclear data are in "refused", and must not be signed as a call.',
+  from: from.address,
+  vectors: await Promise.all(CALLS.map(async ([name, change]) => {
+    const tx = { ...base, value: 0n, gas: 65000n, ...change }
+    const signed = await from.signTransaction(tx)
+    return { name, unsigned: serializeTransaction(tx), signed, hash: keccak256(signed) }
+  })),
+  refused: NO_CALLS.map(([name, change]) => ({ name, unsigned: serializeTransaction({ ...base, value: 0n, gas: 65000n, ...change }) })),
+})
+
+// Structured data. The text has one fixed form: first the types that the message uses, in the order in which they appear, then the domain, and every number as a text.
+const DOMAIN = [['name', 'string'], ['version', 'string'], ['chainId', 'uint256'], ['verifyingContract', 'address'], ['salt', 'bytes32']].map(([name, type]) => ({ name, type }))
+const typed = (types, primaryType, domain, message) => ({ types: { ...types, EIP712Domain: DOMAIN.filter((f) => f.name in domain) }, primaryType, domain, message })
+const field = (text) => text.split(', ').map((f) => { const [type, name] = f.split(' '); return { name, type } })
+const mail = typed({ Mail: field('Person from, Person to, string contents'), Person: field('string name, address wallet') }, 'Mail',
+  { name: 'Ether Mail', version: '1', chainId: '1', verifyingContract: '0xCcCCccccCCCCcCCCCCCcCcCccCcCCCcCcccccccC' },
+  { from: { name: 'Cow', wallet: '0xCD2a3d9F938E13CD947Ec05AbC7FE734Df8DD826' }, to: { name: 'Bob', wallet: '0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB' }, contents: 'Hello, Bob!' })
+const PERMIT = { Permit: field('address owner, address spender, uint256 value, uint256 nonce, uint256 deadline') }
+const usdc = { name: 'USD Coin', version: '2', chainId: '8453', verifyingContract: USDC }
+const permit = typed(PERMIT, 'Permit', usdc, { owner: from.address, spender: TO, value: '50000000', nonce: '0', deadline: '1893456000' })
+const permit2 = typed({ PermitSingle: field('PermitDetails details, address spender, uint256 sigDeadline'), PermitDetails: field('address token, uint160 amount, uint48 expiration, uint48 nonce') }, 'PermitSingle',
+  { name: 'Permit2', chainId: '1', verifyingContract: '0x000000000022D473030F116dDEE9F6B43aC78BA3' },
+  { details: { token: USDC, amount: (2n ** 160n - 1n).toString(), expiration: '1893456000', nonce: '0' }, spender: TO, sigDeadline: '1893456000' })
+const everything = typed({ All: field('Part[] parts, uint8[2][] pairs, int8 below, bool yes, bytes some, bytes4 four, string text, address nobody'), Part: field('uint256 most') }, 'All', { name: 'All', salt: `0x${'5a'.repeat(32)}` },
+  { parts: [{ most: (2n ** 256n - 1n).toString() }, { most: '0' }], pairs: [['1', '2'], ['3', '255']], below: '-128', yes: true, some: '0x', four: '0x12345678', text: 'kunci 🔑 "\n', nobody: '0x0000000000000000000000000000000000000000' })
+const TYPED = [['the example of EIP-712', mail], ['permission to take a token (EIP-2612)', permit], ['permission without a limit through Permit2', permit2], ['every kind of value', everything]]
+const change = (data, edit) => { const copy = structuredClone(data); edit(copy); return JSON.stringify(copy) }
+const NO_TYPED = [
+  ['a number that does not fit', change(permit2, (d) => { d.message.details.expiration = (2n ** 48n).toString() })],
+  ['a number below zero', change(permit, (d) => { d.message.value = '-1' })],
+  ['a number that is no text', change(permit, (d) => { d.message.value = 50000000 })],
+  ['a number in hex', change(permit, (d) => { d.message.value = '0x2faf080' })],
+  ['a field that is not signed', change(permit, (d) => { d.message.value2 = '1' })],
+  ['a field that is missing', change(permit, (d) => { delete d.message.spender })],
+  ['a type that is missing', change(mail, (d) => { delete d.types.Person })],
+  ['a type that is not used', change(permit, (d) => { d.types = { Other: field('string a'), ...d.types } })],
+  ['two fields with one name', change(permit, (d) => { d.types.Permit[2].name = 'nonce'; delete d.message.value })],
+  ['a list of another length', change(everything, (d) => { d.message.pairs[0].push('3') })],
+  ['bytes of another length', change(everything, (d) => { d.message.four = '0x123456' })],
+  ['a short name of a type', change(permit, (d) => { d.types.Permit[2].type = 'uint' })],
+  ['half of a character', change(mail, (d) => { d.message.contents = '\ud83d' })],
+  ['an address without its checksum', change(permit, (d) => { d.message.spender = TO.toLowerCase() })],
+  ['a domain that is not signed as it says', change(permit, (d) => { d.types.EIP712Domain = d.types.EIP712Domain.filter((f) => f.name !== 'chainId') })],
+  ['another kind of domain', change(permit, (d) => { d.types.EIP712Domain.push({ name: 'network', type: 'string' }); d.domain.network = 'Base' })],
+  ['nothing but a domain', change(permit, (d) => { d.primaryType = 'EIP712Domain' })],
+]
+save('typed-data.json', {
+  about: 'Structured data that an app asks to sign (EIP-712, "eth_signTypedData_v4"), with the first account of transactions.json. "text" is exactly what the vault gets. It must refuse everything in "refused", also where only the form is different.',
+  source: 'https://eips.ethereum.org/EIPS/eip-712 (CC0)',
+  from: from.address,
+  vectors: await Promise.all(TYPED.map(async ([name, data]) => ({ name, text: JSON.stringify(data), digest: hashTypedData(data), signature: await from.signTypedData(data) }))),
+  refused: NO_TYPED.map(([name, text]) => ({ name, text })),
 })
 
 save('amounts.json', {
