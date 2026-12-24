@@ -5,7 +5,8 @@ import { HDKey, hdKeyToAccount, privateKeyToAddress, sign } from 'viem/accounts'
 import { addressOfKey, BITCOIN, type Coin, DOGECOIN, DOGECOIN_TESTNET, LITECOIN, TESTNET } from '../chain/bitcoin/coin'
 import { readPlan, signPlan } from '../chain/bitcoin/plan'
 import type { Family } from '../chain/networks'
-import { readTransfer } from '../chain/evm/read'
+import { readCall, readTransfer } from '../chain/evm/read'
+import { forSigning, readTypedData } from '../chain/evm/typed-data'
 import { fromBytes } from '../chain/solana/address'
 import { attachSignature as attachToMessage, decodeMessage } from '../chain/solana/message'
 import { formatAddress, MAINNET, TESTNET as TON_TESTNET, type TonNet } from '../chain/ton/address'
@@ -86,15 +87,18 @@ const likeTon = (net: TonNet): Signer => {
   }
 }
 
+const evmAccount = (seed: Uint8Array, account: number) => hdKeyToAccount(HDKey.fromMasterSeed(seed), { addressIndex: account })
+/** Only for bytes that were read before. */
+async function signEvm(seed: Uint8Array, account: number, unsigned: Hex): Promise<Hex> {
+  const tx = parseTransaction(unsigned) as TransactionSerializableEIP1559
+  if (serializeTransaction(tx) !== unsigned) throw new Error('The transaction changed while decoding')
+  return evmAccount(seed, account).signTransaction(tx)
+}
+
 export const SIGNERS: Record<Family, Signer> = {
   evm: {
     addresses(seed, count) { const root = HDKey.fromMasterSeed(seed); return each(count, (i) => hdKeyToAccount(root, { addressIndex: i }).address) },
-    async sign(seed, account, unsigned) {
-      readTransfer(unsigned as Hex)
-      const tx = parseTransaction(unsigned as Hex) as TransactionSerializableEIP1559
-      if (serializeTransaction(tx) !== unsigned) throw new Error('The transaction changed while decoding')
-      return hdKeyToAccount(HDKey.fromMasterSeed(seed), { addressIndex: account }).signTransaction(tx)
-    },
+    async sign(seed, account, unsigned) { readTransfer(unsigned as Hex); return signEvm(seed, account, unsigned as Hex) },
   },
   tron: {
     addresses(seed, count) { const root = HDKey.fromMasterSeed(seed); return each(count, (i) => fromEvm(privateKeyToAddress(tronKey(root, i)))) },
@@ -135,7 +139,15 @@ export const FAMILIES = Object.keys(SIGNERS) as Family[]
  */
 export async function signMessage(seed: Uint8Array, account: number, message: Hex): Promise<Hex> {
   if (!/^0x([0-9a-f]{2})*$/.test(message)) throw new Error('Not a message')
-  return hdKeyToAccount(HDKey.fromMasterSeed(seed), { addressIndex: account }).signMessage({ message: { raw: message } })
+  return evmAccount(seed, account).signMessage({ message: { raw: message } })
+}
+/** Signs a call of a contract for an app. It has a door of its own, so that no screen for a transfer can ever end in one, or the other way round. */
+export async function signCall(seed: Uint8Array, account: number, unsigned: Hex): Promise<Hex> { readCall(unsigned); return signEvm(seed, account, unsigned) }
+/** Signs structured data (EIP-712) in the one form that the confirmation screen shows. The hash is worked out here, and its prefix keeps it apart from transactions and texts. */
+export async function signTypedData(seed: Uint8Array, account: number, text: string): Promise<Hex> {
+  const read = readTypedData(text)
+  if (read.text !== text) throw new Error('The data changed while reading')
+  return evmAccount(seed, account).signTypedData(forSigning(read))
 }
 /** The addresses of one account, one for each family. Where they change, it is the public key they come from. */
 export type AccountAddresses = Record<Family, string>

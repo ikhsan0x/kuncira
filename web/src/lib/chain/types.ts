@@ -14,6 +14,8 @@ export type TokenProblem = 'none' | 'known' | 'impostor' | 'unsupported'
 export type FoundToken = { token: Token; problem: TokenProblem }
 
 export type TransferProblem = 'token-contract' | 'amount' | 'balance' | 'gas' | 'rejected' | 'expired' | 'self' | 'contract' | 'invalid' | 'frozen' | 'waiting' | 'busy' | 'min-send' | 'min-new' | 'min-left' | 'reserve' | 'tag' | 'refusal'
+  /** For calls of contracts: no server can try them out, the trials do not agree, the target is no contract, somebody who is no contract would get permission, or what happens cannot be shown. */
+  | 'untried' | 'differs' | 'no-contract' | 'stranger' | 'unclear'
 export class TransferError extends Error {
   readonly problem: TransferProblem
   /** The smallest amount that the network allows, for the problems that start with `min`. For `reserve`, what it keeps. */
@@ -35,6 +37,21 @@ export type Prepared = {
   stale?: number
   notes?: Note[]
 }
+/** A call of a contract, on networks where apps can ask for one. */
+export type Call = { to: Address; value: bigint; data: `0x${string}` }
+export type AssetInfo = { symbol: string; name: string; /** Null for things that are counted one by one. */ decimals: number | null; problem: TokenProblem | 'nameless' }
+/** What the account has more or less of afterwards. An `id` means one certain NFT. */
+export type Change = { asset: AssetId; id?: bigint; amount: bigint; info: AssetInfo }
+export type PermitKind = 'token' | 'nft' | 'all' | 'permit2'
+/** Somebody may take something from then on: an amount of a token, one NFT, or everything of a collection. `permit2` is a contract that many apps share. */
+export type Permission = { kind: PermitKind; asset: AssetId; spender: Address; amount: bigint; id?: bigint
+  /** In seconds, for permissions that end by themselves. */
+  until?: number
+}
+export type Effects = { changes: Change[]; permissions: (Permission & { info: AssetInfo; /** What the account has of it now. */ balance: bigint })[] }
+export type PreparedCall = { unsigned: string; call: Call; maxFee: bigint; effects: Effects; /** This device's time after which the trial is too old. */ stale: number }
+export type CallRequest = Call & { from: Owner; native: Holding; custom: Token[] }
+
 /** How soon a transaction should be carried out, on networks where a higher fee is faster. */
 export type Speed = 'slow' | 'normal' | 'fast'
 export type TransferRequest = { from: Owner; to: Address; holding: Holding; native: Holding; amount: bigint | 'all'; speed?: Speed
@@ -52,6 +69,8 @@ export class Refused extends Error {
 
 export type HistoryItem = {
   hash: string; networkId: string; direction: 'in' | 'out' | 'self'; other: Address; asset: AssetId; symbol: string; decimals: number; amount: string; time: number; status: 'pending' | 'success' | 'failed'; fee?: string; expires?: number; memo?: string
+  /** What an app asked for, when it was no transfer. `other` is the contract, or who got the permission. */
+  act?: 'call' | 'approve' | 'revoke'
 }
 export type HistoryProblem = 'key' | 'plan' | 'limit' | 'offline'
 export type HistoryPage = { items: HistoryItem[]; hidden: number; problem?: HistoryProblem }
@@ -66,6 +85,12 @@ export interface Chain {
   lookup(contract: Address): Promise<FoundToken | null>
   /** Builds a transfer on this device, and reads it back from its bytes. */
   prepare(request: TransferRequest): Promise<Prepared>
+  /** Builds a call of a contract, and tries it out on the servers without sending it. */
+  prepareCall?(request: CallRequest): Promise<PreparedCall>
+  /** What these permissions allow now. Zero when they are used up, over or taken back. */
+  permissions?(owner: Owner, list: Permission[]): Promise<bigint[]>
+  /** True when every server that answers knows a contract at this address. */
+  isContract?(address: Address): Promise<boolean>
   /** Refers to a newer block, for networks where a transaction is valid for less than a minute. Nothing else changes. */
   renew?(prepared: Prepared): Promise<Prepared>
   /** Throws `Refused` when the transaction can never arrive. */
