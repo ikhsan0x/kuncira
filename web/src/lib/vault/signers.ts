@@ -1,10 +1,11 @@
 // Turns the wallet's seed into addresses and signatures, one entry for each family of networks. Runs only inside the vault worker.
 import { ed25519 } from '@noble/curves/ed25519.js'
-import { type Hex, hexToBytes, parseTransaction, serializeTransaction, sha256, toHex } from 'viem'
+import { type Hex, hexToBytes, parseTransaction, serializeTransaction, sha256, toHex, type TransactionSerializableEIP1559 } from 'viem'
 import { HDKey, hdKeyToAccount, privateKeyToAddress, sign } from 'viem/accounts'
 import { addressOfKey, BITCOIN, type Coin, DOGECOIN, DOGECOIN_TESTNET, LITECOIN, TESTNET } from '../chain/bitcoin/coin'
 import { readPlan, signPlan } from '../chain/bitcoin/plan'
 import type { Family } from '../chain/networks'
+import { readTransfer } from '../chain/evm/read'
 import { fromBytes } from '../chain/solana/address'
 import { attachSignature as attachToMessage, decodeMessage } from '../chain/solana/message'
 import { formatAddress, MAINNET, TESTNET as TON_TESTNET, type TonNet } from '../chain/ton/address'
@@ -89,8 +90,8 @@ export const SIGNERS: Record<Family, Signer> = {
   evm: {
     addresses(seed, count) { const root = HDKey.fromMasterSeed(seed); return each(count, (i) => hdKeyToAccount(root, { addressIndex: i }).address) },
     async sign(seed, account, unsigned) {
-      const tx = parseTransaction(unsigned as Hex)
-      if (tx.type !== 'eip1559' || !tx.to || !tx.chainId) throw new Error('Unsupported transaction')
+      readTransfer(unsigned as Hex)
+      const tx = parseTransaction(unsigned as Hex) as TransactionSerializableEIP1559
       if (serializeTransaction(tx) !== unsigned) throw new Error('The transaction changed while decoding')
       return hdKeyToAccount(HDKey.fromMasterSeed(seed), { addressIndex: account }).signTransaction(tx)
     },
@@ -127,5 +128,14 @@ export const SIGNERS: Record<Family, Signer> = {
   'ton-testnet': likeTon(TON_TESTNET),
 }
 export const FAMILIES = Object.keys(SIGNERS) as Family[]
+
+/**
+ * Signs a message with the EVM account, for logging in to an app. It takes the text itself and adds the prefix of EIP-191,
+ * which no transaction can begin with. A finished hash is never signed, because nobody could know what it stands for.
+ */
+export async function signMessage(seed: Uint8Array, account: number, message: Hex): Promise<Hex> {
+  if (!/^0x([0-9a-f]{2})*$/.test(message)) throw new Error('Not a message')
+  return hdKeyToAccount(HDKey.fromMasterSeed(seed), { addressIndex: account }).signMessage({ message: { raw: message } })
+}
 /** The addresses of one account, one for each family. Where they change, it is the public key they come from. */
 export type AccountAddresses = Record<Family, string>

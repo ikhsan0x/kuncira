@@ -1,12 +1,13 @@
 // Holds the decrypted secret. It runs inside a Web Worker, so the page itself never sees a private key.
 import { mnemonicToEntropy, entropyToMnemonic, mnemonicToSeedSync } from '@scure/bip39'
 import { wordlist } from '@scure/bip39/wordlists/english.js'
+import type { Hex } from 'viem'
 import type { Family } from '../chain/networks'
 import { newMnemonic, type WordCount } from './entropy'
 import { passkeyEntropy, PasskeyError, type PasskeySecret, passkeyVaultKey } from './passkey-keys'
 import { checkPhrase } from './phrase'
 import { judgePassword } from './password'
-import { type AccountAddresses, FAMILIES, SIGNERS } from './signers'
+import { type AccountAddresses, FAMILIES, SIGNERS, signMessage } from './signers'
 import { deriveKey, fromBase64, newKdf, open, type PasskeyRecord, type PasswordRecord, seal, sealingKey, toBase64, type VaultRecord, WrongPassword } from './seal'
 
 export interface VaultStore {
@@ -134,6 +135,12 @@ export class Vault {
   async sign(family: Family, account: number, unsigned: string): Promise<string> {
     const { seed } = this.#require()
     return SIGNERS[family].sign(seed, account, unsigned)
+  }
+
+  /** Signs a text of an app with the EVM account. It can never become a transaction. */
+  async signMessage(account: number, message: Hex): Promise<Hex> {
+    const { seed } = this.#require()
+    return signMessage(seed, account, message)
   }
 
   setIdle(minutes: number) {

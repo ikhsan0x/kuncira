@@ -3,7 +3,8 @@ import type { ChainKind } from '../types'
 import { addressFromScan, checkAddress } from './address'
 import { lookupToken, readHoldings, readPrices } from './balances'
 import { connect } from './client'
-import { broadcast, prepareTransfer, readOutcome, readTransfer, verifySigned } from './transfer'
+import { readTransfer } from './read'
+import { broadcast, prepareTransfer, readOutcome, verifySigned } from './transfer'
 
 /** Ethereum and every network that works like it. */
 export const evm: ChainKind = {

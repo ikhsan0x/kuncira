@@ -10,7 +10,7 @@ describe('the tests on the website', { timeout: 60_000 }, () => {
     expect(end).toEqual({ passed: results.length, total: results.length })
     const groups = new Set<string>(results.map((r) => r.group))
     for (const family of FAMILIES) expect(groups, family).toContain(family.replace('-testnet', ''))
-    for (const group of groups) for (const kind of group === 'phrase' ? ['phrase', 'refusal'] : group === 'evm' ? ['address', 'signature'] : ['address', 'signature', 'refusal']) expect(results.some((r) => r.group === group && r.kind === kind), `${group} ${kind}`).toBe(true)
+    for (const group of groups) for (const kind of group === 'phrase' ? ['phrase', 'refusal'] : ['address', 'signature', 'refusal']) expect(results.some((r) => r.group === group && r.kind === kind), `${group} ${kind}`).toBe(true)
   })
   it('notice a wrong answer', async () => {
     // One changed letter in what the test data expects, for one check of each group and kind.

@@ -4,7 +4,8 @@ import { checkRpcUrl } from '../src/lib/chain/endpoint'
 import { fetchHistory, mergeHistory } from '../src/lib/chain/etherscan'
 import { networkById } from '../src/lib/chain/networks'
 import { evm } from '../src/lib/chain/evm'
-import { readTransfer, verifySigned } from '../src/lib/chain/evm/transfer'
+import { readTransfer } from '../src/lib/chain/evm/read'
+import { verifySigned } from '../src/lib/chain/evm/transfer'
 import txs from '../../shared/test-vectors/transactions.json'
 
 const eth = networkById('ethereum')!
