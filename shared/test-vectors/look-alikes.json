@@ -1,0 +1,34 @@
+{
+  "description": "Names that could pass for an official coin on Base, and names that could not. Written by hand.",
+  "network": "base",
+  "imitations": [
+    "USDC",
+    "usdc",
+    "U.S.D.C",
+    "USD\u0421",
+    "000 USDC",
+    ".000 USDC",
+    ",00 USDC",
+    "\u00daSDC",
+    "US\u13a0C",
+    "USD\u20ae",
+    "\u0415\u0422\u041d",
+    "\u0395\u03a4\u0397",
+    "ETH",
+    "2ETH",
+    "USDC\u2713",
+    "U\u0455DC"
+  ],
+  "others": [
+    "USDC.e",
+    "aUSDC",
+    "BIJI",
+    "\u5e01\u5b89\u4eba\u751f",
+    "1INCH",
+    "000",
+    "USD",
+    "USDCB",
+    "COFFEE",
+    "\u041a\u041e\u0424\u0415"
+  ]
+}

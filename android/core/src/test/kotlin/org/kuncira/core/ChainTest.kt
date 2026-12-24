@@ -6,7 +6,11 @@ import java.net.ServerSocket
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -127,6 +131,14 @@ class ChainTest {
         val all = Balances(rpc).read(me, emptyList())
         fund(me, ETH, 0)
         assertEquals(TransferException.Problem.REJECTED, runCatching { Transfers(rpc).prepare(me, friend, all[1], all[0], null) }.exceptionOrNull().let { (it as TransferException).problem })
+    }
+
+    @Test fun comparesNamesOfTokensByHowTheyLook() {
+        val file = Json.parseToJsonElement(File(System.getProperty("kuncira.shared"), "test-vectors/look-alikes.json").readText()).jsonObject
+        val network = Networks.byId(file.getValue("network").jsonPrimitive.content)!!
+        fun names(key: String) = file.getValue(key).jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(emptyList<String>(), names("imitations").filterNot { imitates(network, it) })
+        assertEquals(emptyList<String>(), names("others").filter { imitates(network, it) })
     }
 
     @Test fun looksUpTokens() = chain {

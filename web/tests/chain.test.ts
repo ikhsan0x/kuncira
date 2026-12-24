@@ -6,6 +6,8 @@ import { networkById } from '../src/lib/chain/networks'
 import { evm } from '../src/lib/chain/evm'
 import { readTransfer } from '../src/lib/chain/evm/read'
 import { verifySigned } from '../src/lib/chain/evm/transfer'
+import { imitates } from '../src/lib/chain/token-info'
+import lookAlikes from '../../shared/test-vectors/look-alikes.json'
 import txs from '../../shared/test-vectors/transactions.json'
 
 const eth = networkById('ethereum')!
@@ -13,6 +15,14 @@ const me = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266'
 const other = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8'
 const hash = (n: number) => `0x${n.toString(16).padStart(64, '0')}` as Hex
 const reply = (bodies: unknown[]) => { const q = [...bodies]; return vi.fn(async () => new Response(JSON.stringify(q.shift()))) as unknown as typeof fetch }
+
+describe('names of tokens', () => {
+  it('are compared by how they look', () => {
+    const network = networkById(lookAlikes.network)!
+    expect(lookAlikes.imitations.filter((name) => !imitates(network, name))).toEqual([])
+    expect(lookAlikes.others.filter((name) => imitates(network, name))).toEqual([])
+  })
+})
 
 describe('transfer', () => {
   it('reads every shared vector back from its bytes', async () => {
