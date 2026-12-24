@@ -15,6 +15,22 @@ if $android && ! grep -q "versionName = \"$version\"" android/app/build.gradle.k
   echo "The versions in web/package.json and android/app/build.gradle.kts differ." >&2
   exit 1
 fi
+if $android && [ -n "${KUNCIRA_KEYSTORE:-}" ]; then
+  # Android gives the app the passkeys of the web app only when the web app names the key that signed it.
+  certificate="$(mktemp)"
+  trap 'rm -f "$certificate"' EXIT
+  if ! keytool -exportcert -keystore "$KUNCIRA_KEYSTORE" -alias "$KUNCIRA_KEY_ALIAS" -storepass:env KUNCIRA_KEYSTORE_PASSWORD >"$certificate"; then
+    cat "$certificate" >&2 # keytool prints its errors here
+    exit 1
+  fi
+  signer="$(python3 -c "import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], 'rb').read()).digest().hex(':').upper())" "$certificate")"
+  links=web/static/.well-known/assetlinks.json
+  if ! node -e "process.exit(JSON.parse(fs.readFileSync(process.argv[1])).some((l) => l.target.sha256_cert_fingerprints.includes(process.argv[2])) ? 0 : 1)" "$links" "$signer"; then
+    echo "$links does not name this signing key, so wallets from a passkey would not work in the app." >&2
+    echo "Add this fingerprint to its sha256_cert_fingerprints and commit it: \"$signer\"" >&2
+    exit 1
+  fi
+fi
 if $android; then scripts/check.sh --android; else scripts/check.sh; fi
 
 commit="$(git rev-parse --short=12 HEAD)"

@@ -29,6 +29,7 @@ import org.kuncira.core.AddressCheck
 import org.kuncira.core.Network
 import org.kuncira.core.Networks
 import org.kuncira.wallet.Gates
+import org.kuncira.wallet.PasswordManager
 import org.kuncira.wallet.R
 import org.kuncira.wallet.Stage
 import org.kuncira.wallet.WalletModel
@@ -52,21 +53,21 @@ sealed interface Screen : NavKey {
 }
 
 @Composable
-fun App(model: WalletModel, gates: Gates) = KunciraTheme {
+fun App(model: WalletModel, gates: Gates, passwords: PasswordManager) = KunciraTheme {
     // The opening stays below until the next screen has covered it, so the logo does not flicker.
     AnimatedContent(model.opening, transitionSpec = { fadeIn(tween(220)) togetherWith ExitTransition.KeepUntilTransitionsFinished }) { opening ->
         if (opening) Opening(model::opened) else when (model.stage) {
             Stage.STARTING -> Box(Modifier.fillMaxSize().background(colors.band))
-            Stage.EMPTY -> Onboarding(model, gates)
+            Stage.EMPTY -> Onboarding(model, gates, passwords)
             Stage.LOCKED -> Locked(model, gates)
             Stage.BROKEN -> Broken(model)
-            Stage.OPEN -> key(model.addresses.isEmpty()) { if (model.addresses.isNotEmpty()) Open(model, gates) }
+            Stage.OPEN -> key(model.addresses.isEmpty()) { if (model.addresses.isNotEmpty()) Open(model, gates, passwords) }
         }
     }
 }
 
 @Composable
-private fun Open(model: WalletModel, gates: Gates) {
+private fun Open(model: WalletModel, gates: Gates, passwords: PasswordManager) {
     val stack = rememberNavBackStack(Screen.Home)
     var scanned by remember { mutableStateOf<AddressCheck.Valid?>(null) }
     fun back() { if (stack.size > 1) stack.removeLastOrNull() }
@@ -79,7 +80,7 @@ private fun Open(model: WalletModel, gates: Gates) {
             NavDisplay(stack, onBack = ::back, entryProvider = entryProvider {
                 entry<Screen.Home> { Home(model, ::go) }
                 entry<Screen.History> { History(model, ::go) }
-                entry<Screen.Settings> { SettingsPage(model, ::go) }
+                entry<Screen.Settings> { SettingsPage(model, passwords, ::go) }
                 entry<Screen.Coin> { Coin(model, it.id, ::go, ::back) }
                 entry<Screen.Receive> { entry -> Receive(model, entry.network, ::go, ::back) }
                 entry<Screen.Send> { entry -> Send(model, gates, entry.id, scanned, ::scan, ::back, { holding, hash -> tab(Screen.Home); model.history.find { it.hash == hash && it.networkId == holding.network.id }?.let { go(Screen.Transaction(it.key)) } }, { go(Screen.Receive(it)) }) }

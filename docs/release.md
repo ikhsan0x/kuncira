@@ -24,11 +24,13 @@ keytool -genkeypair -v -keystore ~/kuncira-release.p12 -storetype PKCS12 -alias 
 
 - Keep two offline copies, in different places, and the password in another place.
 - Never put it in this repository, in a chat, or on a build server.
-- Publish the fingerprint of its certificate next to the downloads, so people can compare it:
+- Publish the fingerprint of its certificate next to the downloads, so people can compare it. It is the line that starts with `SHA256:`.
 
 ```bash
 keytool -list -v -keystore ~/kuncira-release.p12 -alias kuncira
 ```
+
+- Put the same fingerprint into `sha256_cert_fingerprints` in `web/static/.well-known/assetlinks.json`, and commit it. Android gives the app a passkey only when <https://app.kuncira.kevincode.space> names the key that signed the app. `scripts/release.sh` stops when the fingerprint is missing.
 
 ## Build
 
@@ -53,11 +55,12 @@ The optimizer R8 has its own version in `android/gradle.properties`, because the
 1. Tag the commit and push the tag: `git tag v<version> && git push origin v<version>`.
 2. Create a GitHub release for the tag with every file from `release/`, marked as a pre-release until an audit is done. Its text names the changes and the fingerprint of the certificate.
 3. Put the version and the checksum of the web app's zip into `sites/kuncira-app/release.json` of the website's repository. <https://app.kuncira.kevincode.space> then serves exactly the files of that zip.
+4. Before the first release, and after a change of the signing key, share the APKs only when <https://app.kuncira.kevincode.space/.well-known/assetlinks.json> answers with the fingerprint. Until then the app cannot create or restore a wallet with a passkey.
 
-The web app keeps its address for good. Browsers store the wallet for one address, so at another one people would find an empty app and need their seed phrase. It never goes to GitHub Pages: all projects of an account share one address there, and could read each other's storage.
+The web app keeps its address for good. Browsers store the wallet for one address, so at another one people would find an empty app and need their seed phrase. Passkeys belong to that address too, so the domain must never lapse: turn on automatic renewal and the transfer lock before the first release. It never goes to GitHub Pages: all projects of an account share one address there, and could read each other's storage.
 
 ## Before publishing
 
 1. Raise `version` in `web/package.json`, and `versionName` and `versionCode` in `android/app/build.gradle.kts`.
-2. Try the signed APK on a real phone: create a wallet, lock, unlock, scan a code, and send on Sepolia. Fingerprint sensors, StrongBox and cameras cannot be tested automatically.
+2. Try the signed APK on a real phone: create a wallet with 12 words and one with a passkey, lock, unlock, scan a code, and send on Sepolia. Then delete the app, install it again, and restore the wallet from the passkey, there and in the web app. Fingerprint sensors, StrongBox and cameras cannot be tested automatically.
 3. Plan for Google's [developer verification](https://developer.android.com/developer-verification). Since 30 September 2026 it covers apps from some app stores in Brazil, Indonesia, Singapore and Thailand. APKs that people download directly are not covered yet, but Google plans to extend it to all apps worldwide in 2027. Register the package name `space.kevincode.kuncira` and the signing key in the Android Developer Console before then.

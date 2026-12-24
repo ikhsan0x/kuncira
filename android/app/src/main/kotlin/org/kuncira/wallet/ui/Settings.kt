@@ -3,6 +3,7 @@ package org.kuncira.wallet.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,6 +41,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.kuncira.core.Address
 import org.kuncira.core.AddressCheck
+import org.kuncira.core.Backup
 import org.kuncira.core.Family
 import org.kuncira.core.FoundToken
 import org.kuncira.core.Network
@@ -58,8 +62,10 @@ import org.kuncira.core.checkContract
 import org.kuncira.core.checkRpcUrl
 import org.kuncira.wallet.BuildConfig
 import org.kuncira.wallet.Gates
+import org.kuncira.wallet.PasswordManager
 import org.kuncira.wallet.R
 import org.kuncira.wallet.WalletModel
+import org.kuncira.wallet.readPasskey
 import org.kuncira.wallet.vault.KeyDestroyedException
 
 @Composable
@@ -73,16 +79,27 @@ private fun Option(icon: Icon, title: String, text: String, onClick: (() -> Unit
 }
 
 @Composable
-fun SettingsPage(model: WalletModel, go: (Screen) -> Unit) {
+fun SettingsPage(model: WalletModel, passwords: PasswordManager, go: (Screen) -> Unit) {
     StatusBar(onBand = false)
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var problem by remember { mutableStateOf<String?>(null) }
+    /** Unlocking does not need the passkey, so only this shows whether it has reached the cloud. */
+    fun check() {
+        problem = null
+        scope.launch { try { passwords.readPasskey(context)?.let { model.checked(it) } } catch (e: CancellationException) { throw e } catch (e: Exception) { problem = context.passkeyProblem(e) } }
+    }
     var erasing by remember { mutableStateOf(false) }
     val changed = model.data.rpc.size
     Column(Modifier.fillMaxSize().background(colors.background).statusBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp, 24.dp), Arrangement.spacedBy(14.dp)) {
         Say(say(R.string.settings), Modifier.semantics { heading() }, Type.title)
         Column {
             Say(say(R.string.security), Modifier.semantics { heading() }, Type.group, colors.link)
-            Option(Icon.LOCK, say(R.string.seed_phrase), say(R.string.seed_sub), { go(Screen.Seed) }, backup = true)
+            model.data.cloud?.let { cloud ->
+                if (cloud == Backup.CLOUD) Option(Icon.CHECK, say(R.string.cloud_backup), say(R.string.cloud_yes), null) else Option(Icon.ALERT, say(R.string.cloud_backup), say(R.string.cloud_wait_android), ::check)
+                problem?.let { Hint(it, bad = true) }
+            }
+            Option(Icon.LOCK, say(R.string.seed_phrase), say(if (model.data.cloud == null) R.string.seed_sub else if (model.data.paper) R.string.paper_yes else R.string.paper_no), { go(Screen.Seed) }, backup = true)
             Option(Icon.FINGER, say(R.string.screen_lock), say(R.string.screen_lock_sub), null)
             Option(Icon.CLOCK, say(R.string.auto_lock), say(R.string.auto_lock_sub), null)
         }
@@ -117,7 +134,15 @@ fun SeedPage(model: WalletModel, gates: Gates, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var words by remember { mutableStateOf<List<String>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(words) { if (words != null) { delay(60_000); words = null } }
+    var testing by remember { mutableStateOf(false) }
+    var written by remember { mutableStateOf(false) }
+    val writing = !model.data.paper
+    // Writing twelve words down takes longer than looking at them, and nobody touches the screen meanwhile.
+    val minutes = if (writing) 5 else 1
+    fun hide() { words = null; testing = false }
+    LaunchedEffect(words) { if (words != null) { repeat(minutes * 2) { if (writing) model.touch(); delay(30_000) }; hide() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { hide() }
+    BackHandler(testing) { testing = false }
     fun show() {
         error = null
         scope.launch {
@@ -125,8 +150,20 @@ fun SeedPage(model: WalletModel, gates: Gates, onBack: () -> Unit) {
         }
     }
     val shown = words
-    Page(say(R.string.seed_phrase), onBack, { if (shown != null) Action(say(R.string.reveal_hide), { words = null }, Modifier.fillMaxWidth()) else Action(say(R.string.show_seed), ::show, Modifier.fillMaxWidth(), icon = Icon.FINGER) }) {
-        if (shown != null) { SeedGrid(shown); Say(say(R.string.reveal_timer, "n" to 1), style = Type.small, color = colors.textMuted) }
+    if (shown != null && testing) return Verify(shown, say(R.string.seed_phrase), { testing = false }) { model.wroteDown(); hide(); written = true }
+    Page(say(R.string.seed_phrase), onBack, {
+        if (shown == null) Action(say(R.string.show_seed), ::show, Modifier.fillMaxWidth(), icon = Icon.FINGER)
+        else {
+            if (writing) Action(say(R.string.seed_done), { testing = true }, Modifier.fillMaxWidth())
+            Action(say(R.string.reveal_hide), ::hide, Modifier.fillMaxWidth(), if (writing) Look.PLAIN else Look.MAIN)
+        }
+    }) {
+        if (written) Note(say(R.string.paper_done), icon = Icon.CHECK)
+        if (shown != null) {
+            if (writing) Heading(say(R.string.seed_title, "n" to shown.size))
+            SeedGrid(shown)
+            Say(say(R.string.reveal_timer, "n" to minutes), style = Type.small, color = colors.textMuted)
+        }
         Note(say(R.string.seed_warn_android), bad = true)
         error?.let { Note(it, bad = true) }
     }

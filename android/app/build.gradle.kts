@@ -91,6 +91,7 @@ android {
         all {
             val shared = rootProject.layout.projectDirectory.dir("../shared")
             it.inputs.dir(shared)
+            it.inputs.file(rootProject.layout.projectDirectory.file("../web/static/.well-known/assetlinks.json"))
             it.systemProperty("kuncira.shared", shared.asFile.path)
             it.systemProperty("kuncira.anvil", environment("KUNCIRA_ANVIL").orEmpty())
             it.systemProperty("roborazzi.test.record", "true") // pictures of the screens go to build/shots

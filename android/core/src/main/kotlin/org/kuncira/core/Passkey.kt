@@ -30,8 +30,11 @@ class PasskeyException(val problem: Problem) : Exception(problem.name) {
     }
 }
 
-/** Where a passkey is kept, as the password manager says. */
+/** Where a passkey is kept, as the password manager says. Only [PENDING] can still become [CLOUD]. */
 enum class Backup { CLOUD, PENDING, DEVICE }
+
+/** A passkey that was just made. Password managers may leave out its [secret] until it is read again. */
+class NewPasskey(val id: String, val handle: ByteArray, val secret: ByteArray?)
 
 /**
  * Makes a wallet from a passkey. See docs/threat-model.md, "A wallet from a passkey".
@@ -91,20 +94,26 @@ class Passkey private constructor(private val secret: ByteArray, val handle: Byt
 
         private fun prf() = buildJsonObject { putJsonObject("prf") { putJsonObject("eval") { put("first", PRF_INPUT.encodeToByteArray().base64()) } } }
 
-        /** The name of the new passkey, and its secret when the password manager already gives it. */
-        fun readCreated(answer: String): Pair<String, ByteArray?> = reading {
+        /** [handle] is the one that was in the question. */
+        fun readCreated(answer: String, handle: ByteArray): NewPasskey = reading {
             val all = Json.parseToJsonElement(answer) as JsonObject
-            all.text("id") to all.secret()
+            NewPasskey(all.text("id"), handle, all.secret())
         }
 
-        /** [handle] is the one of a passkey that was just made. Some password managers leave it out when they are asked for one passkey. */
-        fun read(answer: String, site: String, handle: ByteArray? = null): Passkey = reading {
+        /**
+         * Reads the answer after all checks. With [made] it also proves that a new passkey gives the same wallet again.
+         * Some password managers leave the handle out when they are asked for one passkey, so then it comes from [made].
+         */
+        fun read(answer: String, site: String, made: NewPasskey? = null): Passkey = reading {
             val all = Json.parseToJsonElement(answer) as JsonObject
             val response = all.getValue("response") as JsonObject
             val backup = backup(response.text("authenticatorData").bytes(), site)
             val named = (response["userHandle"] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() }?.content?.bytes()
-            if (named != null && handle != null && !named.contentEquals(handle)) throw PasskeyException(PasskeyException.Problem.CHANGED)
-            of(all.secret() ?: throw PasskeyException(PasskeyException.Problem.NO_SECRET), named ?: handle ?: throw PasskeyException(PasskeyException.Problem.BROKEN), backup)
+            val secret = all.secret() ?: throw PasskeyException(PasskeyException.Problem.NO_SECRET)
+            fun differs(now: ByteArray?, before: ByteArray?) = now != null && before != null && !now.contentEquals(before)
+            if (made != null && (differs(named, made.handle) || differs(secret, made.secret))) throw PasskeyException(PasskeyException.Problem.CHANGED)
+            if (backup == Backup.DEVICE) throw PasskeyException(PasskeyException.Problem.DEVICE_ONLY)
+            of(secret, named ?: made?.handle ?: throw PasskeyException(PasskeyException.Problem.BROKEN), backup)
         }
 
         internal fun backup(data: ByteArray, site: String): Backup {

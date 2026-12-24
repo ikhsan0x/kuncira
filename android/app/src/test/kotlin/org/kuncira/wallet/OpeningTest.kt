@@ -42,7 +42,7 @@ class OpeningTest {
         model = WalletModel(vault, AppTest.MemoryStore(), { "Utama" }, opening = opening)
         model.start()
         compose.mainClock.autoAdvance = false
-        compose.setContent { App(model, gates) }
+        compose.setContent { App(model, gates, TestPasswords()) }
         compose.mainClock.advanceTimeByFrame()
     }
     private fun picture(name: String): Bitmap { captureScreenRoboImage("build/shots/$name.png"); return BitmapFactory.decodeFile("build/shots/$name.png") }

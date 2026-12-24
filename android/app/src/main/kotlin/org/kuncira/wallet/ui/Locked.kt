@@ -48,8 +48,9 @@ fun Locked(model: WalletModel, gates: Gates) {
 
 @Composable
 fun Broken(model: WalletModel) = Page("Kuncira", null) {
-    Heading(say(R.string.broken_key_title))
-    Note(say(R.string.broken_key_text), bad = true)
+    val passkey = model.data.cloud != null
+    Heading(say(if (passkey) R.string.broken_key_passkey_title else R.string.broken_key_title))
+    Note(say(if (passkey) R.string.broken_key_passkey_text else R.string.broken_key_text), bad = true)
     EraseForm(model)
 }
 
@@ -57,7 +58,7 @@ fun Broken(model: WalletModel) = Page("Kuncira", null) {
 fun EraseForm(model: WalletModel) {
     var typed by remember { mutableStateOf("") }
     val word = say(R.string.erase_word)
-    Heading(say(R.string.erase_title), say(R.string.erase_text))
+    Heading(say(R.string.erase_title), say(if (model.data.cloud == null) R.string.erase_text else R.string.pk_erase_text))
     Field(typed, { typed = it }, say(R.string.erase_ask, "word" to word))
     Action(say(R.string.erase_go), { model.erase() }, Modifier.fillMaxWidth(), Look.DANGER, enabled = typed.trim().equals(word, ignoreCase = true))
 }

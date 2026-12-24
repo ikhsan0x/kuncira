@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
                 launch { while (true) { delay(60_000); if (model.online && !model.loading) model.refresh() } }
             }
         }
-        setContent { App(model, SystemGates) }
+        setContent { App(model, SystemGates, SystemPasswordManager) }
     }
 
     override fun onUserInteraction() { super.onUserInteraction(); model.touch() }

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import java.math.BigInteger
 import org.kuncira.core.Address
 import org.kuncira.core.Amount
+import org.kuncira.core.Backup
 import org.kuncira.core.Direction
 import org.kuncira.core.HistoryItem
 import org.kuncira.core.Holding
@@ -86,6 +87,9 @@ fun Home(model: WalletModel, go: (Screen) -> Unit) {
                 if (!model.online) Note(say(if (known) R.string.offline else R.string.offline_empty), icon = Icon.OFF)
                 else if (model.failing.isNotEmpty()) Note(say(R.string.rpc_failed, "networks" to listOfNames(model.failing.map { it.name })), bad = true) {
                     TextAction(say(R.string.retry), { model.refresh() }, color = colors.danger); TextAction(say(R.string.change_server), { go(Screen.Servers) }, color = colors.danger)
+                }
+                if (!model.data.paper) (model.data.cloud == Backup.CLOUD).let { saved ->
+                    Note(say(if (saved) R.string.paper_missing else R.string.paper_waiting), bad = !saved, icon = Icon.LOCK) { TextAction(say(R.string.paper_go), { go(Screen.Seed) }, color = if (saved) colors.link else colors.danger) }
                 }
                 if (empty) Column(Modifier.padding(4.dp, 48.dp, 4.dp, 0.dp), Arrangement.spacedBy(12.dp)) {
                     Say(say(R.string.empty_title), Modifier.semantics { heading() }, Type.title.copy(fontSize = 24.sp, lineHeight = 30.sp))

@@ -40,9 +40,11 @@ This is the one exception to the rules above: the generator behind the secret is
 - A new passkey **must** be read once more before the wallet is made, and give the same secret. Otherwise nobody would notice until the day of the restore.
 - Question, names and lengths **must never** change. Another value would open another, empty wallet. `shared/test-vectors/passkey.json` keeps both apps on the same ones.
 - The secret, the handle and the words are never sent anywhere by the app.
+- On Android the app talks to the password manager through the system, which can do that since Android 14. On older phones only the way with 12 words exists, because the other one needs a closed library from Google.
+- When a new passkey is refused, the app says that no wallet belongs to it. Android and some browsers do not let an app delete a passkey.
 - Passkeys belong to one address, `app.kuncira.kevincode.space`, for good. Whoever controls that address can ask users for their passkeys, so the domain **must never** lapse, and the address serves nothing but the released web app.
 
-The 12 words can be written down later. A reminder stays on the first screen until the user has done so and was tested on them.
+The 12 words can be written down later. A reminder stays on the first screen until the user has done so and was tested on them. While they are being written down, the words stay visible for up to five minutes, and the Android app does not lock in that time. They disappear at once when the user leaves the app.
 
 ## Keeping the seed phrase
 
@@ -61,7 +63,7 @@ The 12 words can be written down later. A reminder stays on the first screen unt
 - Decrypted secrets are kept for the shortest time possible and overwritten where the platform allows it. JavaScript strings cannot be reliably erased, so a running, unlocked web app has to be treated as exposed to anything that can read its memory.
 
 - On the web, accounts, tokens, history and API keys are encrypted together with the seed phrase. Only the language, the theme and the auto-lock time are stored in the open. On Android they have their own Keystore key that does not ask for the user, because they hold no secret that can move coins.
-- Removing the screen lock of an Android phone destroys the key, so the wallet has to be restored with the seed phrase. The app explains this when the wallet is created.
+- Removing the screen lock of an Android phone destroys the key, so the wallet has to be restored with the seed phrase or the passkey. The app explains this when the wallet is created.
 - Only one browser tab can have the wallet open, so that two tabs never overwrite each other's data.
 
 ## Signing

@@ -7,6 +7,11 @@ import android.content.pm.PackageManager
 import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -47,6 +52,17 @@ class PhoneTest {
         assertEquals(setOf(Manifest.permission.INTERNET, Manifest.permission.ACCESS_NETWORK_STATE, Manifest.permission.CAMERA, Manifest.permission.USE_BIOMETRIC, Manifest.permission.HIDE_OVERLAY_WINDOWS), info.requestedPermissions!!.toSet() - own)
         assertEquals(0, app.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
         assertEquals(0, app.applicationInfo.flags and ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC)
+    }
+
+    /** Without this file on the site of the passkeys, Android refuses them to the app. */
+    @Test fun isTheAppThatTheWebAppNames() {
+        val links = Json.parseToJsonElement(File(System.getProperty("kuncira.shared"), "../web/static/.well-known/assetlinks.json").readText()).jsonArray.single().jsonObject
+        assertEquals(listOf("delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"), links.getValue("relation").jsonArray.map { it.jsonPrimitive.content })
+        val target = links.getValue("target").jsonObject
+        assertEquals("android_app", target.getValue("namespace").jsonPrimitive.content)
+        assertEquals(ApplicationProvider.getApplicationContext<Application>().packageName, target.getValue("package_name").jsonPrimitive.content)
+        for (print in target.getValue("sha256_cert_fingerprints").jsonArray) assertTrue(Regex("([0-9A-F]{2}:){31}[0-9A-F]{2}").matches(print.jsonPrimitive.content))
+        assertEquals("passkeys belong to this address for good", "app.kuncira.kevincode.space", BuildConfig.PASSKEY_SITE)
     }
 
     @Test fun readsACodeFromACameraPicture() {

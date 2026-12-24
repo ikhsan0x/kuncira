@@ -85,6 +85,7 @@ abstract class AppTest {
     protected val vault = MemoryVault()
     protected val store = MemoryStore()
     protected val gates = TestGates()
+    protected val passwords = TestPasswords()
     protected val traffic = Chains.Traffic()
     protected lateinit var model: WalletModel
     protected val base = Networks.byId("base")!!
@@ -97,7 +98,7 @@ abstract class AppTest {
     protected fun launch() {
         model = WalletModel(vault, store, { if (it == 0) text(R.string.main_account) else say(R.string.account_n, "n" to it + 1) }, traffic::connect, Etherscan(traffic.http), time = { System.currentTimeMillis() + late })
         model.start()
-        compose.setContent { App(model, gates) }
+        compose.setContent { App(model, gates, passwords) }
         compose.waitForIdle()
     }
     protected fun text(id: Int) = compose.activity.getString(id)
@@ -164,7 +165,7 @@ abstract class AppTest {
         button(text(R.string.erase_go)).assertIsNotEnabled()
         type(R.string.erase_ask, word.lowercase(), "word" to word)
         press(R.string.erase_go)
-        see(R.string.start_new)
+        see(if (passwords.available) R.string.pk_start else R.string.start_new)
         assertNull(vault.phrase)
         assertNull(store.saved)
     }

@@ -9,6 +9,7 @@
     <string name="protect_keystore_text">The key that encrypts the wallet cannot be copied off this phone.</string>
     <string name="protect_removed_title">Remove the screen lock, lose access</string>
     <string name="protect_removed_text">If that happens, restore the wallet with the seed phrase.</string>
+    <string name="protect_removed_passkey">If that happens, restore the wallet with the passkey.</string>
     <string name="protect_go">Turn on and create wallet</string>
     <string name="no_lock_title">This phone has no screen lock</string>
     <string name="no_lock_text">Without a PIN, pattern or fingerprint, anyone holding this phone could open your wallet. Set a screen lock first, then come back.</string>
@@ -28,6 +29,9 @@
     <string name="locked_idle">Locks automatically after 1 minute</string>
     <string name="broken_key_title">The wallet needs your seed phrase</string>
     <string name="broken_key_text">The screen lock of this phone was removed or replaced, so Android destroyed the key that protected the wallet. Your coins are safe. Delete the wallet from this phone, then restore it with the seed phrase.</string>
+    <string name="broken_key_passkey_title">Restore the wallet with your passkey</string>
+    <string name="broken_key_passkey_text">The screen lock of this phone was removed or replaced, so Android destroyed the key that protected the wallet. Delete the wallet from this phone, then restore it with your fingerprint or the 12 words.</string>
+    <string name="cloud_wait_android">Not saved yet. Tap to check again.</string>
     <string name="review_go">Send with fingerprint or PIN</string>
     <string name="scan_paste">Paste address</string>
     <string name="scan_allow">Allow camera</string>

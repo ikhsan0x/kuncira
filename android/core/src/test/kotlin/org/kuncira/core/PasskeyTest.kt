@@ -55,25 +55,35 @@ class PasskeyTest {
         assertEquals(vectors[0].text("mnemonic"), passkey.phrase().joinToString(" "))
         assertArrayEquals(handle, passkey.handle)
         assertEquals(Backup.CLOUD, passkey.backup)
-        assertEquals(Backup.DEVICE, Passkey.read(answer(data = data("device")), site).backup)
-        assertArrayEquals("the handle of a new passkey is known", handle, Passkey.read(answer(handle = null), site, handle).handle)
+        assertEquals(Backup.PENDING, Passkey.read(answer(data = data("pending")), site).backup)
+        assertEquals("no backup, so no wallet", Problem.DEVICE_ONLY, problem { Passkey.read(answer(data = data("device")), site) })
 
         assertEquals(Problem.NO_SECRET, problem { Passkey.read(answer(secret = null), site) })
         assertEquals(Problem.NO_SECRET, problem { Passkey.read(answer(secret = ByteArray(32)), site) })
         assertEquals(Problem.NO_SECRET, problem { Passkey.read(answer(secret = secret.copyOf(31)), site) })
         assertEquals(Problem.BROKEN, problem { Passkey.read(answer(handle = null), site) })
         assertEquals(Problem.BROKEN, problem { Passkey.read(answer(handle = handle.copyOf(16)), site) })
-        assertEquals(Problem.CHANGED, problem { Passkey.read(answer(), site, vectors[1].text("handle").hexToBytes()) })
         assertEquals(Problem.BROKEN, problem { Passkey.read(answer(), "kuncira.example") })
         for (text in listOf("", "{}", "[]", "null", """{"response":{"authenticatorData":7}}""", """{"response":{"authenticatorData":"%%"}}""")) assertEquals(text, Problem.BROKEN, problem { Passkey.read(text, site) })
     }
 
-    @Test fun readsANewPasskey() {
-        val (id, given) = Passkey.readCreated(answer())
-        assertEquals("abc", id)
-        assertArrayEquals(secret, given)
-        assertNull(Passkey.readCreated("""{"id":"abc","clientExtensionResults":{"prf":{"enabled":true}}}""").second)
-        assertEquals(Problem.BROKEN, problem { Passkey.readCreated("{}") })
+    @Test fun readsANewPasskeyTwice() {
+        val made = Passkey.readCreated(answer(), handle)
+        assertEquals("abc", made.id)
+        assertArrayEquals(secret, made.secret)
+        val silent = Passkey.readCreated("""{"id":"abc","clientExtensionResults":{"prf":{"enabled":true}}}""", handle)
+        assertNull(silent.secret)
+        assertEquals(Problem.BROKEN, problem { Passkey.readCreated("{}", handle) })
+
+        for (first in listOf(made, silent)) for (second in listOf(answer(), answer(handle = null))) {
+            val passkey = Passkey.read(second, site, first)
+            assertArrayEquals(handle, passkey.handle)
+            assertEquals(vectors[0].text("mnemonic"), passkey.phrase().joinToString(" "))
+        }
+        val (otherSecret, otherHandle) = vectors[1].let { it.text("secret").hexToBytes() to it.text("handle").hexToBytes() }
+        assertEquals(Problem.CHANGED, problem { Passkey.read(answer(handle = otherHandle), site, made) })
+        assertEquals(Problem.CHANGED, problem { Passkey.read(answer(handle = otherHandle), site, silent) })
+        assertEquals(Problem.CHANGED, problem { Passkey.read(answer(secret = otherSecret), site, made) })
     }
 
     @Test fun asksOnlyForPasskeysThatCheckTheUser() {

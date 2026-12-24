@@ -1,6 +1,7 @@
 package org.kuncira.wallet.ui
 
 import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.view.WindowManager
@@ -10,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -23,8 +25,10 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -48,16 +52,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.kuncira.core.Backup
 import org.kuncira.core.EntropyException
-import org.kuncira.core.Phrase
 import org.kuncira.core.Family
+import org.kuncira.core.NewPasskey
+import org.kuncira.core.Passkey
+import org.kuncira.core.PasskeyException
+import org.kuncira.core.Phrase
 import org.kuncira.core.kind
 import org.kuncira.wallet.BuildConfig
 import org.kuncira.wallet.Gates
+import org.kuncira.wallet.NoPasskey
+import org.kuncira.wallet.PasswordManager
 import org.kuncira.wallet.R
 import org.kuncira.wallet.WalletModel
 import org.kuncira.wallet.activity
+import org.kuncira.wallet.makePasskey
+import org.kuncira.wallet.readPasskey
 
 /** Blocks screenshots, screen recording and the preview in the app switcher while a phrase may be visible. */
 @Composable
@@ -69,36 +82,146 @@ fun SecretScreen() {
     }
 }
 
-private enum class Step { START, SEED, VERIFY, IMPORT, PROTECT }
+private enum class Step { START, SEED, VERIFY, IMPORT, PASSKEY, RESTORE, PROTECT }
 
 @Composable
-fun Onboarding(model: WalletModel, gates: Gates) {
+fun Onboarding(model: WalletModel, gates: Gates, passwords: PasswordManager) {
     var step by remember { mutableStateOf(Step.START) }
+    /** Where the words came from. */
+    var source by remember { mutableStateOf(Step.VERIFY) }
     var words by remember { mutableStateOf(emptyList<String>()) }
-    var importing by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
-    fun back() { step = when (step) { Step.PROTECT -> if (importing) Step.IMPORT else Step.VERIFY; Step.VERIFY -> Step.SEED; else -> Step.START }; if (step == Step.START) { words = emptyList(); typed = "" } }
+    var made by remember { mutableStateOf<NewPasskey?>(null) }
+    var cloud by remember { mutableStateOf<Backup?>(null) }
+    DisposableEffect(Unit) { onDispose { made?.secret?.fill(0) } }
+    fun protect(phrase: List<String>, backup: Backup? = null) { words = phrase; cloud = backup; source = step; step = Step.PROTECT }
+    fun use(passkey: Passkey) { protect(passkey.phrase(), passkey.backup); passkey.erase() }
+    fun back() {
+        step = when (step) { Step.PROTECT -> source; Step.VERIFY -> Step.SEED; else -> Step.START }
+        if (step == Step.START) typed = ""
+        if (step == Step.START || cloud != null) words = emptyList()
+        cloud = null
+    }
     BackHandler(step != Step.START) { back() }
     when (step) {
-        Step.START -> Start({ importing = false; step = Step.SEED }, { importing = true; step = Step.IMPORT })
+        Step.START -> Start(passwords.available(LocalContext.current)) { step = it }
         Step.SEED -> WriteDown(words, { words = it }, ::back) { step = Step.VERIFY }
-        Step.VERIFY -> Verify(words, ::back) { step = Step.PROTECT }
-        Step.IMPORT -> Import(typed, { typed = it }, ::back) { words = it; step = Step.PROTECT }
-        Step.PROTECT -> Protect(model, gates, words, importing, ::back)
+        Step.VERIFY -> { SecretScreen(); Verify(words, say(R.string.new_wallet), ::back, 2) { protect(words) } }
+        Step.IMPORT -> Import(typed, { typed = it }, ::back) { protect(it) }
+        Step.PASSKEY -> WithLock(gates, say(R.string.new_wallet), ::back) { SavePasskey(passwords, made, { made = it }, ::back, ::use) }
+        Step.RESTORE -> WithLock(gates, say(R.string.import_bar), ::back) { RestorePasskey(passwords, ::back, ::use) }
+        Step.PROTECT -> (source == Step.IMPORT || source == Step.RESTORE).let { restoring ->
+            val title = say(if (restoring) R.string.import_bar else R.string.new_wallet)
+            WithLock(gates, title, ::back) { Protect(model, gates, words, cloud, title, restoring, ::back) }
+        }
+    }
+}
+
+/** On a small screen, or with large text, the drawing gives up its room first. After that the page scrolls. */
+@Composable
+private fun Start(passkeys: Boolean, go: (Step) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().background(colors.band).statusBarsPadding().navigationBarsPadding()) {
+    StatusBar(onBand = true)
+    Column(Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight)) {
+        Logo(132.dp, Modifier.padding(24.dp, 20.dp))
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), Alignment.CenterStart) { KeyMark(remember { Family.EVM.kind.check("0x303B1604E4Adbf19440609112C0A3E877C619806").orNull }, 520.dp, Modifier.requiredWidth(520.dp).offset(x = 82.dp)) }
+        Column(Modifier.padding(24.dp, 0.dp, 24.dp, 24.dp), Arrangement.spacedBy(14.dp)) {
+            Say(say(R.string.start_title1) + "\n" + say(R.string.start_title2), Modifier.semantics { heading() }, Type.hero, colors.onBand)
+            Say(say(if (passkeys) R.string.pk_start_text else R.string.start_text), color = colors.onBandMuted)
+            if (passkeys) {
+                Action(say(R.string.pk_start), { go(Step.PASSKEY) }, Modifier.fillMaxWidth(), Look.BAND, Icon.FINGER)
+                Action(say(R.string.start_new_words), { go(Step.SEED) }, Modifier.fillMaxWidth(), Look.BAND_LINE)
+                Column {
+                    Say(say(R.string.have_wallet), style = Type.small, color = colors.onBandMuted)
+                    TextAction(say(R.string.pk_restore), { go(Step.RESTORE) }, Icon.FINGER, colors.onBand)
+                    TextAction(say(R.string.start_import), { go(Step.IMPORT) }, Icon.WALLET, colors.onBand)
+                }
+            } else {
+                Action(say(R.string.start_new), { go(Step.SEED) }, Modifier.fillMaxWidth(), Look.BAND)
+                Action(say(R.string.start_import), { go(Step.IMPORT) }, Modifier.fillMaxWidth(), Look.BAND_LINE)
+            }
+            Say(say(R.string.beta) + "\n" + say(R.string.start_foot, "version" to BuildConfig.VERSION_NAME), Modifier.fillMaxWidth(), Type.small, colors.onBandMuted, TextAlign.Center)
+        }
+    }
+}
+
+/** Without a screen lock, neither the phone nor its password manager can protect a wallet. */
+@Composable
+private fun WithLock(gates: Gates, title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    var secure by remember { mutableStateOf(gates.deviceIsSecure(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { secure = gates.deviceIsSecure(context) }
+    if (secure) content() else Page(title, onBack, {
+        Action(say(R.string.no_lock_go), { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }, Modifier.fillMaxWidth())
+        Action(say(R.string.back), onBack, Modifier.fillMaxWidth(), Look.PLAIN)
+    }) {
+        Box(Modifier.size(84.dp).background(colors.dangerTint, RoundedCornerShape(28.dp)), Alignment.Center) { Glyph(Icon.LOCK, colors.danger, 42.dp) }
+        Heading(say(R.string.no_lock_title), say(R.string.no_lock_text))
+    }
+}
+
+/** Puts what went wrong with a passkey into words. */
+fun Context.passkeyProblem(e: Exception, making: Boolean = false): String = when (e) {
+    is PasskeyException -> say(when (e.problem) {
+        PasskeyException.Problem.NO_SECRET -> R.string.pk_no_secret
+        PasskeyException.Problem.DEVICE_ONLY -> R.string.pk_device_only
+        PasskeyException.Problem.CHANGED -> R.string.pk_changed
+        PasskeyException.Problem.BROKEN -> R.string.pk_broken
+    })
+    is NoPasskey -> say(if (making) R.string.pk_no_secret else R.string.pk_none)
+    is EntropyException -> say(R.string.random_failed)
+    else -> say(R.string.pk_failed, "reason" to e.message.orEmpty())
+}
+
+/** Makes a passkey, then reads it again. Only one that gives the same secret twice becomes a wallet. */
+@Composable
+private fun SavePasskey(passwords: PasswordManager, made: NewPasskey?, onMade: (NewPasskey?) -> Unit, onBack: () -> Unit, onDone: (Passkey) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val name = say(R.string.pk_name, "date" to showMoment(remember { System.currentTimeMillis() }))
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    /** The app cannot remove a passkey itself, so the user should know that it is of no use. */
+    fun drop(reason: String = "") { made?.secret?.fill(0); onMade(null); error = "$reason ${context.say(R.string.pk_leftover)}".trim() }
+    fun ask(work: suspend () -> Unit) {
+        busy = true
+        error = null
+        scope.launch {
+            // After an answer that cannot be trusted, this passkey is never asked again. Other problems can pass.
+            try { work() } catch (e: CancellationException) { throw e } catch (e: PasskeyException) { context.passkeyProblem(e).let { if (made != null) drop(it) else error = it } } catch (e: Exception) { error = context.passkeyProblem(e, making = made == null) }
+            busy = false
+        }
+    }
+    BackHandler(made != null) { drop() }
+    if (made == null) Page(say(R.string.new_wallet), onBack, { Action(say(if (busy) R.string.working else R.string.pk_save), { ask { passwords.makePasskey(context, name)?.let(onMade) } }, Modifier.fillMaxWidth(), icon = Icon.FINGER, enabled = !busy) }) {
+        StepName(1)
+        Heading(say(R.string.pk_title), say(R.string.pk_text))
+        error?.let { Note(it, bad = true) }
+        Column { Promise(Icon.CHECK, R.string.pk_cloud_title, R.string.pk_cloud_text); Promise(Icon.LOCK, R.string.pk_account_title, R.string.pk_account_text); Promise(Icon.CLOCK, R.string.pk_paper_title, R.string.pk_paper_text) }
+    } else Page(say(R.string.new_wallet), { drop() }, { Action(say(if (busy) R.string.working else R.string.pk_test), { ask { passwords.readPasskey(context, made)?.let(onDone) } }, Modifier.fillMaxWidth(), icon = Icon.FINGER, enabled = !busy) }) {
+        StepName(2)
+        Heading(say(R.string.pk_test_title), say(R.string.pk_test_text))
+        error?.let { Note(it, bad = true) }
     }
 }
 
 @Composable
-private fun Start(onNew: () -> Unit, onImport: () -> Unit) = Column(Modifier.fillMaxSize().background(colors.band).statusBarsPadding().navigationBarsPadding()) {
-    StatusBar(onBand = true)
-    Logo(132.dp, Modifier.padding(24.dp, 20.dp))
-    Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), Alignment.CenterStart) { KeyMark(remember { Family.EVM.kind.check("0x303B1604E4Adbf19440609112C0A3E877C619806").orNull }, 520.dp, Modifier.requiredWidth(520.dp).offset(x = 82.dp)) }
-    Column(Modifier.padding(24.dp, 0.dp, 24.dp, 24.dp), Arrangement.spacedBy(14.dp)) {
-        Say(say(R.string.start_title1) + "\n" + say(R.string.start_title2), Modifier.semantics { heading() }, Type.hero, colors.onBand)
-        Say(say(R.string.start_text), color = colors.onBandMuted)
-        Action(say(R.string.start_new), onNew, Modifier.fillMaxWidth(), Look.BAND)
-        Action(say(R.string.start_import), onImport, Modifier.fillMaxWidth(), Look.BAND_LINE)
-        Say(say(R.string.beta) + "\n" + say(R.string.start_foot, "version" to BuildConfig.VERSION_NAME), Modifier.fillMaxWidth(), Type.small, colors.onBandMuted, TextAlign.Center)
+private fun RestorePasskey(passwords: PasswordManager, onBack: () -> Unit, onDone: (Passkey) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Page(say(R.string.import_bar), onBack, {
+        Action(say(if (busy) R.string.working else R.string.pk_choose), {
+            busy = true
+            error = null
+            scope.launch {
+                try { passwords.readPasskey(context)?.let(onDone) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = context.passkeyProblem(e) }
+                busy = false
+            }
+        }, Modifier.fillMaxWidth(), icon = Icon.FINGER, enabled = !busy)
+    }) {
+        Heading(say(R.string.pk_restore), say(R.string.pk_restore_text))
+        error?.let { Note(it, bad = true) }
     }
 }
 
@@ -148,17 +271,17 @@ private fun WriteDown(words: List<String>, onWords: (List<String>) -> Unit, onBa
     }
 }
 
+/** Checks what the user wrote on paper, word by word. One wrong answer starts it again with other words. The caller blocks screenshots. */
 @Composable
-private fun Verify(words: List<String>, onBack: () -> Unit, onDone: () -> Unit) {
-    SecretScreen()
+fun Verify(words: List<String>, title: String, onBack: () -> Unit, step: Int? = null, onDone: () -> Unit) {
     var quiz by remember { mutableStateOf(Phrase.quiz(words)) }
     var at by remember { mutableIntStateOf(0) }
     var wrong by remember { mutableStateOf(false) }
-    Page(say(R.string.new_wallet), onBack, {
+    Page(title, onBack, {
         Action(say(R.string.next), onDone, Modifier.fillMaxWidth(), enabled = at == quiz.size)
         Action(say(R.string.verify_back), onBack, Modifier.fillMaxWidth(), Look.PLAIN)
     }) {
-        StepName(2)
+        step?.let { StepName(it) }
         Heading(say(R.string.verify_title), say(R.string.verify_text))
         if (wrong) Note(say(R.string.verify_wrong), bad = true)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -206,35 +329,25 @@ private fun Import(text: String, onText: (String) -> Unit, onBack: () -> Unit, o
 }
 
 @Composable
-private fun Protect(model: WalletModel, gates: Gates, words: List<String>, importing: Boolean, onBack: () -> Unit) {
+private fun Protect(model: WalletModel, gates: Gates, words: List<String>, cloud: Backup?, title: String, restoring: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var secure by remember { mutableStateOf(gates.deviceIsSecure(context)) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { secure = gates.deviceIsSecure(context) }
-    val title = say(if (importing) R.string.import_bar else R.string.new_wallet)
-    if (!secure) return Page(title, onBack, {
-        Action(say(R.string.no_lock_go), { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }, Modifier.fillMaxWidth())
-        Action(say(R.string.back), onBack, Modifier.fillMaxWidth(), Look.PLAIN)
-    }) {
-        Box(Modifier.size(84.dp).background(colors.dangerTint, RoundedCornerShape(28.dp)), Alignment.Center) { Glyph(Icon.LOCK, colors.danger, 42.dp) }
-        Heading(say(R.string.no_lock_title), say(R.string.no_lock_text))
-    }
     Page(title, onBack, {
         Action(say(if (busy) R.string.working else R.string.protect_go), {
             busy = true
             error = null
             scope.launch {
-                try { model.create(words, gates.make(context, context.say(R.string.prompt_create), context.say(R.string.prompt_create_sub))) } catch (e: Exception) { error = context.say(R.string.create_failed, "reason" to e.message.orEmpty()) }
+                try { model.create(words, gates.make(context, context.say(R.string.prompt_create), context.say(R.string.prompt_create_sub)), cloud) } catch (e: Exception) { error = context.say(R.string.create_failed, "reason" to e.message.orEmpty()) }
                 busy = false
             }
         }, Modifier.fillMaxWidth(), icon = Icon.FINGER, enabled = !busy)
     }) {
-        if (!importing) StepName(3)
+        if (!restoring) StepName(3)
         Heading(say(R.string.protect_title), say(R.string.protect_text))
         error?.let { Note(it, bad = true) }
-        Column { Promise(Icon.FINGER, R.string.protect_each_title, R.string.protect_each_text); Promise(Icon.LOCK, R.string.protect_keystore_title, R.string.protect_keystore_text); Promise(Icon.ALERT, R.string.protect_removed_title, R.string.protect_removed_text) }
+        Column { Promise(Icon.FINGER, R.string.protect_each_title, R.string.protect_each_text); Promise(Icon.LOCK, R.string.protect_keystore_title, R.string.protect_keystore_text); Promise(Icon.ALERT, R.string.protect_removed_title, if (cloud == null) R.string.protect_removed_text else R.string.protect_removed_passkey) }
     }
 }
 
@@ -247,4 +360,4 @@ private fun ColumnScope.Promise(icon: Icon, title: Int, text: Int) {
     Divider()
 }
 
-fun deviceIsSecure(context: android.content.Context) = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
+fun deviceIsSecure(context: Context) = context.getSystemService(KeyguardManager::class.java).isDeviceSecure

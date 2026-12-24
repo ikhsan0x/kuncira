@@ -8,6 +8,7 @@
     <string name="protect_keystore_text">Kunci enkripsi wallet tidak bisa disalin keluar dari HP ini.</string>
     <string name="protect_removed_title">Kunci layar dihapus, wallet ikut terkunci</string>
     <string name="protect_removed_text">Kalau itu terjadi, pulihkan dengan seed phrase.</string>
+    <string name="protect_removed_passkey">Kalau itu terjadi, pulihkan dengan passkey.</string>
     <string name="protect_go">Aktifkan dan buat wallet</string>
     <string name="no_lock_title">HP ini belum punya kunci layar</string>
     <string name="no_lock_text">Tanpa PIN, pola, atau sidik jari, siapa pun yang memegang HP ini bisa membuka wallet Anda. Pasang kunci layar dulu, lalu kembali ke sini.</string>
@@ -27,6 +28,9 @@
     <string name="locked_idle">Terkunci otomatis setelah 1 menit</string>
     <string name="broken_key_title">Wallet ini butuh seed phrase Anda</string>
     <string name="broken_key_text">Kunci layar HP ini dihapus atau diganti, jadi Android menghancurkan kunci yang melindungi wallet. Koin Anda aman. Hapus wallet dari HP ini, lalu pulihkan dengan seed phrase.</string>
+    <string name="broken_key_passkey_title">Pulihkan wallet dengan passkey</string>
+    <string name="broken_key_passkey_text">Kunci layar HP ini dihapus atau diganti, jadi Android menghancurkan kunci yang melindungi wallet. Hapus wallet dari HP ini, lalu pulihkan dengan sidik jari atau 12 kata.</string>
+    <string name="cloud_wait_android">Belum tersimpan. Ketuk untuk memeriksa lagi.</string>
     <string name="review_go">Kirim dengan sidik jari atau PIN</string>
     <string name="scan_paste">Tempel alamat</string>
     <string name="scan_allow">Izinkan kamera</string>

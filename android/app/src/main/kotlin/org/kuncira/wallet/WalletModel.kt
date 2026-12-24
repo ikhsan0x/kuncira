@@ -27,6 +27,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.kuncira.core.AccountAddresses
 import org.kuncira.core.Address
+import org.kuncira.core.Backup
 import org.kuncira.core.Chain
 import org.kuncira.core.Direction
 import org.kuncira.core.Family
@@ -40,6 +41,8 @@ import org.kuncira.core.Network
 import org.kuncira.core.Networks
 import org.kuncira.core.Outcome
 import org.kuncira.core.Owner
+import org.kuncira.core.Passkey
+import org.kuncira.core.PasskeyException
 import org.kuncira.core.Phrase
 import org.kuncira.core.Prepared
 import org.kuncira.core.RefusedException
@@ -74,6 +77,10 @@ data class WalletData(
     val seen: Map<String, List<HistoryItem>> = emptyMap(),
     /** The number of the first unused address, for accounts whose address changes. */
     val next: Map<String, Int> = emptyMap(),
+    /** False until the user has shown that the 12 words are on paper. Only a wallet from a passkey can exist without that. */
+    val paper: Boolean = true,
+    /** Where the passkey was the last time that it was read. Null for a wallet that was not made from one. */
+    val cloud: Backup? = null,
 )
 
 data class Reading(val items: List<Holding>, val time: Long, val failed: Boolean)
@@ -147,11 +154,12 @@ class WalletModel(
 
     // --- opening and closing ---
 
-    suspend fun create(phrase: List<String>, gate: Gate): Boolean {
+    /** [cloud] says where the passkey is that the phrase comes from, if it comes from one. */
+    suspend fun create(phrase: List<String>, gate: Gate, cloud: Backup? = null): Boolean {
         check(Phrase.check(phrase.joinToString(" ")).problem == null) { "Invalid phrase" }
         if (!vault.save(phrase, gate)) return false
         saving.withLock { store.erase() }
-        opened(withContext(Dispatchers.Default) { Keys.addresses(phrase) }, fresh())
+        opened(withContext(Dispatchers.Default) { Keys.addresses(phrase) }, fresh().copy(paper = cloud == null, cloud = cloud))
         save(data)
         return true
     }
@@ -170,7 +178,26 @@ class WalletModel(
 
     suspend fun reveal(gate: Gate): List<String>? = guarded { vault.open(gate) { it } }?.also { touch() }
 
-    private suspend fun <T> guarded(work: suspend () -> T): T = try { work() } catch (e: KeyDestroyedException) { lock(); stage = Stage.BROKEN; throw e }
+    private suspend fun <T> guarded(work: suspend () -> T): T = try { work() } catch (e: KeyDestroyedException) {
+        // Which backup can help now. Only this much is known without the phrase.
+        val cloud = try { stored()?.cloud } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        lock()
+        data = data.copy(cloud = cloud)
+        stage = Stage.BROKEN
+        throw e
+    }
+
+    fun wroteDown() = change { it.copy(paper = true) }
+
+    /** Remembers where the passkey is now. It must be the one of this wallet. */
+    suspend fun checked(passkey: Passkey) {
+        val phrase = passkey.phrase()
+        passkey.erase()
+        val account = withContext(Dispatchers.Default) { Keys.addresses(phrase, 1) }.single()
+        if (stage != Stage.OPEN) return
+        if (account != known.first()) throw PasskeyException(PasskeyException.Problem.CHANGED)
+        change { it.copy(cloud = passkey.backup) }
+    }
 
     private fun opened(accounts: List<AccountAddresses>, state: WalletData) {
         known = accounts
