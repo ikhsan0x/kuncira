@@ -23,6 +23,8 @@ android {
         versionName = "0.1.0"
         // A build is named after its commit, never after the time, so that it can be reproduced.
         buildConfigField("String", "COMMIT", "\"${environment("KUNCIRA_COMMIT") ?: "development"}\"")
+        // Passkeys belong to this address for good. The web app uses it too, and names this app in /.well-known/assetlinks.json.
+        buildConfigField("String", "PASSKEY_SITE", "\"app.kuncira.kevincode.space\"")
     }
     signingConfigs {
         // The release key stays outside the repository. Without it the release APK is left unsigned.
@@ -48,6 +50,7 @@ android {
             initWith(getByName("release"))
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
+            buildConfigField("String", "PASSKEY_SITE", "\"preview.kuncira.kevincode.space\"")
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
         }
@@ -123,6 +126,9 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.core.ktx)
     implementation(libs.coroutines.android)
+    // Without credentials-play-services-auth, which is closed source. So passkeys need Android 14, where they are part of the system.
+    // The biometric library is only for apps that keep passkeys themselves. It brings many old libraries and another permission.
+    implementation(libs.credentials) { exclude(group = "androidx.biometric") }
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.navigation3.ui)
     implementation(libs.secp256k1.jni.android)

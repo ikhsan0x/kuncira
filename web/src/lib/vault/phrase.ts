@@ -5,12 +5,13 @@ import { validateMnemonic } from '@scure/bip39'
 import { wordlist } from '@scure/bip39/wordlists/english.js'
 import accounts from '../../../../shared/test-vectors/accounts.json'
 import bip39 from '../../../../shared/test-vectors/bip39.json'
+import passkey from '../../../../shared/test-vectors/passkey.json'
 
 export type PhraseProblem = 'empty' | 'word' | 'length' | 'checksum' | 'ton' | 'public'
 export const normalizePhrase = (text: string) => text.normalize('NFKD').trim().toLowerCase().split(/\s+/).filter(Boolean).join(' ')
 
 // Bots watch the addresses of published phrases and empty them within seconds.
-const PUBLISHED = new Set([...accounts.vectors, ...bip39.vectors].map((v) => v.mnemonic))
+const PUBLISHED = new Set([...accounts.vectors, ...bip39.vectors, ...passkey.vectors].map((v) => v.mnemonic))
 const isOneWordRepeated = (words: string[]) => new Set(words.slice(0, -1)).size === 1
 
 /** TON wallets such as Tonkeeper use the same words with another check. Such a phrase would open another, empty wallet here. */

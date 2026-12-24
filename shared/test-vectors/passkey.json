@@ -1,0 +1,60 @@
+{
+  "about": "Wallets made from the secret of a passkey (its PRF output) and its user handle with HKDF-SHA256. These phrases are public: never send funds to them.",
+  "source": "https://www.rfc-editor.org/rfc/rfc5869, https://www.w3.org/TR/webauthn-3/#sctn-authenticator-data",
+  "prfInput": "kuncira/1/wallet",
+  "vectors": [
+    {
+      "secret": "0x631dea43e094e0687daae4d0f66df9010a7e1bb99b220682ed8bc39fb2daf294",
+      "handle": "0x5c5c781c7a7ead1f4df57062213a96177adddce7f63721a792a4fd6336865d948c05f1c439c18b0dd825c2ddebc131bc4207c1e21e0fc836b84cce5e17875cb2",
+      "mnemonic": "shy pistol version grunt maze stay poverty exhibit play cargo patrol boss",
+      "vaultKey": "0xef6c16cd3083de5a93908c1ad011acfdc9bc44213511c3b07f7dd91392e40f91"
+    },
+    {
+      "secret": "0x10c57433dc82b88365d9691f5cf7fe9dd285d151a6400e5bddc0cfeed286dcd5",
+      "handle": "0x51a922203a59a153c7ee7e7fb70966eb6ddb1c30c4562aef7e2076ebd8aafefc616f55ff11b5e88e01f82cbb1bacd47bbf7b9120a7620d5c39eeee503a1222a9",
+      "mnemonic": "help bread beauty hope sense state total purity biology pigeon parent journey",
+      "vaultKey": "0xeb43d013188e87dbf8e34899357577581c5e46968574cbb780aaeed7e4259ac5"
+    },
+    {
+      "secret": "0x2ba29afe946561a7f5aa38b723f5bf68670baebb193606bcdbe8ccac4f79bf39",
+      "handle": "0xf474e9b3e68137d835657eac37887da258f09914f03755b0b4918ab2d7d63ab1410ad5768616af77299228dc5284f631b7a85fcd24a1ec7e5f8e9c1ce6884df1",
+      "mnemonic": "behind deer miracle effort embark oblige void dove word sport copper agree",
+      "vaultKey": "0x1d038e54d0435b84976dc8fbf1a0b2ecdc4e60faaa292beaa0a4b2758570a0a3"
+    }
+  ],
+  "site": "app.kuncira.kevincode.space",
+  "authenticatorData": [
+    {
+      "data": "0x9167863ac56dc0f62a5535ae0341d30413c413a6a27115a8c49cbd89c24b28611d00000000",
+      "backup": "cloud"
+    },
+    {
+      "data": "0x9167863ac56dc0f62a5535ae0341d30413c413a6a27115a8c49cbd89c24b28610d00000000",
+      "backup": "pending"
+    },
+    {
+      "data": "0x9167863ac56dc0f62a5535ae0341d30413c413a6a27115a8c49cbd89c24b28610500000000",
+      "backup": "device"
+    },
+    {
+      "data": "0x9167863ac56dc0f62a5535ae0341d30413c413a6a27115a8c49cbd89c24b28611900000000",
+      "backup": null,
+      "why": "nobody was checked"
+    },
+    {
+      "data": "0x9167863ac56dc0f62a5535ae0341d30413c413a6a27115a8c49cbd89c24b28611500000000",
+      "backup": null,
+      "why": "backed up, but cannot be backed up"
+    },
+    {
+      "data": "0x060d1a2fb3d15156269d6d9ad4e0b94978139e0333814c67d5d2224606c598511d00000000",
+      "backup": null,
+      "why": "another site"
+    },
+    {
+      "data": "0x9167863ac56dc0f62a5535ae0341d30413c413a6a27115a8c49cbd89c24b28611d000000",
+      "backup": null,
+      "why": "too short"
+    }
+  ]
+}

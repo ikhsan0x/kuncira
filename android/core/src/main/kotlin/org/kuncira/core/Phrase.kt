@@ -52,7 +52,7 @@ object Phrase {
 
     /** Phrases printed in documentation. Bots watch their addresses and empty them within seconds. */
     private val published by lazy {
-        listOf("accounts", "bip39").flatMap { name ->
+        listOf("accounts", "bip39", "passkey").flatMap { name ->
             val text = checkNotNull(Phrase::class.java.getResource("/test-vectors/$name.json")).readText()
             Json.parseToJsonElement(text).jsonObject.getValue("vectors").jsonArray.map { it.jsonObject.getValue("mnemonic").jsonPrimitive.content }
         }.toSet()

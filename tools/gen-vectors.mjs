@@ -1,5 +1,8 @@
 // Generates the shared test vectors with viem. With --check it only confirms that the committed files are up to date.
+import { createHash, hkdfSync } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { entropyToMnemonic } from '@scure/bip39'
+import { wordlist } from '@scure/bip39/wordlists/english.js'
 import { encodeFunctionData, erc20Abi, getAddress, keccak256, parseTransaction, serializeTransaction, stringToHex } from 'viem'
 import { mnemonicToAccount } from 'viem/accounts'
 import * as bitcoin from './vectors-bitcoin.mjs'
@@ -38,6 +41,32 @@ save('accounts.json', {
       return { index, path: `m/44'/60'/0'/0/${index}`, privateKey: hex(a.getHdKey().privateKey), address: a.address }
     }),
   })),
+})
+
+// A wallet that is made from a passkey. OpenSSL computes the expected keys, neither of the libraries that the apps use.
+const sha256 = (data) => createHash('sha256').update(data).digest()
+const authenticator = (site, flags) => hex(Buffer.concat([sha256(site), Buffer.from([flags]), Buffer.alloc(4)]))
+save('passkey.json', {
+  about: 'Wallets made from the secret of a passkey (its PRF output) and its user handle with HKDF-SHA256. These phrases are public: never send funds to them.',
+  source: 'https://www.rfc-editor.org/rfc/rfc5869, https://www.w3.org/TR/webauthn-3/#sctn-authenticator-data',
+  prfInput: 'kuncira/1/wallet',
+  vectors: [1, 2, 3].map((n) => {
+    const secret = sha256(`kuncira passkey test secret ${n}`)
+    const handle = Buffer.concat([sha256(`kuncira passkey test handle ${n}a`), sha256(`kuncira passkey test handle ${n}b`)])
+    const derive = (info, length) => Buffer.from(hkdfSync('sha256', secret, handle, info, length))
+    return { secret: hex(secret), handle: hex(handle), mnemonic: entropyToMnemonic(derive('kuncira/1/phrase', 16), wordlist), vaultKey: hex(derive('kuncira/1/vault', 32)) }
+  }),
+  // Bit 0: the user was there. Bit 2: checked by fingerprint or screen lock. Bit 3: can be backed up. Bit 4: is backed up.
+  site: 'app.kuncira.kevincode.space',
+  authenticatorData: [
+    { data: authenticator('app.kuncira.kevincode.space', 0b11101), backup: 'cloud' },
+    { data: authenticator('app.kuncira.kevincode.space', 0b01101), backup: 'pending' },
+    { data: authenticator('app.kuncira.kevincode.space', 0b00101), backup: 'device' },
+    { data: authenticator('app.kuncira.kevincode.space', 0b11001), backup: null, why: 'nobody was checked' },
+    { data: authenticator('app.kuncira.kevincode.space', 0b10101), backup: null, why: 'backed up, but cannot be backed up' },
+    { data: authenticator('kuncira.example', 0b11101), backup: null, why: 'another site' },
+    { data: authenticator('app.kuncira.kevincode.space', 0b11101).slice(0, -2), backup: null, why: 'too short' },
+  ],
 })
 
 const mixed = ['0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed', '0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359', '0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB', '0xD1220A0cf47c7B9Be7A2E6BA89F429762e7b9aDb']
