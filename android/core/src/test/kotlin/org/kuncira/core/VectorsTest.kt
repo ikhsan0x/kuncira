@@ -25,6 +25,7 @@ import org.kuncira.core.evm.Transaction
 import org.kuncira.core.evm.checkEvm
 import org.kuncira.core.evm.evmAddress
 import org.kuncira.core.evm.evmAddressOf
+import org.kuncira.core.evm.readTransfer
 import org.kuncira.core.tron.checkTron
 
 private fun load(name: String) = Json.parseToJsonElement(File(System.getProperty("kuncira.shared"), "test-vectors/$name.json").readText()).jsonObject
@@ -114,5 +115,6 @@ class VectorsTest {
         assertArrayEquals(good, Transaction.parse(good).unsigned())
         val bad = listOf(ByteArray(0), byteArrayOf(2), good.copyOf(good.size - 1), good + 0, byteArrayOf(1) + good.drop(1), good.copyOf().also { it[1] = 0xc1.toByte() })
         for (b in bad) assertThrows(b.toHex(), Exception::class.java) { Transaction.parse(b) }
+        for (v in load("transactions").items("refused")) assertThrows(v.text("name"), Exception::class.java) { readTransfer(v.text("unsigned").hexToBytes()) }
     }
 }

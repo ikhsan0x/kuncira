@@ -3,7 +3,9 @@
   import { page } from '$app/state'
   import { app } from '#lib/app.svelte.ts'
   import { listenForUpdates } from '#lib/update.ts'
+  import { apps } from '#lib/dapp/apps.svelte.ts'
   import Message from '#lib/screens/Message.svelte'
+  import Request from '#lib/screens/Request.svelte'
   import Start from '#lib/screens/Start.svelte'
   import Unlock from '#lib/screens/Unlock.svelte'
   import { t } from '#lib/settings.svelte.ts'
@@ -20,6 +22,7 @@
     { href: '#/', icon: 'wallet', key: 'wallet', match: /^\/($|token|send|receive|add-token)/ },
     { href: '#/history', icon: 'clock', key: 'history', match: /^\/(history|tx)/ },
     { href: '#/accounts', icon: 'users', key: 'accounts', wide: true, match: /^\/accounts/ },
+    { href: '#/apps', icon: 'link', key: 'appsMenu', wide: true, match: /^\/apps/ },
     { href: '#/settings', icon: 'gear', key: 'settings', match: /^\/settings/ },
   ]
   // Forms take the whole screen on a phone, as in the design.
@@ -38,6 +41,7 @@
       <button type="button" class="wide" onclick={() => app.lock()}><Icon name="lock" /><span>{t('lockNow')}</span></button>
     </nav>
   </div>
+  {#if apps.current}{#key apps.current.id}<Request request={apps.current} />{/key}{/if}
 {:else if app.status === 'locked'}<Unlock />
 {:else if app.status === 'empty'}<div class="app solo"><Start /></div>
 {:else if app.status === 'elsewhere'}<Message title={t('elsewhereTitle')} text={t('elsewhereText')} action={t('reload')} onaction={() => location.reload()} />

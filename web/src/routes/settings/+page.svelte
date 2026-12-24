@@ -21,6 +21,7 @@
   </ul></section>
   <section><h3>{t('data')}</h3><ul class="card list">
     <li><a class="set" href="#/settings/networks"><span class="grow">{t('networks')}</span><span class="muted">{t('networksOn', { n: app.networks.length, total: app.available.length })}</span><Icon name="next" size={18} /></a></li>
+    <li><a class="set" href="#/apps"><span class="grow">{t('apps')}</span><span class="muted">{app.data.apps.length || ''}</span><Icon name="next" size={18} /></a></li>
     <li><a class="set" href="#/settings/rpc"><span class="grow">{t('rpc')}</span><span class="muted">{changed ? t('rpcCustom', { n: changed }) : t('rpcDefault')}</span><Icon name="next" size={18} /></a></li>
     <li><a class="set" href="#/settings/history"><span class="grow">{t('fullHistory')}</span><span class="muted">{app.data.etherscanKey ? 'Etherscan' : t('off')}</span><Icon name="next" size={18} /></a></li>
     <li><label class="set"><span class="grow">{t('testnets')}</span><input type="checkbox" role="switch" checked={app.data.testnets} onchange={(e) => app.setTestnets(e.currentTarget.checked)} /></label></li>

@@ -71,7 +71,7 @@ The 12 words can be written down later. A reminder stays on the first screen unt
 - The confirmation screen **must** show the full recipient address, the network, the amount, the fee and the total, all taken from the bytes that will be signed.
 - Transactions **must** match `transactions.json`, `tron.json`, `solana.json`, `bitcoin.json`, `litecoin.json`, `dogecoin.json`, `xrp.json`, `sui.json` and `ton.json` in `shared/test-vectors/` byte for byte on both platforms.
 - Transactions are always built on the device. A transaction that a server offers, as TRON nodes do, **must never** be signed.
-- Before signing, the bytes are decoded and encoded again, and the result **must** be the same. Anything but a plain transfer of a coin or a token is refused.
+- Before signing, the bytes are decoded and encoded again, and the result **must** be the same. Anything but a plain transfer of a coin or a token is refused, by the page and again by the part that holds the keys.
 - An address of another kind of network **must** be refused, and the app says which kind it is.
 - Addresses of Solana and Sui have no checksum. An address that no wallet can have, or that belongs to a program, **must** be refused, and an address that was never used gets a warning.
 - A Solana transaction is valid for about half a minute, so the app refers to a newer block right before it signs. Nothing else in the reviewed transaction **may** change, and the app compares the bytes to make sure.
@@ -97,6 +97,21 @@ The 12 words can be written down later. A reminder stays on the first screen unt
 - Amounts are integers in base units. Input with too many decimals is refused, never rounded.
 - The account key drawing helps people recognise an account. It carries very little information and **must not** be presented as proof that two addresses are equal.
 
+## Connecting to apps
+
+The web app can connect to websites that use [Jabat](https://github.com/ikhsan0x/jabat). The website shows a link or a QR code, and the two then talk through a relay that the website chose, encrypted from end to end. Such a website is a stranger, and everything that it says is a claim.
+
+- An app gets only the address of the account that was open when the user agreed, on EVM networks that are switched on. It never gets a key, a list of accounts, or anything about other networks.
+- Nothing is signed without a press of a button for that very request. A request covers the screen, and its button works only a moment later, because the user may have been about to press something else.
+- Two kinds of requests can be approved: signing a text, and a plain transfer. Everything else **must** be refused, such as permission to take tokens, calls of contracts, structured data (`eth_signTypedData`), hashes without an explanation (`eth_sign`), and transactions that are signed but not sent (`eth_signTransaction`). The app cannot show what those would do, and most wallets are emptied by one of them.
+- For a transfer, the app takes over only the recipient, the coin and the amount. The fee and the number of the transaction are worked out as for any other transfer, and the same confirmation screen shows the result. A token that has the name of a built-in one but another contract **must** be refused.
+- A text **must** be signed only with the prefix of EIP-191, which the part that holds the keys adds itself. No transaction can begin with it. The signatures **must** match `messages.json` in `shared/test-vectors/`.
+- The confirmation screen shows the whole text, and characters that are invisible or turn the text around by their number. A text that is not readable gets a warning.
+- A text that logs in to a website (ERC-4361) **must** name the same host as the app that asks for it. Otherwise an impostor could pass the login of another website on to the user.
+- The name and address of an app are its own words. The app says so, and asks the user to compare the address with the one in the browser.
+- The keys of a connection are stored encrypted with the rest of the wallet's data, and a connection ends after seven days. While the wallet is locked no connection is open, and requests wait at the relay for a few minutes.
+- An app can have one request on the screen, and all apps together five. Each request has a button that ends the connection.
+
 ## Threats and answers
 
 | Threat | Answer | What remains |
@@ -112,6 +127,7 @@ The 12 words can be written down later. A reminder stays on the first screen unt
 | Tiny incoming transfers that advertise scams or look-alike addresses | Hidden from the history on TRON, Solana, Bitcoin, Litecoin, Dogecoin, the XRP Ledger, Sui and TON when they are below 0.01 TRX, 0.0001 SOL, 1,000 satoshi, 3,000 litoshi, 0.1 DOGE, 0.01 XRP, 0.01 SUI, 0.01 TON or 0.01 of a built-in token, and counted below the list. The text of an incoming transfer is never shown. Such small coins of Bitcoin, Litecoin and Dogecoin are never spent, because that would link addresses | They still arrive in the balance |
 | Solana tokens that take a part of every transfer, or let their maker block it | They cannot be added | A maker can still freeze many ordinary tokens, also USDC and USDT |
 | Fake tokens | Built-in tokens checked against the issuer's list, contract address shown for the rest | Anyone can create a token with any name |
+| A dishonest website that is connected | It can only ask for a text or a plain transfer, each shown in full. A login to another website is refused | People can still be talked into sending coins, or into signing a text that a website accepts as an agreement |
 | Another app on the phone draws over the wallet or passes on touches | Such windows are hidden on Android 12 and newer, and touches through them are ignored | Apps with accessibility rights can still read the screen |
 | Malware on an unlocked device | None | Software wallets cannot defend against this. Large amounts belong on a hardware wallet |
 
@@ -127,10 +143,11 @@ The 12 words can be written down later. A reminder stays on the first screen unt
 - The extended public key of a Bitcoin or Litecoin account would show all of its addresses. It **must not** be sent to a server or shown in the app.
 - TON's free servers allow about one question per second, so the app shares its questions between two of them, and both see the account. For a transfer without a memo, TonAPI is asked whether the recipient needs one. With an own server, only that server is asked.
 - Balances, history and transfers on Sui go through the free GraphQL servers of the Sui Foundation and Triton. Both are meant for development, limit how much each user may ask, and promise nothing about their uptime. An own server can replace them.
+- A connected app sees the address that was shared, and with it the balance and history on every EVM network. The relay that the app chose sees the user's IP address and when messages pass, but not what they say. Nothing connects to a relay before the user opens the link of an app.
 - Full history of the EVM networks uses Etherscan. It is off by default and needs the user's own API key, because a key inside an open-source app is public. Etherscan's free plan covers Ethereum, Arbitrum, Polygon, Plasma and Monad, not Base, Optimism, BNB Chain, Avalanche or HyperEVM.
 
 ## Not covered in the first version
 
-Hardware wallets, connecting to dApps, multisig, staking for cheaper TRON transfers, raising the fee of a Bitcoin transfer that waits, Bitcoin and Litecoin accounts of older wallets whose addresses begin with `1`, `3`, `L` or `M`, Litecoin's private side (MWEB), except for receiving from it, Dogecoin on further addresses of wallets that use a new one each time, tokens on the XRP Ledger, closing an account there to free the XRP that it keeps, seed phrases of TON wallets such as Tonkeeper, which use the same words in another way, TON wallets of the newer contract version 5, and recovery without the seed phrase.
+Hardware wallets, connecting to apps on Android or outside the EVM networks, calls of contracts, multisig, staking for cheaper TRON transfers, raising the fee of a Bitcoin transfer that waits, Bitcoin and Litecoin accounts of older wallets whose addresses begin with `1`, `3`, `L` or `M`, Litecoin's private side (MWEB), except for receiving from it, Dogecoin on further addresses of wallets that use a new one each time, tokens on the XRP Ledger, closing an account there to free the XRP that it keeps, seed phrases of TON wallets such as Tonkeeper, which use the same words in another way, TON wallets of the newer contract version 5, and recovery without the seed phrase.
 
 Kuncira has not been audited. Releases stay labelled as beta until an independent audit is done.
