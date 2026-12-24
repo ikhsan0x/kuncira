@@ -2,6 +2,7 @@
 import { showCents, showExact, toCents } from '../amount'
 import { amountOf, app } from '../app.svelte'
 import { kindOf } from '../chain'
+import type { Network } from '../chain/networks'
 import { type Holding, type Prepared, TransferError } from '../chain/types'
 import { dollars, settings, t } from '../settings.svelte'
 
@@ -25,6 +26,20 @@ export function describeTransfer({ transfer: x, maxFee }: Prepared, holding: Hol
   }
 }
 export type TransferView = ReturnType<typeof describeTransfer>
+
+/** The most that a call can cost, apart from what it moves. */
+export function describeFee(maxFee: bigint, native: Holding) {
+  const cents = native.price ? toCents(maxFee, native.decimals, native.price) : null
+  return { fee: `${showExact(maxFee, native.decimals, settings.separators)} ${native.symbol}`, feeValue: cents && !native.network.testnet ? dollars(showCents(cents, settings.separators)) : '', high: maxFee * 10n >= native.balance }
+}
+
+/** Why a call of a contract cannot be approved. */
+export function callProblem(e: unknown, network: Network): string {
+  const values = { network: network.name, symbol: network.native.symbol }
+  const problem = e instanceof TransferError ? e.problem : null
+  const texts = { rejected: 'callRejected', untried: 'callUntried', differs: 'callDiffers', 'no-contract': 'callNoContract', stranger: 'callStranger', unclear: 'callUnclear', balance: 'callOver', gas: 'gasNone' } as const
+  return t(problem && problem in texts ? texts[problem as keyof typeof texts] : 'prepareFailed', values)
+}
 
 /** Why a transfer could not be prepared. */
 export function transferProblem(e: unknown, h: Holding): Problem {

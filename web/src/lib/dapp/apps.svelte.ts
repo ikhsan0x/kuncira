@@ -1,12 +1,13 @@
 // The connections to apps. They are open only while the wallet is: a locked one forgets their keys, and requests wait at the relay.
 import { createSignInMessage, JabatError, openPairing, type Proposal, resumeWalletSession, RpcError, RpcErrorCode, type WalletRequest, type WalletSession, type WalletSessionOptions } from '@jabat/core'
 import { type Hex, stringToHex } from 'viem'
-import { app, type SavedApp } from '../app.svelte'
-import type { Network } from '../chain/networks'
+import { app, type SavedApp, type SavedPermission } from '../app.svelte'
+import { type Network, networkById } from '../chain/networks'
+import { takingBack } from '../chain/evm/call'
 import { type Ask, hostOf, nameOf, networkOf, readRequest, UNSUPPORTED } from './requests'
 
 /** Something an app wants, until the user has decided. */
-export type Request = { id: string; from: SavedApp; ask: Ask; /** True while the approved request is carried out. */ deciding: boolean; answer(result: string): void; refuse(error?: RpcError): void }
+export type Request = { id: string; /** Null for what the user started in Kuncira. */ from: SavedApp | null; /** The number of the account that it is for. */ account: number; ask: Ask; /** True while the approved request is carried out. */ deciding: boolean; answer(result: string): void; refuse(error?: RpcError): void }
 /** An app that wants to connect. */
 export type Offer = {
   name: string; url: string; host: string | null; networks: Network[]
@@ -107,7 +108,7 @@ class Apps {
   }
   async #remove(id: string) {
     this.#sessions.delete(id)
-    this.waiting = this.waiting.filter((r) => r.from.id !== id)
+    this.waiting = this.waiting.filter((r) => r.from?.id !== id)
     if (app.status !== 'open' || !this.#find(id)) return
     app.data.apps = app.data.apps.filter((a) => a.id !== id)
     await app.save()
@@ -123,17 +124,26 @@ class Apps {
     const owner = from && app.addresses[from.account]?.evm
     if (!owner) throw new RpcError(RpcErrorCode.Unauthorized, 'This account was not shared')
     const ask = readRequest(request, owner as Hex)
-    if (ask.kind === 'transfer' && !app.networks.some((n) => n.id === ask.network.id)) throw new RpcError(RpcErrorCode.Unauthorized, 'The user switched this network off')
-    if (this.waiting.length >= MOST_WAITING || this.waiting.some((r) => r.from.id === id)) throw new RpcError(-32005, 'Kuncira is still waiting for the user')
+    if ('network' in ask && !app.networks.some((n) => n.id === ask.network.id)) throw new RpcError(RpcErrorCode.Unauthorized, 'The user switched this network off')
+    if (this.waiting.length >= MOST_WAITING || this.waiting.some((r) => r.from?.id === id)) throw new RpcError(-32005, 'Kuncira is still waiting for the user')
+    return this.#show(from, from.account, ask)
+  }
+  #show(from: SavedApp | null, account: number, ask: Ask): Promise<string> {
     return new Promise((resolve, reject) => {
       const done = () => { this.waiting = this.waiting.filter((r) => r !== asked) }
       const asked: Request = {
-        id: crypto.randomUUID(), from, ask, deciding: false,
+        id: crypto.randomUUID(), from, account, ask, deciding: false,
         answer: (result) => { done(); resolve(result) },
-        refuse: (error = ask.kind === 'unsupported' ? new RpcError(UNSUPPORTED, 'Kuncira signs texts, and sends coins and tokens. It does not support this request') : declined()) => { done(); reject(error) },
+        refuse: (error = ask.kind === 'unsupported' ? new RpcError(UNSUPPORTED, 'Kuncira cannot show what this request does, so it does not support it') : declined()) => { done(); reject(error) },
       }
       this.waiting = [...this.waiting, asked]
     })
+  }
+  /** Takes a permission back. The user checks it like anything that an app asks for. */
+  async takeBack({ networkId, asset, spender, kind, id }: SavedPermission) {
+    const network = networkById(networkId)
+    if (!network || this.waiting.some((r) => !r.from)) return
+    await this.#show(null, app.data.current, { ...takingBack(kind, asset as Hex, spender as Hex, BigInt(id ?? 0)), network }).catch(() => {})
   }
 
   opened() {

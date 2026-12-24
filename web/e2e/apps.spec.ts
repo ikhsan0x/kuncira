@@ -1,45 +1,10 @@
-import { type AppSession, createPairing, JabatError, RpcError } from '@jabat/core'
 import { createNonce, verifySignIn } from '@jabat/core/sign-in'
-import { type Relay, startRelay } from '@jabat/relay'
-import type { Page } from '@playwright/test'
 import { encodeFunctionData, erc20Abi, type Hex, recoverMessageAddress, stringToHex } from 'viem'
-import { generatePrivateKey, privateKeyToAddress } from 'viem/accounts'
-import data from '../../shared/networks.json' with { type: 'json' }
+import { ask, BASE, connect, ETH, offer, refusal, sheet, stranger, TOKO, test, usdc } from './dapp.ts'
 import { nativeBalance, placeToken, rpc, setNative, setToken, tokenBalance } from './chains.ts'
-import { expect, go, importWallet, reopen, test, unlock } from './wallet.ts'
+import { expect, go, importWallet, reopen, unlock } from './wallet.ts'
 
-const ETH = 10n ** 18n
-const BASE = 'eip155:8453'
-const usdc = data.networks.find((n) => n.id === 'base')!.tokens.find((t) => t.symbol === 'USDC')!.address as Hex
-const TOKO = { name: 'Toko Kopi', url: 'https://toko.example/bayar' }
 const shot = (name: string) => ({ path: `test-results/shots/${test.info().project.name}-apps-${name}.png`, animations: 'disabled' as const })
-const stranger = () => privateKeyToAddress(generatePrivateKey())
-const ask = <T = unknown>(session: AppSession, method: string, params: unknown, timeoutMs = 25_000) => session.request({ chainId: BASE, method, params }, { timeoutMs }) as Promise<T>
-/** What an app gets when its request fails. */
-const refusal = (request: Promise<unknown>) => request.then(() => 'approved', (e: unknown) => (e instanceof RpcError ? e.code : e instanceof JabatError ? e.code : e))
-
-let relay: Relay
-test.beforeAll(async () => { relay = await startRelay({ port: 0 }) })
-test.afterAll(() => relay.close())
-const sheet = (page: Page) => page.getByRole('dialog')
-
-type Options = Partial<Omit<Parameters<typeof createPairing>[0], 'relayUrl'>>
-/** An app shows its link, and the user pastes it. */
-async function offer(page: Page, options: Options = {}) {
-  const pairing = await createPairing({ metadata: TOKO, chains: [BASE], ...options, relayUrl: relay.url })
-  await go(page, '#/apps/connect')
-  await page.getByLabel('Tautan sambungan').fill(pairing.uri)
-  await page.getByRole('button', { name: 'Lanjut' }).click()
-  await expect(page.getByRole('heading', { name: /ingin tersambung/ })).toBeVisible()
-  return pairing
-}
-async function connect(page: Page, options: Options = {}): Promise<AppSession> {
-  const pairing = await offer(page, options)
-  await page.getByRole('button', { name: 'Sambungkan' }).click()
-  const session = await pairing.approval
-  await expect(page).toHaveURL(/#\/apps$/)
-  return session
-}
 
 test('connects an app, logs in and signs a message @both', async ({ page }) => {
   const { address } = await importWallet(page)
@@ -132,12 +97,12 @@ test('refuses what could empty the wallet', async ({ page }) => {
   const thief = stranger()
   const call = (functionName: 'approve' | 'transfer', args: [Hex, bigint]) => encodeFunctionData({ abi: erc20Abi, functionName, args })
 
-  const approve = refusal(ask(session, 'eth_sendTransaction', [{ from: address, to: usdc, data: call('approve', [thief, 2n ** 256n - 1n]) }]))
+  const batch = refusal(ask(session, 'wallet_sendCalls', [{ version: '2.0.0', from: address, chainId: '0x2105', calls: [{ to: usdc, data: call('approve', [thief, 2n ** 256n - 1n]) }] }]))
   await expect(sheet(page).getByRole('heading', { name: 'Kuncira belum bisa melakukan ini' })).toBeVisible()
   await expect(sheet(page).getByRole('button', { name: /Kirim|Tanda tangani/ })).toHaveCount(0)
   await page.screenshot(shot('unsupported'))
   await sheet(page).getByRole('button', { name: 'Tutup' }).click()
-  expect(await approve).toBe(4200)
+  expect(await batch).toBe(4200)
 
   // These never reach the user.
   expect(await refusal(ask(session, 'eth_sign', [address, `0x${'11'.repeat(32)}`]))).toBe(4200)

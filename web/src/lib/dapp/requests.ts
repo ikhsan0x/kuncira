@@ -3,13 +3,21 @@
 import { RpcError, RpcErrorCode, type WalletRequest } from '@jabat/core'
 import { type Address as EvmAddress, type Hex, hexToBytes, serializeTransaction, stringToHex } from 'viem'
 import { checkAddress } from '../chain/evm/address'
-import { readTransfer } from '../chain/evm/read'
+import { isCall, readApproval, readCall, readTransfer } from '../chain/evm/read'
+import { listTypedData, type ReadTypedData, readTypedData } from '../chain/evm/typed-data'
 import { type AssetId, type Network, networkByChain } from '../chain/networks'
+import type { Call } from '../chain/types'
+import { type Permit, readPermits } from './permits'
 
 export type Ask =
   /** `text` is null when the bytes are no text. `login` is the website that the message logs in to. */
   | { kind: 'message'; message: Hex; text: string | null; login?: string }
   | { kind: 'transfer'; network: Network; to: EvmAddress; asset: AssetId; amount: bigint }
+  /** Permission to take an amount of a token. If the contract is a collection of NFTs, `amount` is the number of one of them. */
+  | { kind: 'approve'; network: Network; token: EvmAddress; spender: EvmAddress; amount: bigint }
+  | { kind: 'call'; network: Network; call: Call }
+  /** Structured data. `permits` are the permissions that it gives, and `more` is true when it says something besides them. */
+  | { kind: 'data'; network: Network; text: string; lines: string; chainId?: bigint; permits: Permit[]; more: boolean }
   /** Wallets can do this, but Kuncira does not. Somebody pressed a button for it, so they are told why nothing happens. */
   | { kind: 'unsupported'; method: string }
 
@@ -25,7 +33,7 @@ export function readRequest({ chainId, method, params }: Pick<WalletRequest, 'ch
   switch (method) {
     case 'personal_sign': return readMessage(list, owner)
     case 'eth_sendTransaction': return readTransaction(list[0], owner, network)
-    case 'eth_signTypedData_v4':
+    case 'eth_signTypedData_v4': return readData(list, owner, network)
     case 'wallet_sendCalls': return { kind: 'unsupported', method }
     default: throw new RpcError(UNSUPPORTED, `Kuncira does not support ${method}`)
   }
@@ -76,12 +84,31 @@ function readTransaction(given: unknown, owner: EvmAddress, network: Network): A
   if (to === undefined || to === null || 'authorizationList' in given) return unsupported
   const target = checkAddress(String(to)).address as EvmAddress | undefined
   if (!target) throw invalid('The recipient is not an address')
+  // Read by the same code that reads what is signed. The rest is only there to make it complete.
+  const unsigned = serializeTransaction({ type: 'eip1559', chainId: network.chainId, to: target, value: BigInt(value), data: call.toLowerCase() as Hex, gas: 1n, maxFeePerGas: 1n })
   try {
-    // Read by the same code that reads what is signed. The rest is only there to make it complete.
-    const transfer = readTransfer(serializeTransaction({ type: 'eip1559', chainId: network.chainId, to: target, value: BigInt(value), data: call.toLowerCase() as Hex, gas: 1n, maxFeePerGas: 1n }))
-    const recipient = checkAddress(transfer.to).address as EvmAddress | undefined
-    return recipient ? { kind: 'transfer', network, to: recipient, asset: transfer.asset, amount: transfer.amount } : unsupported
+    if (!isCall(call.toLowerCase() as Hex)) {
+      const transfer = readTransfer(unsigned)
+      const recipient = checkAddress(transfer.to).address as EvmAddress | undefined
+      return recipient ? { kind: 'transfer', network, to: recipient, asset: transfer.asset, amount: transfer.amount } : unsupported
+    }
+    // Other wallets can turn an account into a contract. Calling it would do anything in the owner's name.
+    if (same(target, owner)) return unsupported
+    const { to: contract, value: coins, data: input } = readCall(unsigned)
+    const approval = readApproval(input)
+    return approval ? { kind: 'approve', network, token: contract as EvmAddress, ...approval } : { kind: 'call', network, call: { to: contract, value: coins, data: input } }
   } catch { return unsupported }
+}
+
+function readData([address, given]: unknown[], owner: EvmAddress, network: Network): Ask {
+  if (!same(address, owner)) throw new RpcError(RpcErrorCode.Unauthorized, 'This account was not shared')
+  let read: ReadTypedData
+  try { read = readTypedData(typeof given === 'string' ? given : JSON.stringify(given)) } catch (e) { throw invalid((e as Error).message) }
+  // A signature for another network would work there, while the user thinks of this one.
+  if (read.chainId !== undefined && read.chainId !== BigInt(network.chainId)) throw invalid('The data is for another network')
+  const found = readPermits(read, owner)
+  if (found === 'foreign') throw new RpcError(RpcErrorCode.Unauthorized, 'This account was not shared')
+  return { kind: 'data', network, text: read.text, lines: listTypedData(read.data), ...(read.chainId !== undefined && { chainId: read.chainId }), permits: found?.permits ?? [], more: found?.more ?? true }
 }
 
 /** Characters that take no room or turn the text around them, so that it could say something else than it seems to. Those that join emoji are fine. */
