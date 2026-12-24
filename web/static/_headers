@@ -4,7 +4,10 @@
   Referrer-Policy: no-referrer
   Cross-Origin-Opener-Policy: same-origin
   Permissions-Policy: camera=(self), geolocation=(), microphone=(), payment=(), usb=()
+# The page has two addresses. "no-transform" keeps hosts from adding scripts of their own to it.
+/
+  Cache-Control: no-cache, no-transform
 /index.html
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /service-worker.js
   Cache-Control: no-cache

@@ -48,6 +48,14 @@ The files appear in `release/`. Without a key the names of the APKs end in `-uns
 
 The optimizer R8 has its own version in `android/gradle.properties`, because the one that comes with the Android Gradle plugin 9.5.3 gave different results from one run to the next. After a change of that version, build the same commit several times and compare.
 
+## Publish
+
+1. Tag the commit and push the tag: `git tag v<version> && git push origin v<version>`.
+2. Create a GitHub release for the tag with every file from `release/`, marked as a pre-release until an audit is done. Its text names the changes and the fingerprint of the certificate.
+3. Put the version and the checksum of the web app's zip into `sites/kuncira-app/release.json` of the website's repository. <https://app.kuncira.kevincode.space> then serves exactly the files of that zip.
+
+The web app keeps its address for good. Browsers store the wallet for one address, so at another one people would find an empty app and need their seed phrase. It never goes to GitHub Pages: all projects of an account share one address there, and could read each other's storage.
+
 ## Before publishing
 
 1. Raise `version` in `web/package.json`, and `versionName` and `versionCode` in `android/app/build.gradle.kts`.
