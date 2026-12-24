@@ -9,6 +9,27 @@ const MAX_GAS = 5_000_000n
 const oracleAbi = parseAbi(['function getL1Fee(bytes) view returns (uint256)'])
 type Request = TransferRequest & { client: PublicClient; network: Network; from: Address; to: Address }
 
+/** The next number of the account, and what the network asks for this transaction. */
+export async function quote(client: PublicClient, from: Address, tx: { to: Address; value: bigint; data?: Hex }, mostGas: bigint) {
+  try {
+    const [nonce, { maxFeePerGas, maxPriorityFeePerGas }, estimate] = await Promise.all([
+      client.getTransactionCount({ address: from, blockTag: 'pending' }),
+      client.estimateFeesPerGas({ chain: client.chain, type: 'eip1559' }),
+      client.estimateGas({ account: from, ...tx }),
+    ])
+    const gas = estimate > 21000n ? (estimate * 12n) / 10n : estimate
+    if (gas > mostGas) throw new TransferError('rejected')
+    return { nonce, gas, maxFeePerGas, maxPriorityFeePerGas }
+  } catch (e) {
+    if (e instanceof BaseError && e.walk((x) => x instanceof InsufficientFundsError)) throw new TransferError('gas', e)
+    if (e instanceof BaseError && e.walk((x) => (x as Error).name === 'ExecutionRevertedError')) throw new TransferError('rejected', e)
+    throw e
+  }
+}
+/** Rollups also charge for publishing the data to Ethereum. That part can rise before the block, so this has a margin. */
+export const l1Fee = async (client: PublicClient, { l1FeeOracle }: Network, unsigned: Hex) =>
+  l1FeeOracle ? ((await client.readContract({ address: l1FeeOracle, abi: oracleAbi, functionName: 'getL1Fee', args: [unsigned] })) * 13n) / 10n : 0n
+
 export async function prepareTransfer({ client, network, from, to, holding, native, amount }: Request): Promise<Prepared> {
   const isNative = holding.asset === 'native'
   if (!isNative && to.toLowerCase() === holding.asset.toLowerCase()) throw new TransferError('token-contract')
@@ -19,26 +40,11 @@ export async function prepareTransfer({ client, network, from, to, holding, nati
 
   const target = isNative ? to : (holding.asset as Address)
   const data = isNative ? undefined : encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [to, value] })
-  let nonce: number, fees: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }, estimate: bigint
-  try {
-    [nonce, fees, estimate] = await Promise.all([
-      client.getTransactionCount({ address: from, blockTag: 'pending' }),
-      client.estimateFeesPerGas({ chain: client.chain, type: 'eip1559' }),
-      client.estimateGas({ account: from, to: target, value: isNative ? 1n : 0n, data }),
-    ])
-  } catch (e) {
-    if (e instanceof BaseError && e.walk((x) => x instanceof InsufficientFundsError)) throw new TransferError('gas', e)
-    if (e instanceof BaseError && e.walk((x) => (x as Error).name === 'ExecutionRevertedError')) throw new TransferError('rejected', e)
-    throw e
-  }
-  const gas = estimate > 21000n ? (estimate * 12n) / 10n : estimate
-  if (gas > MAX_GAS) throw new TransferError('rejected')
+  const { nonce, gas, ...fees } = await quote(client, from, { to: target, value: isNative ? 1n : 0n, data }, MAX_GAS)
   const build = (amount: bigint) => serializeTransaction({
     type: 'eip1559', chainId: network.chainId, nonce, to: target, value: isNative ? amount : 0n, data, gas, maxFeePerGas: fees.maxFeePerGas, maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
   })
-  // Rollups also charge for publishing the data to Ethereum. That part can rise before the block, so keep a margin.
-  const l1Fee = network.l1FeeOracle ? ((await client.readContract({ address: network.l1FeeOracle, abi: oracleAbi, functionName: 'getL1Fee', args: [build(value)] })) * 13n) / 10n : 0n
-  const maxFee = gas * fees.maxFeePerGas + l1Fee
+  const maxFee = gas * fees.maxFeePerGas + (await l1Fee(client, network, build(value)))
   if (isNative && amount === 'all') value = holding.balance - maxFee
   if (value <= 0n || (isNative ? value + maxFee : maxFee) > native.balance) throw new TransferError('gas')
 

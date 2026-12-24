@@ -1,10 +1,11 @@
 // The state of the open wallet. Everything in `data` is stored encrypted by the vault worker.
-import { type Hex, recoverMessageAddress } from 'viem'
+import { type Hex, recoverMessageAddress, recoverTypedDataAddress } from 'viem'
 import { showAmount, showCents, toCents } from './amount'
 import { forgetAccounts, KINDS, kindOf, openChain, readBalances, shortAddress } from './chain'
 import { fetchHistory, mergeHistory } from './chain/etherscan'
+import { forSigning, readTypedData } from './chain/evm/typed-data'
 import { type AssetId, type Family, type Network, networkById, NETWORKS, type Token } from './chain/networks'
-import { type Address, type HistoryItem, type HistoryPage, type HistoryProblem, type Holding, type Owner, type Prepared, Refused, TransferError } from './chain/types'
+import { type Address, type HistoryItem, type HistoryPage, type HistoryProblem, type Holding, type Owner, type PermitKind, type Prepared, type PreparedCall, Refused, TransferError } from './chain/types'
 import { type OpenPasskey, readPasskey } from './passkey'
 import { settings, t } from './settings.svelte'
 import { openVault } from './vault/client'
@@ -12,6 +13,11 @@ import type { AccountAddresses } from './vault/signers'
 
 /** A connected app. `saved` holds the keys of the connection, so it is kept like everything else here: encrypted. */
 export type SavedApp = { id: string; saved: string; name: string; url: string; account: number; expires: number }
+/** A permission that was given through Kuncira, kept to find it again and take it back. What it allows now is read from the network. */
+export type SavedPermission = { networkId: string; owner: Owner; kind: PermitKind; asset: AssetId; spender: Address; id?: string; symbol: string; decimals: number | null; app: string; time: number
+  /** For one that was only signed: until when somebody can still hand it in, in seconds. */
+  usable?: number
+}
 export type WalletData = { version: 1; accounts: { name: string }[]; current: number; tokens: { networkId: string; token: Token }[]; sent: Record<string, HistoryItem[]>; rpc: Record<string, string>; etherscanKey: string; testnets: boolean; hidden: string[]
   /** Transfers seen on networks whose servers forget them, by address. */
   seen: Record<string, HistoryItem[]>
@@ -23,10 +29,11 @@ export type WalletData = { version: 1; accounts: { name: string }[]; current: nu
   cloud: 'cloud' | 'pending' | null
   /** The connected apps. */
   apps: SavedApp[]
+  permissions: SavedPermission[]
 }
 type Reading = { items: Holding[]; time: number; failed: boolean }
 export type Status = 'starting' | 'insecure' | 'elsewhere' | 'broken' | 'empty' | 'locked' | 'open'
-const fresh = (): WalletData => ({ version: 1, accounts: [{ name: t('mainAccount') }], current: 0, tokens: [], sent: {}, rpc: {}, etherscanKey: '', testnets: false, hidden: [], seen: {}, next: {}, paper: true, cloud: null, apps: [] })
+const fresh = (): WalletData => ({ version: 1, accounts: [{ name: t('mainAccount') }], current: 0, tokens: [], sent: {}, rpc: {}, etherscanKey: '', testnets: false, hidden: [], seen: {}, next: {}, paper: true, cloud: null, apps: [], permissions: [] })
 
 class App {
   status = $state<Status>('starting')
@@ -287,7 +294,10 @@ class App {
   }
   /** Transfers from this account that the network has not settled. */
   waitingOn = (network: Network) => this.sent.filter((i) => i.networkId === network.id && i.status === 'pending').map((i) => i.hash)
-  hasSentTo = (address: Address) => this.history.some((i) => i.direction === 'out' && i.status !== 'failed' && (i.other === address || !!kindOf(networkById(i.networkId)!).same?.(i.other, address)))
+  hasSentTo = (address: Address) => this.history.some((i) => i.direction === 'out' && !i.act && i.status !== 'failed' && (i.other === address || !!kindOf(networkById(i.networkId)!).same?.(i.other, address)))
+
+  /** True when this account has used the contract, or given it permission, before. */
+  hasUsed = (network: Network, address: Address) => this.sent.some((i) => i.act && i.networkId === network.id && i.status === 'success' && i.other === address)
 
   /** Reads the balances of the open account on one network now, also of a token that is not in the wallet. */
   balances = async (network: Network, extra?: Token) => readBalances(await this.chain(network), network, this.ownerOn(network), [...this.customTokens(network), ...(extra ? [extra] : [])], this.chain)
@@ -299,18 +309,35 @@ class App {
     return signature
   }
 
-  /** Signs, records and broadcasts. The record is saved first, so a lost connection never hides a transfer. */
+  /** Signs structured data for an app, and makes sure that the right account did. */
+  async signTypedData(account: number, text: string): Promise<Hex> {
+    const signature = await this.#vault.signTypedData(account, text)
+    if ((await recoverTypedDataAddress({ ...forSigning(readTypedData(text)), signature })) !== this.addresses[account]?.evm) throw new Error('Signed by the wrong account')
+    return signature
+  }
+
   async send(network: Network, holding: Holding, prepared: Prepared): Promise<string> {
     const [from, index] = [this.ownerOn(network), this.data.current]
     if (prepared.stale && Date.now() > prepared.stale - 30_000) throw new TransferError('expired')
     const chain = await this.chain(network)
     const { unsigned, expires, transfer: { to, amount, memo } } = (await chain.renew?.(prepared)) ?? prepared
     const signed = await this.#vault.sign(network.family, index, unsigned)
+    return this.#pass(network, from, unsigned, signed, { direction: this.#isMine(network, from, to) ? 'self' : 'out', other: to, asset: holding.asset, symbol: holding.symbol, decimals: holding.decimals, amount: amount.toString(), expires, ...(memo ? { memo } : {}) })
+  }
+  /** Sends a call of a contract that the user has checked. `what` is how the history tells it. */
+  async sendCall(network: Network, { unsigned, stale }: PreparedCall, what: Pick<HistoryItem, 'other' | 'asset' | 'symbol' | 'decimals' | 'amount'> & { act: NonNullable<HistoryItem['act']> }): Promise<string> {
+    if (Date.now() > stale) throw new TransferError('expired')
+    const from = this.ownerOn(network)
+    const signed = await this.#vault.signCall(this.data.current, unsigned as Hex)
+    return this.#pass(network, from, unsigned, signed, { direction: 'out', ...what })
+  }
+  /** Checks what was signed, records it and broadcasts it. The record is saved first, so a lost connection never hides a transaction. */
+  async #pass(network: Network, from: Owner, unsigned: string, signed: string, what: Omit<HistoryItem, 'hash' | 'networkId' | 'time' | 'status'>): Promise<string> {
     const hash = await kindOf(network).verify(unsigned, signed, from)
-    const item: HistoryItem = { hash, networkId: network.id, direction: this.#isMine(network, from, to) ? 'self' : 'out', other: to, asset: holding.asset, symbol: holding.symbol, decimals: holding.decimals, amount: amount.toString(), time: Date.now(), status: 'pending', expires, ...(memo ? { memo } : {}) }
+    const item: HistoryItem = { hash, networkId: network.id, time: Date.now(), status: 'pending', ...what }
     this.data.sent[from] = [item, ...(this.data.sent[from] ?? [])].slice(0, 500)
     await this.save()
-    try { await chain.broadcast(signed) } catch (e) {
+    try { await (await this.chain(network)).broadcast(signed) } catch (e) {
       if (e instanceof Refused) {
         this.data.sent[from] = (this.data.sent[from] ?? []).filter((i) => i.hash !== hash)
         await this.save()
@@ -319,6 +346,17 @@ class App {
     }
     this.#watch()
     return hash
+  }
+  async keepPermissions(list: SavedPermission[]) {
+    const id = (p: SavedPermission) => [p.networkId, p.owner, p.kind, p.asset, p.spender, p.id].join(' ')
+    const all = new Map([...this.data.permissions, ...list].map((p) => [id(p), p]))
+    this.data.permissions = [...all.values()].slice(-300)
+    await this.save()
+  }
+  async forgetPermissions(list: SavedPermission[]) {
+    if (!list.length) return
+    this.data.permissions = this.data.permissions.filter((p) => !list.includes(p))
+    await this.save()
   }
   #isMine = (network: Network, owner: Owner, to: Address) => to === owner || !!kindOf(network).owns?.(owner, to, (this.data.next[owner] ?? 0) + 20)
   #watch() {

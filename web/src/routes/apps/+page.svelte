@@ -20,6 +20,7 @@
       {/each}
     </ul>
   {:else}<div class="stack tight"><h2>{t('appsNone')}</h2><p class="muted">{t('appsNoneText')}</p></div>{/if}
+  <a class="item permissions" href="#/apps/permissions"><span class="grow"><b>{t('permissions')}</b></span><Icon name="next" size={20} /></a>
   <a class="btn end" href="#/apps/connect"><Icon name="link" size={20} width={2} />{t('connectApp')}</a>
 </main>
 

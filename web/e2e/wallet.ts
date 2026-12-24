@@ -20,7 +20,7 @@ const DOGE = new Set(data.networks.filter((n) => n.family.startsWith('dogecoin')
 const SOLANA = new Set(data.networks.filter((n) => n.family === 'solana').map((n) => n.id))
 const TON = new Set(data.networks.filter((n) => n.family.startsWith('ton')).map((n) => n.id))
 const TRON = new Set(data.networks.filter((n) => n.family === 'tron').map((n) => n.id))
-export type Traffic = { down: Set<string>; hosts: Set<string>; asked: { id: string; body: string }[]; tron: TronNode; solana: SolanaNode; bitcoin: BitcoinNode; litecoin: BitcoinNode; dogecoin: DogecoinNode; xrp: XrpLedger; sui: SuiNode; ton: TonNode; problems: string[]; hideReceipts?: boolean; gas?: bigint; etherscan?: (query: URLSearchParams) => unknown }
+export type Traffic = { down: Set<string>; hosts: Set<string>; asked: { id: string; body: string }[]; tron: TronNode; solana: SolanaNode; bitcoin: BitcoinNode; litecoin: BitcoinNode; dogecoin: DogecoinNode; xrp: XrpLedger; sui: SuiNode; ton: TonNode; problems: string[]; hideReceipts?: boolean; gas?: bigint; /** Lets a server lie: it gets the host, the question and the true answer. */ lie?: (host: string, asked: string, answer: string) => string | undefined; etherscan?: (query: URLSearchParams) => unknown }
 
 /** Sends the app's requests to the local chains and records anything it should not do. */
 export const test = base.extend<{ traffic: Traffic }>({
@@ -53,7 +53,8 @@ export const test = base.extend<{ traffic: Traffic }>({
       if (traffic.hideReceipts && post.includes('eth_getTransactionReceipt')) return route.fulfill({ json: { jsonrpc: '2.0', id: JSON.parse(post).id, result: null }, headers })
       if (traffic.gas && post.includes('eth_estimateGas')) return route.fulfill({ json: { jsonrpc: '2.0', id: JSON.parse(post).id, result: `0x${traffic.gas.toString(16)}` }, headers })
       const res = await fetch(`http://127.0.0.1:${portOf(id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: post })
-      return route.fulfill({ status: 200, body: await res.text(), contentType: 'application/json', headers })
+      const honest = await res.text()
+      return route.fulfill({ status: 200, body: traffic.lie?.(url.host, post, honest) ?? honest, contentType: 'application/json', headers })
     })
     context.on('page', (page) => {
       page.on('pageerror', (e) => traffic.problems.push(`error: ${e.message}`))
