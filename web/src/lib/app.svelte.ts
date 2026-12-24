@@ -4,6 +4,7 @@ import { forgetAccounts, KINDS, kindOf, openChain, readBalances, shortAddress } 
 import { fetchHistory, mergeHistory } from './chain/etherscan'
 import { type AssetId, type Family, type Network, networkById, NETWORKS, type Token } from './chain/networks'
 import { type Address, type HistoryItem, type HistoryPage, type HistoryProblem, type Holding, type Owner, type Prepared, Refused, TransferError } from './chain/types'
+import { type OpenPasskey, readPasskey } from './passkey'
 import { settings, t } from './settings.svelte'
 import { openVault } from './vault/client'
 import type { AccountAddresses } from './vault/signers'
@@ -13,13 +14,19 @@ export type WalletData = { version: 1; accounts: { name: string }[]; current: nu
   seen: Record<string, HistoryItem[]>
   /** The number of the first unused address, for accounts whose address changes. */
   next: Record<string, number>
+  /** The user has written the seed phrase down and was tested on it. Always so for wallets with a password. */
+  paper: boolean
+  /** Where the passkey was the last time that it was used, for wallets that are made from one. */
+  cloud: 'cloud' | 'pending' | null
 }
 type Reading = { items: Holding[]; time: number; failed: boolean }
 export type Status = 'starting' | 'insecure' | 'elsewhere' | 'broken' | 'empty' | 'locked' | 'open'
-const fresh = (): WalletData => ({ version: 1, accounts: [{ name: t('mainAccount') }], current: 0, tokens: [], sent: {}, rpc: {}, etherscanKey: '', testnets: false, hidden: [], seen: {}, next: {} })
+const fresh = (): WalletData => ({ version: 1, accounts: [{ name: t('mainAccount') }], current: 0, tokens: [], sent: {}, rpc: {}, etherscanKey: '', testnets: false, hidden: [], seen: {}, next: {}, paper: true, cloud: null })
 
 class App {
   status = $state<Status>('starting')
+  /** The passkey that opens this wallet. Null means a password. */
+  passkey = $state<string | null>(null)
   data = $state<WalletData>(fresh())
   addresses = $state.raw<AccountAddresses[]>([])
   readings = $state.raw<Record<string, Reading>>({})
@@ -84,6 +91,7 @@ class App {
     this.#vault = openVault(() => this.#closed())
     try {
       await this.#vault.setIdle(settings.idleMinutes)
+      this.passkey = await this.#vault.passkeyId()
       this.status = (await this.#vault.exists()) ? 'locked' : 'empty'
     } catch { this.status = 'broken'; return }
     setInterval(() => { if (!document.hidden && this.online && !this.loading) void this.refresh() }, 60_000)
@@ -104,6 +112,32 @@ class App {
     void navigator.storage?.persist?.()
     await this.#opened(fresh())
   }
+  /** For a new wallet and for a restored one: both are made from what the passkey gave just now. */
+  async createFromPasskey(passkey: OpenPasskey) {
+    const data: WalletData = { ...fresh(), paper: false, cloud: passkey.backup }
+    try { await this.#vault.createFromPasskey(passkey.id, { secret: passkey.secret, handle: passkey.handle }, data) } finally { passkey.secret.fill(0) }
+    this.passkey = passkey.id
+    void navigator.storage?.persist?.()
+    await this.#opened(data)
+  }
+  /** False when the user said no. */
+  async unlockWithPasskey() {
+    const passkey = await readPasskey({ id: this.passkey! })
+    if (!passkey) return false
+    let data: WalletData
+    try { data = (await this.#vault.unlockWithPasskey(passkey.secret)) as WalletData } finally { passkey.secret.fill(0) }
+    const moved = data.cloud !== passkey.backup
+    await this.#opened({ ...data, cloud: passkey.backup })
+    if (moved) await this.save()
+    return true
+  }
+  /** Null when the user said no. */
+  async revealWithPasskey() {
+    const passkey = await readPasskey({ id: this.passkey! })
+    if (!passkey) return null
+    try { return await this.#vault.revealWithPasskey(passkey.secret) } finally { passkey.secret.fill(0) }
+  }
+  async wroteDown() { this.data.paper = true; await this.save() }
   async unlock(password: string) { await this.#opened((await this.#vault.unlock(password)) as WalletData) }
   reveal = (password: string) => this.#vault.reveal(password)
   changePassword = (current: string, next: string) => this.#vault.changePassword(current, next)

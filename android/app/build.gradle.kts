@@ -105,7 +105,8 @@ android {
         abortOnError = true
         checkDependencies = false
         // Versions are raised on purpose, and the shared sentences include some that only the web app uses.
-        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "UnusedResources", "Typos")
+        // CredentialDependency asks for the closed Google library, see the dependency on credentials.
+        disable += setOf("CredentialDependency", "GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "UnusedResources", "Typos")
     }
 }
 kotlin {

@@ -126,7 +126,7 @@ fun SeedPage(model: WalletModel, gates: Gates, onBack: () -> Unit) {
     }
     val shown = words
     Page(say(R.string.seed_phrase), onBack, { if (shown != null) Action(say(R.string.reveal_hide), { words = null }, Modifier.fillMaxWidth()) else Action(say(R.string.show_seed), ::show, Modifier.fillMaxWidth(), icon = Icon.FINGER) }) {
-        if (shown != null) { SeedGrid(shown); Say(say(R.string.reveal_timer), style = Type.small, color = colors.textMuted) }
+        if (shown != null) { SeedGrid(shown); Say(say(R.string.reveal_timer, "n" to 1), style = Type.small, color = colors.textMuted) }
         Note(say(R.string.seed_warn_android), bad = true)
         error?.let { Note(it, bad = true) }
     }

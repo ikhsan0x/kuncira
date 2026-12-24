@@ -2,6 +2,7 @@
 import { type IDBPDatabase, openDB } from 'idb'
 import type { Family } from '../chain/networks'
 import type { WordCount } from './entropy'
+import type { PasskeySecret } from './passkey-keys'
 import type { VaultRecord } from './seal'
 import { Vault, type VaultStore } from './vault'
 
@@ -17,10 +18,14 @@ const vault = new Vault(store, () => self.postMessage({ event: 'locked' }))
 
 const api = {
   exists: () => vault.exists(),
+  passkeyId: () => vault.passkeyId(),
   newPhrase: (words: WordCount) => vault.newPhrase(words),
   create: (phrase: string, password: string, state: unknown) => vault.create(phrase, password, state),
   unlock: (password: string) => vault.unlock(password),
   reveal: (password: string) => vault.reveal(password),
+  createFromPasskey: (id: string, passkey: PasskeySecret, state: unknown) => vault.createFromPasskey(id, passkey, state),
+  unlockWithPasskey: (secret: Uint8Array<ArrayBuffer>) => vault.unlockWithPasskey(secret),
+  revealWithPasskey: (secret: Uint8Array<ArrayBuffer>) => vault.revealWithPasskey(secret),
   changePassword: (current: string, next: string) => vault.changePassword(current, next),
   saveState: (state: unknown) => vault.saveState(state),
   addresses: (count: number) => vault.addresses(count),

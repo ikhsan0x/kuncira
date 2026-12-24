@@ -10,7 +10,7 @@ This document says what Kuncira protects, what it cannot protect, and the rules 
 
 ## Creating a wallet
 
-The whole wallet is only as strong as the random number behind the seed phrase. A weak generator loses funds silently, sometimes years later, so these rules have no exceptions.
+The whole wallet is only as strong as the random number behind the seed phrase. A weak generator loses funds silently, sometimes years later, so these rules have no exceptions. A wallet from a passkey gets its secret in another way, which has [its own rules](#a-wallet-from-a-passkey).
 
 - Entropy **must** come from the system's cryptographic generator and nothing else: `crypto.getRandomValues` on the web, and `SecureRandom()` with no arguments on Android.
 - The default is 128 bits (12 words). Users can choose 256 bits (24 words). Less than 128 bits **must not** be possible.
@@ -21,6 +21,29 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 - Publicly known phrases, such as those in `shared/test-vectors`, **must** be refused on import in release builds, because bots empty those addresses within seconds.
 - Mnemonic encoding follows BIP-39 and is tested against the official vectors.
 
+## A wallet from a passkey
+
+People can also create a wallet with their fingerprint. The app then asks the password manager of the device, such as Google Password Manager or iCloud Keychain, for a new passkey. The password manager syncs it to the user's other devices in encrypted form, so it is a backup in the cloud, without a server of ours.
+
+A passkey can answer a question with a secret of 32 bytes that is always the same (the PRF extension of WebAuthn). The wallet is made from two values:
+
+- the **secret**, which comes from a random key inside the passkey. The password manager makes that key, not Kuncira;
+- the **handle**, 64 bytes from the system's cryptographic generator on this device, kept inside the passkey as its user ID.
+
+HKDF-SHA256 (RFC 5869), with the secret as key material and the handle as salt, gives 16 bytes under the name `kuncira/1/phrase`. They become 12 words as in BIP-39, so the wallet can be written down and works in other apps. On the web it also gives the key `kuncira/1/vault` for the stored settings.
+
+This is the one exception to the rules above: the generator behind the secret is the password manager's. The handle makes sure that the app's own randomness is part of every wallet, but it **must not** be counted on alone, because password managers do not treat it as a secret.
+
+- The secret **must** be exactly 32 bytes and not all the same. Without it no wallet is made, and there is no fallback.
+- The answer **must** belong to the app's own address, and say that the user was checked by fingerprint, face or screen lock.
+- The passkey **must** be one that can be backed up. One that stays on a single device is refused. While it is not in the cloud yet, the app says so.
+- A new passkey **must** be read once more before the wallet is made, and give the same secret. Otherwise nobody would notice until the day of the restore.
+- Question, names and lengths **must never** change. Another value would open another, empty wallet. `shared/test-vectors/passkey.json` keeps both apps on the same ones.
+- The secret, the handle and the words are never sent anywhere by the app.
+- Passkeys belong to one address, `app.kuncira.kevincode.space`, for good. Whoever controls that address can ask users for their passkeys, so the domain **must never** lapse, and the address serves nothing but the released web app.
+
+The 12 words can be written down later. A reminder stays on the first screen until the user has done so and was tested on them.
+
 ## Keeping the seed phrase
 
 | | Web app | Android |
@@ -29,10 +52,12 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 | Unlock | Password, at least 12 characters and not an obvious one | Fingerprint or screen lock, required for every use of the key |
 | Auto-lock | 5 minutes | 1 minute |
 | Extra | Decrypted only inside a Web Worker | Screenshots blocked on seed screens, backups disabled, StrongBox when available |
+| With a passkey | Nothing that could open the wallet is stored. The passkey gives the secret again at every unlock | Only creates or restores the wallet. After that, everything in this column applies |
 | Between uses | The seed phrase stays in the worker until the wallet locks | The seed phrase is not kept in memory. Opening, sending and showing it each decrypt it again |
 
 - A new random salt and a new random nonce **must** be used for every encryption.
-- The receive address stays hidden until the user has verified the written seed phrase. Phones break, and Safari can delete site data.
+- The receive address stays hidden until the user has verified the written seed phrase, or until a new passkey has proven that it restores the wallet. Phones break, and Safari can delete site data.
+- WebAuthn does not work inside a Web Worker, so the secret of a passkey passes through the page on its way to the vault, like a typed password. The page erases its copy at once.
 - Decrypted secrets are kept for the shortest time possible and overwritten where the platform allows it. JavaScript strings cannot be reliably erased, so a running, unlocked web app has to be treated as exposed to anything that can read its memory.
 
 - On the web, accounts, tokens, history and API keys are encrypted together with the seed phrase. Only the language, the theme and the auto-lock time are stored in the open. On Android they have their own Keystore key that does not ask for the user, because they hold no secret that can move coins.
@@ -76,6 +101,8 @@ The whole wallet is only as strong as the random number behind the seed phrase. 
 |---|---|---|
 | Stolen phone or laptop | Encrypted seed, auto-lock | A weak web password can be guessed offline. Argon2id slows this down but does not stop it |
 | The official website is hacked and serves altered code | No third-party scripts, a strict content security policy with Trusted Types, self-hosted builds with published checksums | A hacked host can still serve malicious code to visitors. Self-hosting or the Android app avoids this |
+| Somebody takes over the user's Google or Apple account | Those accounts give passkeys to a new device only after its owner's screen lock or PIN was entered as well. The app says this before it makes the wallet | Whoever has the account and knows the screen lock or PIN can take the coins. Wallets that were made with 12 words are not affected |
+| The passkey is deleted, or the account is closed | The reminder to write down the 12 words, and the warning when the wallet is erased | Without the passkey and without the words, the coins are lost |
 | A compromised dependency | Few dependencies, exact versions, lockfiles with checksums, install scripts disabled | A malicious release adopted before anyone notices. We use recent versions, so updates need a careful look |
 | A fake app or website | One official source, listed in the README | People can still be tricked. Kuncira never asks for a seed phrase outside the import screen |
 | A malicious or broken RPC server | Fallback servers, a check that the server is on the right network (the chain ID, or the first block on TRON, Solana, Bitcoin, Litecoin, Dogecoin, Sui and TON, or the network's number on the XRP Ledger), an answer with an error status is never read as an empty account, and signing that never depends on server data being honest about the recipient or amount. A warning when the fee is high compared to the amount | A server can lie about balances and fees, and it sees the user's address and IP address. For Bitcoin and Litecoin it can also invent payments, so that the wallet moves on to addresses that other wallets do not look at |

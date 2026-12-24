@@ -3,10 +3,11 @@ import { mnemonicToEntropy, entropyToMnemonic, mnemonicToSeedSync } from '@scure
 import { wordlist } from '@scure/bip39/wordlists/english.js'
 import type { Family } from '../chain/networks'
 import { newMnemonic, type WordCount } from './entropy'
+import { passkeyEntropy, PasskeyError, type PasskeySecret, passkeyVaultKey } from './passkey-keys'
 import { checkPhrase } from './phrase'
 import { judgePassword } from './password'
 import { type AccountAddresses, FAMILIES, SIGNERS } from './signers'
-import { deriveKey, newKdf, open, seal, type VaultRecord, WrongPassword } from './seal'
+import { deriveKey, fromBase64, newKdf, open, type PasskeyRecord, type PasswordRecord, seal, sealingKey, toBase64, type VaultRecord, WrongPassword } from './seal'
 
 export interface VaultStore {
   read(): Promise<VaultRecord | undefined>
@@ -38,6 +39,8 @@ export class Vault {
   }
 
   async exists() { return (await this.store.read()) !== undefined }
+  /** The name of the passkey that opens this wallet. Null means a password. */
+  async passkeyId() { const record = await this.store.read(); return record?.version === 2 ? record.passkey.id : null }
   newPhrase(words: WordCount) { return newMnemonic(words) }
 
   /** Saves a verified or imported phrase. It refuses to replace a wallet that already exists. */
@@ -49,13 +52,40 @@ export class Vault {
     const kdf = newKdf()
     const key = await deriveKey(password, kdf)
     const entropy = Uint8Array.from(mnemonicToEntropy(checked.phrase, wordlist))
-    const record: VaultRecord = { version: 1, kdf, secret: await seal(key, 'secret', entropy), state: await seal(key, 'state', encode(state)) }
+    const record: PasswordRecord = { version: 1, kdf, secret: await seal(key, 'secret', entropy), state: await seal(key, 'state', encode(state)) }
     await this.store.write(record)
     this.#open(key, entropy)
   }
 
+  /** Saves a wallet that is made from a passkey, new or restored. The passkey has to be read back before, see passkey.ts. */
+  async createFromPasskey(id: string, passkey: PasskeySecret, state: unknown) {
+    const entropy = passkeyEntropy(passkey)
+    if (await this.exists()) throw new Error('A wallet already exists')
+    const key = await sealingKey(passkeyVaultKey(passkey))
+    await this.store.write({ version: 2, passkey: { id, handle: toBase64(passkey.handle) }, state: await seal(key, 'passkey-state', encode(state)) })
+    passkey.secret.fill(0)
+    this.#open(key, entropy)
+  }
+
+  async unlockWithPasskey(secret: Uint8Array<ArrayBuffer>): Promise<unknown> {
+    const { key, passkey, record } = await this.#passkey(secret)
+    const state: unknown = JSON.parse(new TextDecoder().decode(await open(key, 'passkey-state', record.state)))
+    this.#open(key, passkeyEntropy(passkey))
+    secret.fill(0)
+    return state
+  }
+
+  /** Asks for the passkey again before showing the phrase. */
+  async revealWithPasskey(secret: Uint8Array<ArrayBuffer>): Promise<string> {
+    this.#require()
+    const { passkey } = await this.#passkey(secret)
+    const entropy = passkeyEntropy(passkey)
+    secret.fill(0)
+    try { return entropyToMnemonic(entropy, wordlist) } finally { entropy.fill(0) }
+  }
+
   async unlock(password: string): Promise<unknown> {
-    const record = await this.#record()
+    const record = await this.#passwordRecord()
     const key = await deriveKey(password, record.kdf)
     const entropy = await open(key, 'secret', record.secret)
     const state: unknown = JSON.parse(new TextDecoder().decode(await open(key, 'state', record.state)))
@@ -66,7 +96,7 @@ export class Vault {
   /** Asks for the password again before showing the phrase. */
   async reveal(password: string): Promise<string> {
     this.#require()
-    const record = await this.#record()
+    const record = await this.#passwordRecord()
     const entropy = await open(await deriveKey(password, record.kdf), 'secret', record.secret)
     try { return entropyToMnemonic(entropy, wordlist) } finally { entropy.fill(0) }
   }
@@ -75,7 +105,7 @@ export class Vault {
     this.#require()
     requirePassword(next)
     await this.#exclusive(async () => {
-      const record = await this.#record()
+      const record = await this.#passwordRecord()
       const old = await deriveKey(current, record.kdf)
       const [secret, state] = [await open(old, 'secret', record.secret), await open(old, 'state', record.state)]
       const kdf = newKdf()
@@ -90,7 +120,7 @@ export class Vault {
     const plain = encode(state)
     await this.#exclusive(async () => {
       const record = await this.#record()
-      await this.store.write({ ...record, state: await seal(key, 'state', plain) })
+      await this.store.write({ ...record, state: await seal(key, record.version === 2 ? 'passkey-state' : 'state', plain) })
     })
   }
 
@@ -145,10 +175,24 @@ export class Vault {
     if (!this.#key || !this.#seed) throw new VaultLocked('The wallet is locked')
     return { key: this.#key, seed: this.#seed }
   }
+  async #passwordRecord(): Promise<PasswordRecord> {
+    const record = await this.#record()
+    if (record.version !== 1) throw new Error('This wallet has no password')
+    return record
+  }
+  /** Proves with the stored data that this is the passkey of the wallet, and not another one of the same person. */
+  async #passkey(secret: Uint8Array<ArrayBuffer>): Promise<{ key: CryptoKey; passkey: PasskeySecret; record: PasskeyRecord }> {
+    const record = await this.#record()
+    if (record.version !== 2) throw new Error('This wallet has a password')
+    const passkey = { secret, handle: fromBase64(record.passkey.handle) }
+    const key = await sealingKey(passkeyVaultKey(passkey))
+    try { await open(key, 'passkey-state', record.state) } catch { throw new PasskeyError('changed') }
+    return { key, passkey, record }
+  }
   async #record() {
     const record = await this.store.read()
     if (!record) throw new Error('No wallet')
-    if (record.version !== 1) throw new Error('This wallet was made by a newer version')
+    if (record.version !== 1 && record.version !== 2) throw new Error('This wallet was made by a newer version')
     return record
   }
   #exclusive<T>(work: () => Promise<T>): Promise<T> {

@@ -49,6 +49,9 @@
     <Note bad>{t('rpcFailed', { networks: list(app.failing.map((n) => n.name)) })}
       <div class="row"><button type="button" class="link" onclick={() => app.refresh()}>{t('retry')}</button><a class="link" href="#/settings/rpc">{t('changeServer')}</a></div></Note>
   {/if}
+  {#if !app.data.paper}
+    <Note icon="lock" bad={app.data.cloud !== 'cloud'}>{t(app.data.cloud === 'cloud' ? 'paperMissing' : 'paperWaiting')}<div class="row"><a class="link" href="#/settings/seed">{t('paperGo')}</a></div></Note>
+  {/if}
   {#if empty}
     <div class="stack nothing"><h2>{t('emptyTitle')}</h2><p class="muted">{t('emptyText')}</p>
       <a class="btn" href="#/receive"><Icon name="recv" size={20} width={2} />{t('emptyGo')}</a>{#if app.tokenNetworks.length}<a class="btn line" href="#/add-token"><Icon name="plus" size={20} width={2} />{t('addToken')}</a>{/if}</div>

@@ -14,7 +14,10 @@
   <section><h3>{t('security')}</h3><ul class="card list">
     <li><a class="set" href="#/settings/seed"><span class="grow">{t('showSeed')}</span><Icon name="next" size={18} /></a></li>
     <li><label class="set"><span class="grow">{t('autoLock')}</span><select value={settings.idleMinutes} onchange={(e) => app.setIdle(Number(e.currentTarget.value))}>{#each [1, 5, 15] as n (n)}<option value={n}>{t('minutes', { n })}</option>{/each}</select></label></li>
-    <li><a class="set" href="#/settings/password"><span class="grow">{t('changePass')}</span><Icon name="next" size={18} /></a></li>
+    {#if app.passkey}
+      <li class="set"><span class="grow">{t('cloudBackup')}</span><span class={['muted', { red: app.data.cloud !== 'cloud' }]}>{t(app.data.cloud === 'cloud' ? 'cloudYes' : 'cloudWait')}</span></li>
+      <li><a class="set" href="#/settings/seed"><span class="grow">{t('paperBackup')}</span><span class={['muted', { red: !app.data.paper }]}>{t(app.data.paper ? 'paperYes' : 'paperNo')}</span><Icon name="next" size={18} /></a></li>
+    {:else}<li><a class="set" href="#/settings/password"><span class="grow">{t('changePass')}</span><Icon name="next" size={18} /></a></li>{/if}
   </ul></section>
   <section><h3>{t('data')}</h3><ul class="card list">
     <li><a class="set" href="#/settings/networks"><span class="grow">{t('networks')}</span><span class="muted">{t('networksOn', { n: app.networks.length, total: app.available.length })}</span><Icon name="next" size={18} /></a></li>

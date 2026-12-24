@@ -26,7 +26,7 @@ export type Traffic = { down: Set<string>; hosts: Set<string>; asked: { id: stri
 export const test = base.extend<{ traffic: Traffic }>({
   traffic: [async ({ context }, use) => {
     const traffic: Traffic = { down: new Set(), hosts: new Set(), asked: [], tron: new TronNode(), solana: new SolanaNode(), bitcoin: new BitcoinNode(), litecoin: new BitcoinNode('litecoin'), dogecoin: new DogecoinNode(), xrp: new XrpLedger(), sui: new SuiNode(), ton: new TonNode(), problems: [] }
-    await context.route((url) => url.host !== '127.0.0.1:8420' && url.protocol.startsWith('http'), async (route) => {
+    await context.route((url) => !['127.0.0.1:8420', 'localhost:8420'].includes(url.host) && url.protocol.startsWith('http'), async (route) => {
       const url = new URL(route.request().url())
       traffic.hosts.add(url.host)
       const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }

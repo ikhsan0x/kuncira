@@ -47,13 +47,21 @@ The file `_headers` lists the recommended HTTP headers. Some hosts read it autom
 
 Whoever controls the host can change the files. Only use a host and an account that you trust with your coins.
 
+## Wallets with a fingerprint
+
+A wallet can also be made from a passkey, which the browser keeps in your password manager. Passkeys belong to the address of the app:
+
+- Your own copy has its own passkeys. One from the official address does not work there, and the other way round. Between addresses, use the 12 words.
+- Browsers make no passkeys for bare IP addresses. On `http://127.0.0.1:8420` you only see the way with 12 words.
+- If you give up the domain, its passkeys are of no use to you any more, and the next owner could ask you for them. Write down the 12 words before that.
+
 ## Update
 
 Check the new download, replace the files, and open Kuncira. It shows a notice when the new version is ready, and keeps running the old one until you agree. Your wallet stays in place.
 
 ## Back up
 
-The files are not the wallet. Only the seed phrase restores your coins, so keep it on paper. Browsers can delete stored data, and Safari does so more readily than others.
+The files are not the wallet. Only the seed phrase restores your coins, or the passkey if you made the wallet from one, so keep the words on paper. Browsers can delete stored data, and Safari does so more readily than others.
 
 ## Browsers
 

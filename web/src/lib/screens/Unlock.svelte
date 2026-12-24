@@ -5,6 +5,8 @@
   import Logo from '../ui/Logo.svelte'
   import Note from '../ui/Note.svelte'
   import PasswordField from '../ui/PasswordField.svelte'
+  import { passkeyMessage } from '../passkey-message'
+  import Icon from '../ui/Icon.svelte'
   import EraseForm from './EraseForm.svelte'
   let password = $state('')
   let wrong = $state('')
@@ -20,14 +22,28 @@
     busy = false
     if (app.status === 'open') password = ''
   }
+  async function touch() {
+    if (busy) return
+    busy = true
+    wrong = ''
+    try { if (!(await app.unlockWithPasskey())) wrong = t('pkNothing') } catch (e) { wrong = passkeyMessage(e) }
+    busy = false
+  }
 </script>
 
 <svelte:head><title>Kuncira</title></svelte:head>
 {#if forgot}
-  <div class="view"><Bar title={t('forgotTitle')} onback={() => (forgot = false)} /><main class="page"><Note bad>{t('forgotText')}</Note><EraseForm /></main></div>
+  <div class="view"><Bar title={t(app.passkey ? 'pkLost' : 'forgotTitle')} onback={() => (forgot = false)} /><main class="page"><Note bad>{t(app.passkey ? 'pkLostText' : 'forgotText')}</Note><EraseForm /></main></div>
 {:else}
   <main class="gate">
     <div class="art"><Logo height={48} band /><div class="center"><h1>{t('lockedTitle')}</h1><p class="muted">{t('lockedText', { n: settings.idleMinutes })}</p></div></div>
+    {#if app.passkey}
+      <div class="panel"><div class="inner stack">
+        {#if wrong}<Note bad>{wrong}</Note>{/if}
+        <button type="button" class="btn" disabled={busy} onclick={touch}><Icon name="finger" size={22} />{busy ? t('working') : t('pkUnlock')}</button>
+        <button type="button" class="btn plain" onclick={() => (forgot = true)}>{t('pkLost')}</button>
+      </div></div>
+    {:else}
     <form class="panel" onsubmit={unlock}>
       <div class="inner stack">
         <div><PasswordField label={t('password')} bind:value={password} bad={!!wrong} focus />{#if wrong}<p class="hint bad" role="alert">{wrong}</p>{/if}</div>
@@ -35,6 +51,7 @@
         <button type="button" class="btn plain" onclick={() => (forgot = true)}>{t('forgot')}</button>
       </div>
     </form>
+    {/if}
   </main>
 {/if}
 

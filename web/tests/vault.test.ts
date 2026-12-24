@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { newMnemonic } from '../src/lib/vault/entropy'
-import type { VaultRecord } from '../src/lib/vault/seal'
+import { PasskeyError } from '../src/lib/vault/passkey-keys'
+import { secureRandom } from '../src/lib/vault/entropy'
+import type { PasskeyRecord, PasswordRecord, VaultRecord } from '../src/lib/vault/seal'
 import { Vault, VaultLocked, type VaultStore, WrongPassword } from '../src/lib/vault/vault'
 import txs from '../../shared/test-vectors/transactions.json'
 import tronVectors from '../../shared/test-vectors/tron.json'
@@ -18,6 +20,7 @@ class Memory implements VaultStore {
   async read() { return structuredClone(this.record) }
   async write(r: VaultRecord) { this.record = structuredClone(r) }
   async clear() { this.record = undefined }
+  get sealed() { return this.record as PasswordRecord }
 }
 let store: Memory
 beforeEach(() => { store = new Memory(); published.allow = false })
@@ -44,17 +47,17 @@ describe('vault', { timeout: 30_000 }, () => {
     await vault.create(phrase, PASSWORD, { note: 'rahasia-state' })
     const raw = JSON.stringify(store.record)
     for (const word of [...phrase.split(' ').filter((w) => w.length > 5), 'rahasia-state', PASSWORD, vault.addresses(1)[0]!]) expect(raw).not.toContain(word)
-    expect(store.record!.kdf).toMatchObject({ name: 'argon2id', memory: 65536, iterations: 3 })
+    expect(store.sealed.kdf).toMatchObject({ name: 'argon2id', memory: 65536, iterations: 3 })
   })
   it('uses a fresh nonce for every write and a fresh salt for every password', async () => {
     const vault = new Vault(store)
     await vault.create(newMnemonic(12), PASSWORD, 0)
-    const nonces = new Set([store.record!.secret.nonce, store.record!.state.nonce])
+    const nonces = new Set([store.sealed.secret.nonce, store.record!.state.nonce])
     for (let i = 1; i <= 20; i++) { await vault.saveState(i); nonces.add(store.record!.state.nonce) }
     expect(nonces.size).toBe(22)
-    const salt = store.record!.kdf.salt
+    const salt = store.sealed.kdf.salt
     await vault.changePassword(PASSWORD, 'password baru yang panjang')
-    expect(store.record!.kdf.salt).not.toBe(salt)
+    expect(store.sealed.kdf.salt).not.toBe(salt)
     vault.lock()
     await expect(vault.unlock(PASSWORD)).rejects.toThrow(WrongPassword)
     expect(await vault.unlock('password baru yang panjang')).toBe(20)
@@ -70,7 +73,7 @@ describe('vault', { timeout: 30_000 }, () => {
     const vault = new Vault(store)
     await vault.create(newMnemonic(12), PASSWORD, {})
     vault.lock()
-    const good = structuredClone(store.record!)
+    const good = structuredClone(store.sealed)
     store.record = { ...good, secret: good.state, state: good.secret }
     await expect(vault.unlock(PASSWORD)).rejects.toThrow(WrongPassword)
   })
@@ -120,6 +123,42 @@ describe('vault', { timeout: 30_000 }, () => {
       for (const t of tronVectors.vectors) expect(await vault.sign('tron', 0, t.unsigned), t.name).toContain(t.signature.slice(2))
       await expect(vault.sign('tron', 1, tronVectors.vectors[0]!.unsigned)).rejects.toThrow('Another account')
     }
+  })
+  it('makes the same wallet from a passkey again, and keeps no secret of it', async () => {
+    const passkey = () => ({ secret: secret.slice(), handle: handle.slice() })
+    const [secret, handle] = [secureRandom(32), secureRandom(64)]
+    const vault = new Vault(store)
+    const given = passkey()
+    await vault.createFromPasskey('abc', given, { note: 'rahasia-state' })
+    expect(given.secret.every((b) => b === 0)).toBe(true)
+    expect(await vault.passkeyId()).toBe('abc')
+    const list = vault.addresses(2)
+    const phrase = await vault.revealWithPasskey(secret.slice())
+    expect(phrase.split(' ')).toHaveLength(12)
+    const record = store.record as PasskeyRecord
+    expect(Object.keys(record).sort()).toEqual(['passkey', 'state', 'version'])
+    const raw = JSON.stringify(record)
+    for (const word of [btoa(String.fromCharCode(...secret)), 'rahasia-state', phrase, list[0]!.evm]) expect(raw).not.toContain(word)
+    await vault.saveState({ note: 'baru' })
+    vault.lock()
+
+    await expect(vault.unlockWithPasskey(secureRandom(32))).rejects.toThrow(PasskeyError)
+    await expect(vault.unlock(PASSWORD)).rejects.toThrow('no password')
+    await expect(vault.revealWithPasskey(secret.slice())).rejects.toThrow(VaultLocked)
+    expect(await vault.unlockWithPasskey(secret.slice())).toEqual({ note: 'baru' })
+    expect(vault.addresses(2)).toEqual(list)
+    await expect(vault.changePassword(PASSWORD, 'password baru yang panjang')).rejects.toThrow('no password')
+    await expect(vault.createFromPasskey('abc', passkey(), {})).rejects.toThrow('already exists')
+
+    // Another device, and the same words typed in by hand.
+    const other = new Vault(new Memory())
+    await other.createFromPasskey('abc', passkey(), {})
+    expect(other.addresses(2)).toEqual(list)
+    const typed = new Vault(new Memory())
+    await typed.create(phrase, PASSWORD, {})
+    expect(typed.addresses(2)).toEqual(list)
+    await expect(typed.unlockWithPasskey(secret.slice())).rejects.toThrow('has a password')
+    expect(await typed.passkeyId()).toBeNull()
   })
   it('refuses to sign anything but a plain transaction', async () => {
     const vault = new Vault(store)

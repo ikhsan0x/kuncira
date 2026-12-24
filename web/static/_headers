@@ -3,7 +3,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Cross-Origin-Opener-Policy: same-origin
-  Permissions-Policy: camera=(self), geolocation=(), microphone=(), payment=(), usb=()
+  Permissions-Policy: publickey-credentials-create=(self), publickey-credentials-get=(self), camera=(self), geolocation=(), microphone=(), payment=(), usb=()
 # The page has two addresses. "no-transform" keeps hosts from adding scripts of their own to it.
 /
   Cache-Control: no-cache, no-transform
