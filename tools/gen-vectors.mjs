@@ -121,6 +121,25 @@ const CASES = [
   ['signature r starts with a zero byte', { nonce: await nonceWhere((t) => t.r.length < 66 || t.r.startsWith('0x00')) }],
   ['signature s starts with a zero byte', { nonce: await nonceWhere((t) => t.s.length < 66 || t.s.startsWith('0x00')) }],
 ]
+const token = (functionName, args) => ({ to: USDC, gas: 65000n, data: encodeFunctionData({ abi: erc20Abi, functionName, args }) })
+const REFUSED = [
+  ['permission to take a token', token('approve', [TO, 2n ** 256n - 1n])],
+  ['taking a token from somebody', token('transferFrom', [from.address, TO, 1n])],
+  ['a call that is unknown', { to: USDC, data: '0xdeadbeef' }],
+  ['a token transfer that also sends ether', { ...token('transfer', [TO, 1n]), value: 1n }],
+  ['a token transfer with something behind it', { to: USDC, gas: 65000n, data: `${transfer(TO, 1n)}00` }],
+  ['a new contract', { to: undefined, data: '0x6000' }],
+  ['an access list', { value: 1n, accessList: [{ address: USDC, storageKeys: [] }] }],
+]
+const MESSAGES = [
+  ['a short text', 'Hello from Kuncira'],
+  ['nothing', '0x'],
+  ['letters and pictures beyond ASCII', 'Selamat datang, 🔑 kunci Anda'],
+  ['a login', 'app.example.com wants you to sign in with your Ethereum account:\n0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266\n\nURI: https://app.example.com\nVersion: 1\nChain ID: 1\nNonce: 4f1c2b7a9d3e5f60\nIssued At: 2026-12-24T00:00:00.000Z'],
+  ['bytes that are no text', '0x00ff80fe'],
+  ['bytes that look like a transaction', serializeTransaction({ ...base })],
+  ['a hash, which stays a message', keccak256('0x01')],
+]
 save('transactions.json', {
   about: 'EIP-1559 transactions signed with RFC 6979 nonces and low s. Every byte must match on web and Android. Amounts are decimal strings in base units.',
   privateKey: hex(from.getHdKey().privateKey),
@@ -131,6 +150,17 @@ save('transactions.json', {
     const signed = await from.signTransaction({ type, ...tx })
     const { r, s, yParity } = parseTransaction(signed)
     return { name, transaction: tx, unsigned, signingHash: keccak256(unsigned), r, s, yParity, signed, hash: keccak256(signed) }
+  })),
+  // Well-formed transactions that do something else. The vault must never sign them.
+  refused: REFUSED.map(([name, change]) => ({ name, unsigned: serializeTransaction({ ...base, value: 0n, ...change }) })),
+})
+
+save('messages.json', {
+  about: 'Messages that an app asks to sign (EIP-191, "personal_sign"), with the first account of transactions.json. The message is given in hex, as it is signed.',
+  from: from.address,
+  vectors: await Promise.all(MESSAGES.map(async ([name, text]) => {
+    const message = text.startsWith('0x') ? text : stringToHex(text)
+    return { name, message, signature: await from.signMessage({ message: { raw: message } }) }
   })),
 })
 

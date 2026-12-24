@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { HDKey } from '@scure/bip32'
 import { entropyToMnemonic, mnemonicToEntropy, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39'
 import { wordlist } from '@scure/bip39/wordlists/english.js'
-import { getAddress, HDNodeWallet, id, Interface, Transaction, Wallet } from 'ethers'
+import { getAddress, getBytes, HDNodeWallet, id, Interface, Transaction, Wallet } from 'ethers'
 import * as bitcoin from './vectors-bitcoin.mjs'
 import * as dogecoin from './vectors-dogecoin.mjs'
 import * as sui from './vectors-sui.mjs'
@@ -66,6 +66,13 @@ each(txs.vectors, (v) => {
   assert.equal(Transaction.from(v.signed).from, txs.from)
   if (rest.data !== '0x') assert.equal(erc20.encodeFunctionData('transfer', erc20.decodeFunctionData('transfer', rest.data)), rest.data)
 })
+
+// Another library reads them as well, so they are refused for what they do, and not because they are broken.
+each(txs.refused, (v) => assert.equal(Transaction.from(v.unsigned).unsignedSerialized, v.unsigned, v.name))
+
+const messages = load('messages')
+assert.equal(messages.from, signer.address)
+each(messages.vectors, (v) => assert.equal(signer.signMessageSync(getBytes(v.message)), v.signature, v.name))
 
 const units = (text, decimals) => {
   if (!/^(\d+\.?\d*|\.\d+)$/.test(text)) throw new Error('invalid')

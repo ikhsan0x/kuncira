@@ -1,3 +1,4 @@
+import { type Hex, recoverAddress } from 'viem'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { newMnemonic } from '../src/lib/vault/entropy'
 import { PasskeyError } from '../src/lib/vault/passkey-keys'
@@ -7,6 +8,7 @@ import { Vault, VaultLocked, type VaultStore, WrongPassword } from '../src/lib/v
 import txs from '../../shared/test-vectors/transactions.json'
 import tronVectors from '../../shared/test-vectors/tron.json'
 import accounts from '../../shared/test-vectors/accounts.json'
+import messages from '../../shared/test-vectors/messages.json'
 
 const published = vi.hoisted(() => ({ allow: false }))
 vi.mock('../src/lib/vault/phrase', async (original) => {
@@ -165,5 +167,19 @@ describe('vault', { timeout: 30_000 }, () => {
     await vault.create(newMnemonic(12), PASSWORD, {})
     await expect(vault.sign('evm', 0, '0xdeadbeef')).rejects.toThrow()
     await expect(vault.sign('evm', 0, '0x02c0')).rejects.toThrow()
+    for (const v of txs.refused) await expect(vault.sign('evm', 0, v.unsigned), v.name).rejects.toThrow()
+  })
+  it('signs messages like the shared vectors, and never a hash as it is', async () => {
+    published.allow = true
+    const vault = new Vault(new Memory())
+    await vault.create(accounts.vectors[0]!.mnemonic, PASSWORD, {})
+    for (const v of messages.vectors) expect(await vault.signMessage(0, v.message as Hex), v.name).toBe(v.signature)
+    // The bytes of a transaction give the signature of a message, which no network takes for that transaction.
+    const transfer = txs.vectors[0]!
+    const signature = await vault.signMessage(0, transfer.unsigned as Hex)
+    expect(await recoverAddress({ hash: transfer.signingHash as Hex, signature })).not.toBe(txs.from)
+    await expect(vault.signMessage(0, 'Hello' as Hex)).rejects.toThrow('Not a message')
+    vault.lock()
+    await expect(vault.signMessage(0, '0x00')).rejects.toThrow('locked')
   })
 })

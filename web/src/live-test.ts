@@ -12,7 +12,7 @@ import { accounts as litecoinAccounts, plans as litecoinPlans } from '../../shar
 import { accounts as solanaAccounts, vectors as solanaTransfers } from '../../shared/test-vectors/solana.json'
 import { accounts as suiAccounts, refused as suiRefused, transactions as suiTransfers } from '../../shared/test-vectors/sui.json'
 import { accounts as tonAccounts, orders as tonOrders } from '../../shared/test-vectors/ton.json'
-import { vectors as evmTransfers } from '../../shared/test-vectors/transactions.json'
+import { refused as evmRefused, vectors as evmTransfers } from '../../shared/test-vectors/transactions.json'
 import { accounts as tronAccounts, vectors as tronTransfers } from '../../shared/test-vectors/tron.json'
 import { accounts as xrpAccounts, refused as xrpRefused, transactions as xrpPayments } from '../../shared/test-vectors/xrp.json'
 import type { Family } from './lib/chain/networks'
@@ -46,7 +46,7 @@ export const checks = (): Check[] => [
   ...phrases.vectors.map((v): Check => ({ group: 'phrase', kind: 'phrase', name: `${v.mnemonic.split(' ').length} words`, expected: `${v.mnemonic} 0x${v.seed}`, run: () => `${entropyToMnemonic(hexToBytes(`0x${v.entropy}`), wordlist)} ${toHex(mnemonicToSeedSync(v.mnemonic, phrases.passphrase))}` })),
   ...phrases.invalid.map((v): Check => ({ group: 'phrase', kind: 'refusal', name: v.reason, expected: REFUSED, run: () => (validateMnemonic(v.mnemonic, wordlist) ? 'accepted' : REFUSED) })),
 
-  ...addresses('evm', accounts.vectors), ...evmTransfers.map((v) => signature('evm', v.name, v.unsigned, v.signed)),
+  ...addresses('evm', accounts.vectors), ...evmTransfers.map((v) => signature('evm', v.name, v.unsigned, v.signed)), ...evmRefused.map((v) => refusal('evm', v.name, 0, v.unsigned)),
   ...addresses('tron', tronAccounts), ...tronTransfers.map((v) => signature('tron', v.name, v.unsigned, tronSigned(v.unsigned, v.signature))), refusal('tron', 'another account', 1, tronTransfers[0]!.unsigned),
   ...addresses('solana', solanaAccounts), ...solanaTransfers.map((v) => signature('solana', v.name, v.unsigned, v.signed)), refusal('solana', 'another account', 1, solanaTransfers[0]!.unsigned),
   ...addresses('bitcoin', bitcoinAccounts), ...bitcoinPlans.map((v) => signature('bitcoin', v.name, v.unsigned, v.signed)), refusal('bitcoin', 'another account', 1, bitcoinPlans[0]!.unsigned),

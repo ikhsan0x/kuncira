@@ -1,25 +1,12 @@
 // Builds a transfer, then reads it back from its bytes. The confirmation screen only shows what was read back.
-import { type Address, BaseError, decodeFunctionData, encodeFunctionData, erc20Abi, getAddress, type Hex, InsufficientFundsError, keccak256, parseAbi, parseTransaction, type PublicClient, recoverTransactionAddress, serializeTransaction } from 'viem'
+import { type Address, BaseError, encodeFunctionData, erc20Abi, type Hex, InsufficientFundsError, keccak256, parseAbi, parseTransaction, type PublicClient, recoverTransactionAddress, serializeTransaction } from 'viem'
 import { type Network, networkByChain } from '../networks'
-import { type Outcome, type Prepared, Refused, type Transfer, TransferError, type TransferRequest } from '../types'
+import { type Outcome, type Prepared, Refused, TransferError, type TransferRequest } from '../types'
+import { readTransfer } from './read'
 
 /** Far above any plain transfer, also on rollups. A server that asks for more is broken or dishonest. */
 const MAX_GAS = 5_000_000n
 const oracleAbi = parseAbi(['function getL1Fee(bytes) view returns (uint256)'])
-export type EvmTransfer = Transfer & { chainId: number; nonce: number; maxGasCost: bigint }
-
-export function readTransfer(unsigned: Hex): EvmTransfer {
-  const tx = parseTransaction(unsigned)
-  if (tx.type !== 'eip1559' || !tx.to || !tx.chainId || !tx.gas || !tx.maxFeePerGas) throw new Error('Unsupported transaction')
-  const common = { chainId: tx.chainId, nonce: tx.nonce ?? 0, maxGasCost: tx.gas * tx.maxFeePerGas }
-  if (!tx.data || tx.data === '0x') return { ...common, to: getAddress(tx.to), asset: 'native', amount: tx.value ?? 0n }
-  const call = decodeFunctionData({ abi: erc20Abi, data: tx.data })
-  if (call.functionName !== 'transfer' || tx.value) throw new Error('Unsupported transaction')
-  const [to, amount] = call.args
-  if (encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [to, amount] }) !== tx.data) throw new Error('Unexpected data in the transaction')
-  return { ...common, to: getAddress(to), asset: getAddress(tx.to), amount }
-}
-
 type Request = TransferRequest & { client: PublicClient; network: Network; from: Address; to: Address }
 
 export async function prepareTransfer({ client, network, from, to, holding, native, amount }: Request): Promise<Prepared> {

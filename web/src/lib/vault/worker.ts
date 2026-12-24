@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { type IDBPDatabase, openDB } from 'idb'
+import type { Hex } from 'viem'
 import type { Family } from '../chain/networks'
 import type { WordCount } from './entropy'
 import type { PasskeySecret } from './passkey-keys'
@@ -30,6 +31,7 @@ const api = {
   saveState: (state: unknown) => vault.saveState(state),
   addresses: (count: number) => vault.addresses(count),
   sign: (family: Family, account: number, unsigned: string) => vault.sign(family, account, unsigned),
+  signMessage: (account: number, message: Hex) => vault.signMessage(account, message),
   setIdle: (minutes: number) => vault.setIdle(minutes),
   touch: () => vault.touch(),
   lock: () => vault.lock(),
