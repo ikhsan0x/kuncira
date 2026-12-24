@@ -9,7 +9,8 @@ function commit(): string {
   if (process.env.KUNCIRA_COMMIT) return process.env.KUNCIRA_COMMIT
   try { return execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], { encoding: 'utf8' }).trim() } catch { return 'unknown' }
 }
-const version = `${pkg.version}+${commit()}`
+// Like the Android preview, a copy for trying things out says what it is.
+const version = `${pkg.version}${process.env.KUNCIRA_PREVIEW ? '-preview' : ''}+${commit()}`
 
 export default defineConfig({
   define: { __KUNCIRA_VERSION__: JSON.stringify(version) },
