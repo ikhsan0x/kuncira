@@ -247,6 +247,8 @@ test('works offline, and keeps no network answers', async ({ page, context }) =>
   await page.screenshot(shot('offline'))
   const cached = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat())
   expect(cached.length).toBeGreaterThan(20)
+  // Hosts such as Cloudflare read this file and do not serve it, so the app must work without it.
+  expect(cached.filter((u) => u.endsWith('/_headers'))).toEqual([])
   expect(cached.filter((u) => !u.startsWith('http://127.0.0.1:8420/'))).toEqual([])
   await context.setOffline(false)
   await expect(page.getByText('Anda sedang offline')).toBeHidden()

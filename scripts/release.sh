@@ -20,6 +20,8 @@ if $android; then scripts/check.sh --android; else scripts/check.sh; fi
 commit="$(git rev-parse --short=12 HEAD)"
 (cd web && KUNCIRA_COMMIT="$commit" pnpm exec vite build --logLevel error)
 mkdir -p release
+# Files of an earlier build must not end up in this release.
+rm -f release/kuncira-*.zip release/kuncira-*.apk release/kuncira-*.sha256
 name="kuncira-web-$version.zip"
 SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" python3 - "$name" <<'PY'
 import os, sys, time, zipfile
