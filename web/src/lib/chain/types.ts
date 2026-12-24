@@ -48,7 +48,7 @@ export type Permission = { kind: PermitKind; asset: AssetId; spender: Address; a
   /** In seconds, for permissions that end by themselves. */
   until?: number
 }
-export type Effects = { changes: Change[]; permissions: (Permission & { info: AssetInfo; /** What the account has of it now. */ balance: bigint })[] }
+export type Effects = { /** The trial changed nothing that it could measure. */ quiet: boolean; changes: Change[]; permissions: (Permission & { info: AssetInfo; /** What the account has of it now. */ balance: bigint })[] }
 export type PreparedCall = { unsigned: string; call: Call; maxFee: bigint; effects: Effects; /** This device's time after which the trial is too old. */ stale: number }
 export type CallRequest = Call & { from: Owner; native: Holding; custom: Token[] }
 

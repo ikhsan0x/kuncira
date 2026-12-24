@@ -1,6 +1,6 @@
 // Tries a call of a contract out on the servers, before anybody signs it. What comes out is measured: the balances and permissions
 // are read before and after the call, in the same trial. Nothing that the app or the contract says about itself is used.
-import { type Address, type Client, decodeEventLog, encodeFunctionData, getAddress, type Hex, numberToHex, parseAbi, type PublicClient, toEventSelector } from 'viem'
+import { type Address, type Client, decodeEventLog, encodeFunctionData, getAddress, type Hex, numberToHex, pad, parseAbi, type PublicClient, toEventSelector, toHex } from 'viem'
 import { MULTICALL } from '../networks'
 import { type Call, type Permission, TransferError } from '../types'
 
@@ -12,6 +12,11 @@ const NOBODY = '0x0000000000000000000000000000000000000001'
 const MOST_WATCHED = 60
 /** Fixed, so that a call which burns gas can never starve what is read after it. */
 const READ_GAS = numberToHex(1_000_000)
+/**
+ * Code that passes a question on to the address in its first 20 bytes, with STATICCALL, so that the answer can leave no trace.
+ * Otherwise a contract could take a note when somebody looks at a balance before the call, and pay only then.
+ */
+const READER = '0x601436038060146000376000600082600060003560601c5afa3d600060003e6026573d6000fd5b3d6000f3'
 
 const abi = parseAbi([
   'function getEthBalance(address) view returns (uint256)', 'function balanceOf(address) view returns (uint256)', 'function ownerOf(uint256) view returns (address)', 'function allowance(address, address) view returns (uint256)',
@@ -83,9 +88,21 @@ function allowed({ kind, spender }: Watched['permissions'][number], [word = 0n, 
   return { amount: kind === 'nft' ? BigInt(word !== 0n && word === BigInt(spender)) : word }
 }
 
+/** What a contract sees as the random number of a block. Trials would say zero, and a contract could tell them from the real thing by that. */
+type Chance = { prevRandao?: Hex; difficulty?: Hex }
+export async function chanceOf(client: Client): Promise<Chance> {
+  const block = (await client.request({ method: 'eth_getBlockByNumber', params: ['latest', false] } as never)) as { difficulty?: Hex; mixHash?: Hex } | null
+  const { difficulty, mixHash } = block ?? {}
+  // Networks without proof of stake show the difficulty in its place. Servers do not agree on which of the two a trial takes it from.
+  if (difficulty && BigInt(difficulty)) return { difficulty, prevRandao: pad(difficulty, { size: 32 }) }
+  return mixHash ? { prevRandao: mixHash } : {}
+}
+
 type Sent = { from: Address; to: Address; data: Hex; value?: Hex; gas?: Hex; maxFeePerGas?: Hex; maxPriorityFeePerGas?: Hex }
-async function simulate(client: Client, calls: Sent[], baseFee = 0n): Promise<Result[]> {
-  const params = [{ blockStateCalls: [{ ...(baseFee && { blockOverrides: { baseFeePerGas: numberToHex(baseFee) } }), calls }] }, 'latest']
+/** `reader` is where the code for reading stands during this trial, and only then. */
+export async function simulate(client: Client, calls: Sent[], chance: Chance, baseFee = 0n, reader?: Address): Promise<Result[]> {
+  const block = { ...chance, ...(baseFee && { baseFeePerGas: numberToHex(baseFee) }) }
+  const params = [{ blockStateCalls: [{ blockOverrides: block, ...(reader && { stateOverrides: { [reader]: { code: READER } } }), calls }] }, 'latest']
   const blocks = (await client.request({ method: 'eth_simulateV1', params } as never)) as { calls?: Result[] }[]
   const results = blocks?.[0]?.calls
   if (results?.length !== calls.length) throw new Error('The server did not try everything')
@@ -100,9 +117,11 @@ type Tried = Call & { from: Address }
 const sent = ({ from, to, value, data }: Tried, gas: bigint): Sent => ({ from, to: to as Address, value: numberToHex(value), data, gas: numberToHex(gas) })
 
 /** One trial with everything measured. With `price` it also pays the fee. A contract could notice a free trial, and behave only there. */
-async function measure(client: PublicClient, call: Tried, watched: Watched, price: Price, free: boolean): Promise<Trial & { least: bigint; most: bigint; seen: Watched }> {
+async function measure(client: PublicClient, call: Tried, watched: Watched, price: Price, chance: Chance, free: boolean): Promise<Trial & { least: bigint; most: bigint; seen: Watched }> {
   const { from } = call
-  const read = (to: Address, data: Hex): Sent => ({ from: NOBODY, to, data, gas: READ_GAS })
+  // Nobody can know this address beforehand, or a contract could look whether there is something.
+  const reader = toHex(crypto.getRandomValues(new Uint8Array(20)))
+  const read = (to: Address, data: Hex): Sent => ({ from: NOBODY, to: reader, data: `${to}${data.slice(2)}`, gas: READ_GAS })
   const reads = [
     read(MULTICALL, encodeFunctionData({ abi, functionName: 'getEthBalance', args: [from] })),
     ...watched.things.map(({ kind, asset, id = 0n }) => read(asset, kind === 'nft' ? encodeFunctionData({ abi, functionName: 'ownerOf', args: [id] }) : kind === 'multi' ? encodeFunctionData({ abi: multiAbi, functionName: 'balanceOf', args: [from, id] }) : encodeFunctionData({ abi, functionName: 'balanceOf', args: [from] }))),
@@ -111,7 +130,7 @@ async function measure(client: PublicClient, call: Tried, watched: Watched, pric
   const { maxFeePerGas, maxPriorityFeePerGas } = price
   const base = free ? 0n : ((maxFeePerGas - maxPriorityFeePerGas) * 10n) / 12n
   const main = { ...sent(call, price.gas), ...(!free && { maxFeePerGas: numberToHex(maxFeePerGas), maxPriorityFeePerGas: numberToHex(maxPriorityFeePerGas) }) }
-  const all = await simulate(client, [...reads, main, ...reads], base)
+  const all = await simulate(client, [...reads, main, ...reads], chance, base, reader)
   const middle = all[reads.length]!
   if (!worked(middle)) throw new TransferError('rejected')
   const [[coins, ...things], [coinsAfter, ...thingsAfter]] = [all.slice(0, reads.length).map(wordsOf), all.slice(reads.length + 1).map(wordsOf)] as [(bigint[] | null)[], (bigint[] | null)[]]
@@ -160,7 +179,7 @@ export function worst(trials: Trial[]): Trial {
 }
 
 const reasonOf = (e: unknown) => String((e as { details?: string }).details ?? (e as Error).message)
-const cannot = (e: unknown) => (e as { code?: number }).code === -32601 || /does not exist|not (available|found|supported)|unsupported/i.test(reasonOf(e))
+export const cannot = (e: unknown) => (e as { code?: number }).code === -32601 || /does not exist|not (available|found|supported)|unsupported/i.test(reasonOf(e))
 /**
  * Monad cannot charge a fee in a trial, and says so before the contract runs. Every other failure counts, because a contract
  * could cause it on purpose, for example with an answer that is too long for the server.
@@ -168,25 +187,29 @@ const cannot = (e: unknown) => (e as { code?: number }).code === -32601 || /does
 const noFee = (e: unknown) => /insufficient (balance|funds)/i.test(reasonOf(e))
 /** Tries the call on every server, twice on each: once for free, and once with the real fee. What is in `look` is measured in any case. */
 export async function tryOut(each: PublicClient[], call: Tried, price: Price, look: Watched): Promise<{ watched: Watched; result: Trial }> {
-  const looks = await Promise.allSettled(each.map(async (client) => ({ client, result: (await simulate(client, [sent(call, price.gas)]))[0]! })))
+  const looks = await Promise.allSettled(each.map(async (client) => {
+    const chance = await chanceOf(client)
+    return { client, chance, result: (await simulate(client, [sent(call, price.gas)], chance))[0]! }
+  }))
   const able = looks.flatMap((l) => (l.status === 'fulfilled' ? [l.value] : []))
   if (!able.length) {
     const reasons = looks.flatMap((l) => (l.status === 'rejected' ? [l.reason as Error] : []))
     throw reasons.every(cannot) ? new TransferError('untried') : reasons.find((e) => !cannot(e))!
   }
   if (able.some((l) => !worked(l.result))) throw new TransferError('rejected')
-  const watched = join([look, ...able.map((l) => mentioned(call.from, l.result.logs ?? []))])
+  const seen = able.map((l) => mentioned(call.from, l.result.logs ?? []))
+  const watched = join([look, ...seen])
   if (watched.things.length + watched.permissions.length > MOST_WATCHED + look.things.length) throw new TransferError('unclear')
-  const trials = (await Promise.all(able.map(async ({ client }) => {
+  // The look had nothing before it. Where the logs name something else than there, the contract has noticed the reads or the fee.
+  const named = (w: Watched) => [...w.things, ...w.permissions].map(keyOf).sort().join()
+  const trials = (await Promise.all(able.map(async ({ client, chance }, i) => {
     const [free, paid] = await Promise.all([
-      measure(client, call, watched, price, true),
-      measure(client, call, watched, price, false).catch((e: Error) => { if (noFee(e)) return null; throw e instanceof TransferError ? new TransferError('differs', e) : e }),
+      measure(client, call, watched, price, chance, true),
+      measure(client, call, watched, price, chance, false).catch((e: Error) => { if (noFee(e)) return null; throw e instanceof TransferError ? new TransferError('differs', e) : e }),
     ])
+    if ([free, paid].some((t) => t && named(t.seen) !== named(seen[i]!))) throw new TransferError('differs')
     return paid ? [free, { ...paid, coin: free.coin >= paid.least && free.coin <= paid.most ? free.coin : paid.coin }] : [free]
   }))).flat()
-  // Something that was not measured would be missing on the screen.
-  const measured = new Set([...watched.things, ...watched.permissions].map(keyOf))
-  if (trials.some((t) => [...t.seen.things, ...t.seen.permissions].some((x) => !measured.has(keyOf(x))))) throw new TransferError('differs')
   return { watched, result: worst(trials) }
 }
 

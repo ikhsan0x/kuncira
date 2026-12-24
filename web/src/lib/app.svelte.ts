@@ -349,7 +349,13 @@ class App {
   }
   async keepPermissions(list: SavedPermission[]) {
     const id = (p: SavedPermission) => [p.networkId, p.owner, p.kind, p.asset, p.spender, p.id].join(' ')
-    const all = new Map([...this.data.permissions, ...list].map((p) => [id(p), p]))
+    const all = new Map(this.data.permissions.map((p) => [id(p), p]))
+    for (const p of list) {
+      // An older signature may stay valid for longer than the new permission.
+      const usable = Math.max(all.get(id(p))?.usable ?? 0, p.usable ?? 0)
+      all.delete(id(p))
+      all.set(id(p), { ...p, ...(usable && { usable }) })
+    }
     this.data.permissions = [...all.values()].slice(-300)
     await this.save()
   }

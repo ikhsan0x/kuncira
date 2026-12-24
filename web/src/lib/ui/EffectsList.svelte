@@ -20,7 +20,7 @@
   <h2 id="result">{t('resultTitle')}</h2>
   {#if rows.length}
     <ul class="card" aria-labelledby="result" data-testid="result">
-      {#each rows as r (`${r.asset} ${r.id}`)}
+      {#each rows as r (`${r.asset} ${r.id} ${r.out}`)}
         <li><span class={r.out ? 'out' : 'in'}><Icon name={r.out ? 'send' : 'recv'} size={20} width={2} /></span><b class="nowrap">{t(r.out ? 'resultOut' : 'resultIn')}</b><b class="end">{r.out ? '−' : '+'}{r.text}</b>
           {#if r.info.problem !== 'known'}<small class="muted">{t('tokenStranger', { address: shortAddress(r.asset) })}</small>{/if}{#if r.value}<small class="muted end">{t('about', { value: dollars(r.value) })}</small>{/if}</li>
       {/each}

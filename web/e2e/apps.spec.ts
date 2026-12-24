@@ -1,5 +1,5 @@
 import { createNonce, verifySignIn } from '@jabat/core/sign-in'
-import { encodeFunctionData, erc20Abi, type Hex, recoverMessageAddress, stringToHex } from 'viem'
+import { encodeFunctionData, erc20Abi, type Hex, keccak256, recoverMessageAddress, stringToHex } from 'viem'
 import { ask, BASE, connect, ETH, offer, refusal, sheet, stranger, TOKO, test, usdc } from './dapp.ts'
 import { nativeBalance, placeToken, rpc, setNative, setToken, tokenBalance } from './chains.ts'
 import { expect, go, importWallet, reopen, unlock } from './wallet.ts'
@@ -108,6 +108,15 @@ test('refuses what could empty the wallet', async ({ page }) => {
   expect(await refusal(ask(session, 'eth_sign', [address, `0x${'11'.repeat(32)}`]))).toBe(4200)
   expect(await refusal(ask(session, 'personal_sign', ['0x00', thief]))).toBe(4100)
   await expect(sheet(page)).toBeHidden()
+
+  // Bytes that are no text could be a yes to anything.
+  const bytes = ask<Hex>(session, 'personal_sign', [keccak256('0x00'), address])
+  await expect(sheet(page).getByText('Pesan ini bukan teks')).toBeVisible()
+  await page.waitForTimeout(800)
+  await expect(sheet(page).getByRole('button', { name: 'Tanda tangani' })).toBeDisabled()
+  await sheet(page).getByLabel('Saya sudah memeriksanya').check()
+  await sheet(page).getByRole('button', { name: 'Tanda tangani' }).click()
+  expect(await recoverMessageAddress({ message: { raw: keccak256('0x00') }, signature: await bytes })).toBe(address)
 
   // A login to another website is what an impostor asks for.
   const login = refusal(ask(session, 'personal_sign', [stringToHex(`bank.example wants you to sign in with your Ethereum account:\n${address}\n\nURI: https://bank.example\nVersion: 1\nChain ID: 8453\nNonce: 12345678\nIssued At: 2026-12-24T00:00:00.000Z`), address]))

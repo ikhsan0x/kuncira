@@ -427,6 +427,7 @@
     <string name="risk_unlimited">This permission has no limit. All of these tokens can be taken, also those you get later.</string>
     <string name="risk_over">This permission is larger than your balance, so tokens that you get later can be taken too.</string>
     <string name="risk_fake">A token that comes in has the name of an official coin but a different contract address. It is most likely fake.</string>
+    <string name="risk_nothing">The trial found no change in coins, tokens, NFTs or permissions. A transaction like this can still give somebody else power over what you have elsewhere, such as a deposit or a loan.</string>
     <string name="risk_data">Kuncira does not know what this data does. A signature like this can be used to sell or move your assets, without a fee and without notice.</string>
     <string name="risk_sure">I have checked this, and still want to continue</string>
     <string name="call_rejected">This transaction would fail, so Kuncira does not send it.</string>

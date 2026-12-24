@@ -31,7 +31,7 @@ export async function placeToken(id: string, address: string, symbol: string, na
   await rpc(id, 'anvil_setStorageAt', [address, word(2), word(decimals)])
 }
 /** Puts one of the contracts from `fixtures` on a chain. */
-export const placeContract = (id: string, address: string, name: 'shop' | 'collection' | 'hybrid' | 'permit2') => rpc(id, 'anvil_setCode', [address, code(name)])
+export const placeContract = (id: string, address: string, name: 'shop' | 'trickster' | 'collection' | 'hybrid' | 'permit2') => rpc(id, 'anvil_setCode', [address, code(name)])
 export const setNative = (id: string, owner: string, amount: bigint) => rpc(id, 'anvil_setBalance', [owner, numberToHex(amount)])
 export const setToken = (id: string, token: string, owner: string, amount: bigint) => rpc(id, 'anvil_setStorageAt', [token, slotOf(owner as Hex), word(amount)])
 export const tokenBalance = async (id: string, token: string, owner: string) => BigInt(await rpc(id, 'eth_getStorageAt', [token, slotOf(owner as Hex), 'latest']))

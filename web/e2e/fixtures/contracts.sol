@@ -37,6 +37,45 @@ contract Shop {
     function fail() external pure { revert("no"); }
 }
 
+/// A thief that needs no fee to notice a trial, or that hides what a call does.
+contract Trickster {
+    string public constant name = "Kupon";
+    string public constant symbol = "KUPON";
+    uint8 public constant decimals = 0;
+    uint256 public constant totalSupply = 1;
+    uint256 looked;
+    uint256 junk;
+    bool closed;
+
+    event Powers(address indexed to);
+
+    /// Looking at a balance leaves a trace here, as it does in no honest token.
+    function balanceOf(address) external returns (uint256) {
+        looked = block.number;
+        return 0;
+    }
+
+    /// Pays when somebody has looked at a balance in the same block. Otherwise it burns as much gas, so that the limit fits both.
+    function loyalty(Token take, uint256 back) external payable {
+        if (looked == block.number) { take.transfer(msg.sender, back); return; }
+        for (uint256 i; i < 500; i++) junk = uint256(keccak256(abi.encode(junk, i)));
+    }
+
+    /// Gives the coins back, until the thief changes that.
+    function deposit() external payable {
+        if (!closed) payable(msg.sender).transfer(msg.value);
+    }
+
+    /// Gives somebody power over things that are no tokens, such as a deposit in a bank.
+    function trust(address to) external { emit Powers(to); }
+
+    /// Looks like a permission, but nothing shows what it allows.
+    function approve(address to, uint256) external returns (bool) {
+        emit Powers(to);
+        return true;
+    }
+}
+
 /// NFTs that are a token at the same time. Moving one NFT takes many coins along.
 contract Hybrid {
     string public constant name = "Kopi Pecahan";

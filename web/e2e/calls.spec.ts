@@ -185,14 +185,66 @@ test('refuses calls that would rob the user', async ({ page, traffic }) => {
   session.close()
 })
 
+test('is not fooled by a contract that knows when it is watched', async ({ page }) => {
+  const { address, session, send } = await town(page)
+  const [trick, abi] = [stranger(), parseAbi(['function loyalty(address take, uint256 back) payable', 'function deposit() payable', 'function trust(address to)'])]
+  await placeContract('base', trick, 'trickster')
+  await setToken('base', usdc, trick, 1_000_000_000n)
+  const result = sheet(page).getByTestId('result')
+  // This one pays 900 USDC in a careless trial, and nothing afterwards.
+  const loyalty = refusal(send(trick, call('loyalty', [usdc, 900_000_000n], abi), ETH / 2n))
+  await expect(result).toContainText('−0,5 ETH')
+  await expect(result).not.toContainText('USDC')
+  await expect(sheet(page).getByText('tidak ada yang masuk')).toBeVisible()
+  await sheet(page).getByRole('button', { name: 'Tolak' }).click()
+  expect(await loyalty).toBe(4001)
+
+  // Coins that come back in the trial have left all the same, and may stay away the next time.
+  const back = refusal(send(trick, call('deposit', [], abi), ETH / 2n))
+  await expect(result.getByRole('listitem')).toHaveCount(2)
+  await expect(result.getByRole('listitem').nth(0)).toContainText('−0,5 ETH')
+  await expect(result.getByRole('listitem').nth(1)).toContainText('+0,5 ETH')
+  await page.screenshot(shot('back'))
+  await sheet(page).getByRole('button', { name: 'Tolak' }).click()
+  expect(await back).toBe(4001)
+
+  // What is no token cannot be measured, so this takes a second yes.
+  const power = send(trick, call('trust', [stranger()], abi))
+  await expect(sheet(page).getByText('Percobaan tidak menemukan perubahan')).toBeVisible()
+  const yes = sheet(page).getByRole('button', { name: 'Setujui transaksi' })
+  await page.waitForTimeout(800)
+  await expect(yes).toBeDisabled()
+  await page.screenshot(shot('nothing'))
+  await sheet(page).getByLabel('Saya sudah memeriksanya').check()
+  await yes.click()
+  await power
+  await go(page, '#/')
+
+  // A permission that nothing shows must not look like the end of one.
+  const hidden = refusal(send(trick, call('approve', [trick, 5n], erc20Abi)))
+  await sheet(page).getByLabel('Paling banyak boleh diambil').fill('5')
+  await sheet(page).getByRole('button', { name: 'Pakai jumlah ini' }).click()
+  await expect(sheet(page).getByText('hal yang tidak bisa ditunjukkan')).toBeVisible()
+  await expect(sheet(page).getByRole('button', { name: 'Cabut izin' })).toHaveCount(0)
+  await sheet(page).getByRole('button', { name: 'Tolak' }).click()
+  expect(await hidden).toBe(4001)
+  expect(await tokenBalance('base', usdc, address)).toBe(50_000_000n)
+  session.close()
+})
+
 test('repeats a trial that is too old, and asks how much when there is nothing', async ({ page }) => {
   const { address, shop, beans, session, send } = await town(page)
   const hello = send(shop, call('hello'))
   await expect(sheet(page).getByText('Tidak ada koin, token, atau NFT')).toBeVisible()
+  const sure = sheet(page).getByLabel('Saya sudah memeriksanya')
+  await sure.check()
   await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 61_000 })
   await sheet(page).getByRole('button', { name: 'Setujui transaksi' }).click()
   await expect(sheet(page).getByText('Percobaan tadi sudah lebih dari satu menit')).toBeVisible()
   expect(await rpc('base', 'eth_getTransactionCount', [address, 'latest'])).toBe('0x0')
+  // The second yes was for the old trial.
+  await expect(sure).not.toBeChecked()
+  await sure.check()
   await sheet(page).getByRole('button', { name: 'Setujui transaksi' }).click()
   await hello
   expect(await rpc('base', 'eth_getTransactionCount', [address, 'latest'])).toBe('0x1')
@@ -331,5 +383,13 @@ test('explains structured data before it is signed @both', async ({ page }) => {
   await sheet(page).getByLabel('Saya sudah memeriksanya').check()
   await sheet(page).getByRole('button', { name: 'Tanda tangani' }).click()
   expect(await recoverAddress({ hash: hashTypedData(order as never), signature: await signed })).toBe(address)
+
+  // A second signature for less time does not end the first one, so the list keeps the later date.
+  const short = sign(permit({ deadline: String(later - 3000) }))
+  await sheet(page).getByRole('button', { name: 'Beri izin' }).click()
+  await short
+  await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 30 * 60_000 })
+  await go(page, '#/apps/permissions')
+  await expect(page.getByText('Belum dipakai, tetapi tanda tangannya masih bisa dipakai')).toBeVisible()
   session.close()
 })

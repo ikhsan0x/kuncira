@@ -7,6 +7,7 @@
   import { apps, type Request } from '../dapp/apps.svelte'
   import { hostOf } from '../dapp/requests'
   import { isUnlimited, risksOf } from '../dapp/risks'
+  import type { Key } from '../i18n'
   import { settings, t } from '../settings.svelte'
   import EffectsList from '../ui/EffectsList.svelte'
   import FullAddress from '../ui/FullAddress.svelte'
@@ -50,10 +51,17 @@
   const switched = $derived(app.data.current === account)
   const view = $derived(review && describeTransfer(review.prepared, review.holding, review.native))
   const fee = $derived(trial && describeFee(trial.prepared.maxFee, trial.native))
-  const risks = $derived(trial ? risksOf(trial.prepared.effects.permissions, trial.prepared.effects.changes) : permits ? risksOf(permits, [], ask.kind === 'data' && ask.more) : [])
+  const risks = $derived.by((): Key[] => {
+    // Bytes without a meaning can be a yes to anything, for example to a transfer from an account that several people share.
+    if (ask.kind === 'message') return ask.text || foreign ? [] : ['messageBytes']
+    if (trial) { const { permissions, changes, quiet } = trial.prepared.effects; return risksOf(permissions, changes, quiet && !!from) }
+    return permits ? [...risksOf(permits), ...(ask.kind === 'data' && ask.more ? ['riskData' as const] : [])] : []
+  })
   const effects = $derived(trial?.prepared.effects)
   /** False when a permission is taken back. */
   const gives = $derived(ask.kind !== 'approve' || (effects ? effects.permissions.length > 0 : ask.amount > 0n))
+  /** Whoever gets permission by a signature is a contract that this account has used before. */
+  const used = $derived(!!permits?.every((p) => app.hasUsed(network!, p.spender)))
   const shown = $derived(!checked || !!review || !!trial || !!permits)
   const amount = $derived(typed === null || !token ? null : parseAmount(typed.replace(settings.separators.decimal, '.'), token.decimals))
   const title = $derived(
@@ -195,7 +203,7 @@
     {#if ask.kind === 'message'}
       {#if foreign}<Note bad>{t('otherSite', { host: host ?? name, login: ask.login ?? '' })}</Note>{/if}
       <MessageText text={ask.text} bytes={ask.message} />
-      {#if !foreign}<Note bad={!ask.text} icon="alert">{t(ask.text ? 'messageText' : 'messageBytes')}</Note>{/if}
+      {#if !foreign && ask.text}<Note icon="alert">{t('messageText')}</Note>{/if}
       <dl class="facts"><div><dt>{t('from')}</dt><dd>{owner}</dd></div></dl>
     {:else if ask.kind === 'unsupported'}<Note icon="x">{t('askOtherText', { app: name })}</Note>
     {:else if !switched}<Note icon="users">{t('askSwitch', { account: owner })}</Note>
@@ -231,12 +239,14 @@
       <details><summary>{t('callData')}</summary><p class="mono data">{trial.prepared.call.data}</p></details>
     {:else if permits && ask.kind === 'data'}
       {#each permits as p, i (i)}<PermissionFacts permission={p} unknown={p.unknown} />{/each}
-      {#if permits.length}<Note>{t('permFree')}</Note>{/if}
+      {#if permits.length}
+        <Note icon={used ? 'check' : 'alert'}>{t(used ? 'contractUsed' : 'contractNew')}</Note><Note>{t('permFree')}</Note>
+      {/if}
       {#if ask.more}<MessageText text={ask.lines} label={t('dataFull')} code />
       {:else}<details><summary>{t('dataFull')}</summary><MessageText text={ask.lines} label={t('dataFull')} code bare /></details>{/if}
       <dl class="facts"><div><dt>{t('from')}</dt><dd>{owner}</dd></div>{#if ask.chainId !== undefined}<div><dt>{t('network')}</dt><dd>{ask.network.name}</dd></div>{/if}</dl>
     {:else if !error}<p class="muted" role="status">{t(ask.kind === 'approve' || ask.kind === 'call' ? 'trying' : 'preparing')}</p>{/if}
-    {#if risks.length && switched && typed === null}
+    {#if risks.length && (switched || !checked) && typed === null}
       {#each risks as risk (risk)}<Note bad>{t(risk)}</Note>{/each}
       <label class="sure"><input type="checkbox" bind:checked={sure} disabled={busy} /><span>{t('riskSure')}</span></label>
     {/if}
@@ -245,7 +255,7 @@
     <div class="bottom stack tight">
       {#if view && review}<p class="small muted center">{t('irreversible')}</p>
         <button type="button" class="btn" disabled={busy || !ready || !app.online} onclick={approve}><Icon name="send" size={20} width={2} />{busy ? t('sending') : t('sendNow', { amount: view.amount, symbol: review.holding.symbol })}</button>
-      {:else if ask.kind === 'message' && !foreign}<button type="button" class="btn" disabled={busy || !ready} onclick={approve}>{t(busy ? 'signing' : 'signNow')}</button>
+      {:else if ask.kind === 'message' && !foreign}<button type="button" class="btn" disabled={busy || !ready || (risks.length > 0 && !sure)} onclick={approve}>{t(busy ? 'signing' : 'signNow')}</button>
       {:else if checked && !switched}<button type="button" class="btn" onclick={() => app.use(account)}>{t('askSwitchGo', { account: owner })}</button>
       {:else if typed !== null}<button form="limit" class="btn" disabled={!amount}>{t('limitUse')}</button>
       {:else if trial}<p class="small muted center">{t('irreversible')}</p>

@@ -7,5 +7,6 @@ Contract code used only on the local test chains, copied from Ethereum with `eth
 Contracts of our own, compiled from `contracts.sol` with solc 0.8.30 (optimizer with 200 runs, EVM version `paris`, no metadata). The files hold the code as it is on a chain, not the code that deploys it.
 
 - `shop.hex`: `Shop`, an exchange that can also steal, or behave only while it is tried out.
+- `trickster.hex`: `Trickster`, a thief that notices when somebody looks at balances, or that hides what a call does.
 - `collection.hex`: `Collection`, NFTs with nothing but the standard functions.
 - `hybrid.hex`: `Hybrid`, NFTs that are a token at the same time.

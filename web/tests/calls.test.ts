@@ -114,7 +114,7 @@ describe('permissions in structured data', () => {
     expect(risksOf([{ kind: 'nft', amount: 1n, balance: 0n }])).toEqual([])
     expect(risksOf([], [{ amount: 1n, info: { ...info, problem: 'impostor' } }, { amount: -1n, info }])).toEqual(['riskFake'])
     expect(risksOf([], [{ amount: -1n, info: { ...info, problem: 'impostor' } }])).toEqual([])
-    expect(risksOf([], [], true)).toEqual(['riskData'])
+    expect(risksOf([], [], true)).toEqual(['riskNothing'])
   })
 })
 
@@ -149,10 +149,12 @@ describe('trials', () => {
 
   // A server that answers trials from a list: first the look, then the free trial and the paid one.
   type Answer = { status?: Hex; coin?: [bigint, bigint]; token?: [bigint, bigint]; /** The token no longer answers after the call. */ mute?: true; logs?: object[]; fails?: { code: number; message: string } }
+  let block0: object = { difficulty: '0x0', mixHash: word(77) }
   const price = { gas: 100_000n, maxFeePerGas: 13n, maxPriorityFeePerGas: 1n }
   const server = (look: Answer, free: Answer = look, paid: Answer = free) => {
-    const asked: { calls: { gas: Hex; maxFeePerGas?: Hex }[]; blockOverrides?: object }[] = []
-    const client = { request: async ({ params }: { params: [{ blockStateCalls: typeof asked }] }) => {
+    const asked: { calls: { gas: Hex; to: Hex; data: Hex; maxFeePerGas?: Hex }[]; blockOverrides?: object; stateOverrides?: Record<Hex, { code: Hex }> }[] = []
+    const client = { request: async ({ method, params }: { method: string; params: [{ blockStateCalls: typeof asked }] }) => {
+      if (method === 'eth_getBlockByNumber') return block0
       const block = params[0].blockStateCalls[0]!
       asked.push(block)
       const { calls } = block
@@ -165,15 +167,42 @@ describe('trials', () => {
   }
   const call = { from: me, to: shop, value: 0n, data: '0xd0e30db0' } as const
   const look = { things: [{ kind: 'token' as const, asset: usdc as Hex }], permissions: [] }
+  type Asked = { asked: { calls: { gas: Hex; to: Hex; data: Hex; maxFeePerGas?: Hex }[]; blockOverrides?: object; stateOverrides?: Record<Hex, { code: Hex }> }[] }
   const run = async (...servers: never[]) => (await tryOut(servers, call, price, look)).result
   it('ask every server, for free and with the real fee', async () => {
     const a = server({ coin: [1000n, 900n], token: [5n, 25n] }), b = server({ coin: [1000n, 890n], token: [5n, 24n] })
     expect(await run(a, b)).toEqual({ coin: -110n, things: [19n], permissions: [] })
-    const [first, free, paid] = (a as { asked: { calls: { gas: Hex; maxFeePerGas?: Hex }[]; blockOverrides?: object }[] }).asked
+    const [first, free, paid] = (a as Asked).asked
     expect([first!.calls.length, free!.calls.length, paid!.calls.length]).toEqual([1, 5, 5])
     expect(free!.calls[2]!.maxFeePerGas).toBeUndefined()
     expect(paid!.calls[2]).toMatchObject({ gas: numberToHex(100_000), maxFeePerGas: '0xd' })
-    expect(paid!.blockOverrides).toEqual({ baseFeePerGas: '0xa' })
+    expect(paid!.blockOverrides).toEqual({ prevRandao: word(77), baseFeePerGas: '0xa' })
+  })
+  it('look to a contract like a real block', async () => {
+    const chance = async (block: object) => { block0 = block; const a = server({}); await run(a); return (a as Asked).asked.map((b) => { const { baseFeePerGas: _, ...rest } = b.blockOverrides as { baseFeePerGas?: Hex }; return rest }) }
+    try {
+      expect(await chance({ difficulty: '0x0', mixHash: word(77) })).toEqual(Array(3).fill({ prevRandao: word(77) }))
+      expect(await chance({ difficulty: '0x2', mixHash: word(900) })).toEqual(Array(3).fill({ prevRandao: word(2), difficulty: '0x2' }))
+      expect(await chance({})).toEqual([{}, {}, {}])
+    } finally { block0 = { difficulty: '0x0', mixHash: word(77) } }
+  })
+  it('read without leaving a trace, from an address that nobody can know', async () => {
+    const a = server({}), b = server({})
+    await run(a, b)
+    const places = [a, b].flatMap((s) => (s as Asked).asked).flatMap(({ stateOverrides, calls }) => {
+      if (!stateOverrides) return []
+      const [[reader, { code }]] = Object.entries(stateOverrides) as [[Hex, { code: Hex }]]
+      expect(code).toContain('fa') // STATICCALL
+      expect(calls.filter((_, i) => i !== (calls.length - 1) / 2).every((c) => c.to === reader)).toBe(true)
+      expect(calls[1]!.data.toLowerCase().startsWith(usdc.toLowerCase())).toBe(true)
+      return [reader]
+    })
+    expect([places.length, new Set(places).size]).toEqual([4, 4])
+    // Something happened in the trial that did not happen when nobody looked, or the other way round.
+    const moves = { logs: [log(usdc, 'Transfer', [shop, me], word(5))], token: [0n, 5n] as [bigint, bigint] }
+    await expect(run(server({}, moves))).rejects.toThrow('differs')
+    await expect(run(server(moves, {}))).rejects.toThrow('differs')
+    expect((await run(server(moves))).things).toEqual([5n])
   })
   it('do not count the fee, whether a server charges it or not', async () => {
     const free = { coin: [10_000_000n, 9_999_000n] as [bigint, bigint] }

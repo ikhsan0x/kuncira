@@ -1,7 +1,7 @@
 // Builds a call of a contract that an app asks for, tries it out, and reads it back from its bytes.
 import { type Address, encodeFunctionData, erc20Abi, erc721Abi, type Hex, type PublicClient, serializeTransaction, zeroAddress } from 'viem'
 import { type Network, networkByChain } from '../networks'
-import { tidy } from '../token-info'
+import { imitates, tidy } from '../token-info'
 import { type AssetInfo, type CallRequest, type Change, type Permission, type PermitKind, type PreparedCall, TransferError } from '../types'
 import { lookupToken } from './balances'
 import { isCall, readApproval, readCall } from './read'
@@ -52,12 +52,17 @@ export async function prepareCall({ client, each, network, from: owner, to: targ
   const granted = watched.permissions.map((p, i): Permission & { before: bigint } => ({ ...p, ...result.permissions[i]! })).filter((p) => p.amount > 0n && (p.amount >= p.before || direct(p)))
   const strangers = await Promise.all([...new Set(granted.map((p) => p.spender))].map((s) => isContract(each, s as Address)))
   if (strangers.includes(false)) throw new TransferError('stranger')
+  // Without this, a permission that nothing shows would look like the end of one.
+  if (approval?.amount && approval.spender !== zeroAddress && !granted.length) throw new TransferError('unclear')
   const balances = await Promise.all(granted.map((p) => (p.kind === 'token' || p.kind === 'permit2' ? client.readContract({ address: p.asset as Address, abi: erc20Abi, functionName: 'balanceOf', args: [from] }) : 0n)))
   const known = describe(client, network)
-  const coin: Change[] = result.coin ? [{ asset: 'native', amount: result.coin, info: { symbol: network.native.symbol, name: network.native.name, decimals: network.native.decimals, problem: 'known' } }] : []
+  // Coins that go along have left for sure. What came back in the trial is another line, because it may stay away the next time.
+  const coins = call.value && result.coin > -call.value ? [-call.value, result.coin + call.value] : [result.coin]
+  const coin = coins.filter(Boolean).map((amount): Change => ({ asset: 'native', amount, info: { symbol: network.native.symbol, name: network.native.name, decimals: network.native.decimals, problem: 'known' } }))
   return {
     unsigned, call: { to: call.to, value: call.value, data: call.data }, maxFee, stale: Date.now() + FRESH,
     effects: {
+      quiet: !coin.length && !moved.length && result.permissions.every((p) => p.amount === p.before),
       changes: [...coin, ...(await Promise.all(moved.map(async ({ kind, asset, id, amount }): Promise<Change> => ({ asset, amount, info: await known(asset, kind !== 'token'), ...(id !== undefined && { id }) }))))],
       permissions: await Promise.all(granted.map(async ({ before: _, ...p }, i) => ({ ...p, balance: balances[i]!, info: await known(p.asset as Address, p.kind === 'nft' || p.kind === 'all') }))),
     },
@@ -73,7 +78,8 @@ export function describe(client: PublicClient, network: Network) {
     const found = collection ? null : await lookupToken(client, network, asset)
     if (found) return { symbol: found.token.symbol, name: found.token.name, decimals: found.token.decimals, problem: found.problem }
     const [symbol, name] = (await client.multicall({ contracts: (['symbol', 'name'] as const).map((functionName) => ({ address: asset, abi: erc20Abi, functionName })) })).map((r) => (r.status === 'success' ? String(r.result) : ''))
-    return { symbol: tidy(symbol!, 12), name: tidy(name!, 40), decimals: null, problem: tidy(symbol!, 12) || tidy(name!, 40) ? 'none' : 'nameless' }
+    const info = { symbol: tidy(symbol!, 12), name: tidy(name!, 40), decimals: null }
+    return { ...info, problem: !info.symbol && !info.name ? 'nameless' : [info.symbol, info.name].some((text) => imitates(network, text)) ? 'impostor' : 'none' }
   }
   return (asset: Address, collection: boolean) => { const key = `${asset} ${collection}`; let info = asked.get(key); if (!info) asked.set(key, (info = read(asset, collection))); return info }
 }

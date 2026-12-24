@@ -1,7 +1,9 @@
 // Reads the real networks. Runs only with KUNCIRA_LIVE=1, as in scripts/check.sh --online.
 import { describe, expect, it } from 'vitest'
 import { openChain, readBalances } from '../src/lib/chain'
-import { type Family, NETWORKS } from '../src/lib/chain/networks'
+import { connect } from '../src/lib/chain/evm/client'
+import { cannot, chanceOf, simulate } from '../src/lib/chain/evm/simulate'
+import { type Family, MULTICALL, NETWORKS } from '../src/lib/chain/networks'
 
 // Well-known public addresses
 const BIP84 = 'xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V' // of the example phrase in BIP-84
@@ -20,5 +22,20 @@ describe.runIf(process.env.KUNCIRA_LIVE === '1')('live networks', () => {
     expect((await chain.lookup(token.address))?.problem).toBe('known')
     // On Sui, the name of a coin does not look like an address.
     expect(await chain.lookup(network.family.startsWith('sui') ? `${owner}::none::NONE` : owner)).toBeNull()
+  })
+
+  // A contract must not be able to tell a trial from a real block by its random number. This also runs the code for reading.
+  it.each(NETWORKS.filter((n) => n.family === 'evm').map((n) => [n.name, n] as const))('a trial on %s looks real', { timeout: 40_000 }, async (_, network) => {
+    const reader = '0x5a17e00000000000000000000000000000c0de01'
+    const difficulty = '0x72425d9d' // getCurrentBlockDifficulty()
+    const seen = await Promise.allSettled((await connect(network)).each.map(async (client) => {
+      const chance = await chanceOf(client)
+      const [answer] = await simulate(client, [{ from: '0x0000000000000000000000000000000000000001', to: reader, data: `${MULTICALL}${difficulty.slice(2)}` as `0x${string}` }], chance, 0n, reader)
+      return [answer!.returnData, chance.prevRandao]
+    }))
+    for (const s of seen) if (s.status === 'fulfilled') expect(BigInt(s.value[0]!)).toBe(BigInt(s.value[1] ?? 0))
+    // Avalanche has no trials, so calls are refused there.
+    if (network.id === 'avalanche') for (const s of seen) expect(s.status === 'rejected' && cannot(s.reason)).toBe(true)
+    else expect(seen.some((s) => s.status === 'fulfilled')).toBe(true)
   })
 })

@@ -427,6 +427,7 @@
     <string name="risk_unlimited">Izin ini tanpa batas. Semua token itu bisa diambil, juga yang Anda dapat nanti.</string>
     <string name="risk_over">Izin ini lebih besar daripada saldo Anda, jadi token yang Anda dapat nanti juga bisa diambil.</string>
     <string name="risk_fake">Token yang masuk punya nama koin resmi, tetapi alamat kontraknya berbeda. Kemungkinan besar ini token palsu.</string>
+    <string name="risk_nothing">Percobaan tidak menemukan perubahan pada koin, token, NFT, atau izin. Transaksi seperti ini tetap bisa memberi orang lain kuasa atas aset Anda di tempat lain, misalnya simpanan atau pinjaman.</string>
     <string name="risk_data">Kuncira tidak tahu apa akibat data ini. Tanda tangan seperti ini bisa dipakai untuk menjual atau memindahkan aset Anda, tanpa biaya dan tanpa pemberitahuan.</string>
     <string name="risk_sure">Saya sudah memeriksanya, dan tetap ingin melanjutkan</string>
     <string name="call_rejected">Transaksi ini akan gagal, jadi Kuncira tidak mengirimnya.</string>
