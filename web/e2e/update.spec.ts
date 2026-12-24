@@ -19,7 +19,7 @@ test('installs a new version only when the user agrees', async ({ page }) => {
   })
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
   await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`)
-  const version = (await page.getByText(/versi 0\.1\.0/).textContent())!.match(/0\.1\.0\+\w+/)![0]
+  const version = (await page.getByText(/versi 0\.1\.0/).textContent())!.match(/0\.1\.0(-preview)?\+\w+/)![0]
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload()
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
