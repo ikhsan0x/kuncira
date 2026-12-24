@@ -30,6 +30,8 @@ test('receives and sends Dogecoin on one address @both', async ({ page, traffic 
   await expect(review.getByText('0,03164 DOGE', { exact: false }).first()).toBeVisible() // 226 bytes at 14,000 koinu
   await page.screenshot(shot('review'))
   await review.getByRole('button', { name: 'Kirim 250 DOGE' }).click()
+  // The payment arrives a moment before the app opens its page.
+  await expect(page.getByRole('heading', { name: 'Mengirim 250 DOGE' })).toBeVisible()
   await expect.poll(() => node.balance(FRIEND)).toBe(25_000_000_000n)
   await node.mine()
   await reopen(page)

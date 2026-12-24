@@ -38,6 +38,8 @@ test('sends Litecoin that came from its private side', async ({ page, traffic })
   await expect(review.getByText('Anda belum pernah mengirim')).toBeVisible()
   await page.screenshot(shot('review'))
   await review.getByRole('button', { name: 'Kirim 0,2 LTC' }).click()
+  // The payment arrives a moment before the app opens its page.
+  await expect(page.getByRole('heading', { name: 'Mengirim 0,2 LTC' })).toBeVisible()
   await expect.poll(() => node.balance(FRIEND)).toBe(20_000_000n)
   await node.mine()
   await reopen(page)
