@@ -15,7 +15,8 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "org.kuncira.wallet"
+        // Phones know the app by this name, so it can never change after the first release. The packages of the code are something else.
+        applicationId = "space.kevincode.kuncira"
         minSdk = 30 // the first version that can ask for a fingerprint or PIN on every use of a key
         targetSdk = 37
         versionCode = 1
