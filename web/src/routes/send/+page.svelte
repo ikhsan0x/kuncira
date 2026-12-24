@@ -2,22 +2,19 @@
   import { goto } from '$app/navigation'
   import { page } from '$app/state'
   import { amountOf, app, valueOf } from '#lib/app.svelte.ts'
-  import { parseAmount, showCents, showExact, toCents } from '#lib/amount.ts'
-  import { checkAddress, kindOf, shortAddress } from '#lib/chain/index.ts'
+  import { parseAmount, showExact } from '#lib/amount.ts'
+  import { checkAddress, kindOf } from '#lib/chain/index.ts'
   import { type Prepared, type Speed, TransferError } from '#lib/chain/types.ts'
   import { dollars, settings, t } from '#lib/settings.svelte.ts'
   import { addressProblem } from '#lib/ui/address-text.ts'
   import Bar from '#lib/ui/Bar.svelte'
   import Coin from '#lib/ui/Coin.svelte'
-  import FullAddress from '#lib/ui/FullAddress.svelte'
   import Icon from '#lib/ui/Icon.svelte'
-  import KeyMark from '#lib/ui/KeyMark.svelte'
   import Note from '#lib/ui/Note.svelte'
   import Scanner from '#lib/ui/Scanner.svelte'
+  import { describeTransfer, type Problem, transferProblem } from '#lib/ui/transfer.ts'
+  import TransferFacts from '#lib/ui/TransferFacts.svelte'
 
-  const NOTES = { activation: 'noteActivation', 'first-token': 'noteFirstToken', 'token-account': 'noteTokenAccount', unused: 'noteUnused', waiting: 'noteWaiting', refund: 'noteRefund', memo: 'noteMemo', 'new-account': 'noteNewAccount' } as const
-  /** Notes that do not explain the fee. */
-  const QUIET = ['unused', 'waiting', 'memo', 'new-account']
   const SPEEDS = { slow: 'speedSlow', normal: 'speedNormal', fast: 'speedFast' } as const
   const duration = (minutes: number) => (minutes >= 1440 ? t('oneDay') : minutes === 60 ? t('oneHour') : t('minutes', { n: minutes }))
   const id = (h: { network: { id: string }; asset: string }) => `${h.network.id}/${h.asset}`
@@ -36,7 +33,7 @@
   let tried = $state(false)
   let scanning = $state(false)
   let busy = $state(false)
-  let error = $state<{ field?: 'to' | 'amount'; text: string; gas?: boolean } | null>(null)
+  let error = $state<Problem | null>(null)
   let prepared = $state.raw<Prepared | null>(null)
 
   const to = $derived(holding ? checkAddress(holding.network, recipient) : null)
@@ -79,23 +76,7 @@
       const chain = await app.chain(h.network)
       const result = await chain.prepare({ from: app.ownerOn(h.network), to: target, holding: h, native, amount: all ? 'all' : amount!, speed, pending: app.waitingOn(h.network), memo: memoLimit ? memo.trim() : '' })
       if (holding && id(holding) === id(h) && to?.address === target) prepared = result
-    } catch (e) {
-      const values = { network: h.network.name, symbol: h.network.native.symbol, amount: amountOf(h) }
-      const problem = e instanceof TransferError ? e.problem : null
-      if (problem === 'gas') error = { field: 'amount', text: t('gasNone', values), gas: true }
-      else if (problem === 'self' || problem === 'contract' || problem === 'invalid') error = { field: 'to', text: t(problem === 'self' ? 'selfTransfer' : problem === 'contract' ? 'contractRecipient' : 'invalidRecipient', values) }
-      else if (problem === 'busy') error = { text: t('sendBusy') }
-      else if (problem === 'waiting') error = { field: 'amount', text: t('waitingCoins', { ...values, n: kindOf(h.network).speeds!.normal }) }
-      else if (problem === 'min-new' || problem === 'min-left' || problem === 'min-send') error = { field: 'amount', text: t(problem === 'min-new' ? 'minNew' : problem === 'min-left' ? 'minLeft' : 'minSend', { ...values, amount: showExact((e as TransferError).least, h.network.native.decimals, settings.separators) }) }
-      else if (problem === 'reserve') error = { field: 'amount', text: t('reserve', { ...values, amount: showExact((e as TransferError).least, h.network.native.decimals, settings.separators) }) }
-      else if (problem === 'tag') error = { text: t('tagNeeded') }
-      else if (problem === 'refusal') error = { field: 'to', text: t('refusal', { symbol: h.symbol }) }
-      else if (problem === 'token-contract') error = { field: 'to', text: t('tokenContract') }
-      else if (problem === 'balance') error = { field: 'amount', text: t('amountOver', { ...values, symbol: h.symbol }) }
-      else if (problem === 'amount') error = { field: 'amount', text: t('amountZero') }
-      else if (problem === 'frozen') error = { text: t('frozen', { symbol: h.symbol }) }
-      else error = { text: t(problem === 'rejected' ? 'rejected' : 'prepareFailed', values) }
-    }
+    } catch (e) { error = transferProblem(e, h) }
     busy = false
   }
   async function send() {
@@ -109,24 +90,8 @@
     } catch (e) { error = { text: e instanceof TransferError && e.problem === 'expired' ? t('expired') : t('sendFailed', { reason: (e as Error).message }) }; prepared = null }
     busy = false
   }
-  // Everything below comes from the signed bytes, not from the form.
-  const view = $derived.by(() => {
-    if (!prepared || !holding || !native) return null
-    const { transfer: x, maxFee } = prepared
-    const [s, symbol] = [settings.separators, native.symbol]
-    const isNative = x.asset === 'native'
-    const cents = holding.price ? toCents(x.amount, holding.decimals, holding.price) : null
-    const feeCents = native.price ? toCents(maxFee, native.decimals, native.price) : null
-    const own = app.ownAccount(x.to)
-    return {
-      to: x.to, memo: x.memo, amount: `${showExact(x.amount, holding.decimals, s)}`, value: cents !== null && !holding.network.testnet ? showCents(cents, s) : null,
-      fee: `${showExact(maxFee, native.decimals, s)} ${symbol}`, feeValue: feeCents && !holding.network.testnet ? dollars(showCents(feeCents, s)) : '',
-      total: isNative ? `${showExact(x.amount + maxFee, native.decimals, s)} ${symbol}` : `${showExact(x.amount, holding.decimals, s)} ${holding.symbol}`,
-      relation: own ? t('ownRecipient', { name: own }) : app.hasSentTo(x.to) ? t('knownRecipient') : t('newRecipient'), familiar: !!own || app.hasSentTo(x.to),
-      // The second test needs no price, because a dishonest server could hide it.
-      high: (cents !== null && feeCents !== null && feeCents > 100n && feeCents * 10n > cents) || maxFee * 10n >= native.balance,
-    }
-  })
+  // Everything here comes from the signed bytes, not from the form.
+  const view = $derived(prepared && holding && native ? describeTransfer(prepared, holding, native) : null)
 </script>
 
 {#if scanning && holding}<Scanner network={holding.network} onaddress={(a, note) => { recipient = a; if (note) memo = note; scanning = false; change() }} onclose={() => (scanning = false)} />{/if}
@@ -173,19 +138,7 @@
     </form>
     {#if view}
       <section class="stack review" aria-label={t('review')}>
-        <div><p class="big" data-testid="review-amount">{view.amount} {holding.symbol}</p>{#if view.value}<p class="muted">{t('about', { value: dollars(view.value) })}</p>{/if}</div>
-        <div class="card stack tight"><div class="row between"><h2>{t('toLabel')}</h2><KeyMark address={view.to} width={66} /></div><FullAddress address={view.to} large /></div>
-        {#if view.familiar || !prepared?.notes?.includes('unused')}<Note icon={view.familiar ? 'check' : 'alert'}>{view.relation}</Note>{/if}
-        {#if holding.network.testnet}<Note icon="alert">{t('testCoins')}</Note>{/if}
-        {#each prepared?.notes as note (note)}<Note icon={note === 'refund' ? 'check' : 'alert'} bad={note === 'memo' || (view.high && !QUIET.includes(note) && note !== 'refund')}>{t(NOTES[note], { network: holding.network.name, symbol: holding.symbol, coin: native.symbol })}</Note>{/each}
-        {#if view.high && !prepared?.notes?.some((n) => !QUIET.includes(n))}<Note bad>{t('highFee')}</Note>{/if}
-        <dl class="facts">
-          {#if view.memo}<div><dt>{t(tag ? 'tag' : 'memo')}</dt><dd class="mono">{view.memo}</dd></div>{/if}
-          <div><dt>{t('from')}</dt><dd>{app.accountName}{#if !kindOf(holding.network).receive}, <span class="nowrap">{shortAddress(app.addressOn(holding.network))}</span>{/if}</dd></div>
-          <div><dt>{t('network')}</dt><dd>{holding.network.name}</dd></div>
-          <div><dt>{t('maxFee')}</dt><dd>{view.fee}{#if view.feeValue}, <span class="nowrap">{view.feeValue}</span>{/if}</dd></div>
-          <div><dt>{t('totalOut')}</dt><dd class="strong">{view.total}</dd></div>
-        </dl>
+        <TransferFacts {view} notes={prepared?.notes ?? []} {holding} {native} />
         <div class="bottom stack tight"><p class="small muted center">{t('irreversible')}</p>
           <button type="button" class="btn" disabled={busy || !app.online} onclick={send}><Icon name="send" size={20} width={2} />{busy ? t('sending') : t('sendNow', { amount: view.amount, symbol: holding.symbol })}</button>
           <button type="button" class="btn plain" disabled={busy} onclick={() => (prepared = null)}>{t('edit')}</button></div>
@@ -210,14 +163,12 @@
   .speeds input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
   .speeds small { color: var(--text-muted); }
   .speed-hint { margin-top: -10px; }
-  .big { font-size: clamp(26px, 9vw, 40px); line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; overflow-wrap: anywhere; }
-  .review h2 { font-size: 15px; font-weight: 600; color: var(--text-muted); }
   .review { gap: 18px; }
   @media (max-width: 899px) { .reviewing .form { display: none; } }
   @media (min-width: 900px) {
     .page { display: grid; grid-template-columns: repeat(2, minmax(0, 480px)); gap: 20px 56px; align-items: start; align-content: start; }
     .review { padding: 26px; border-radius: var(--radius-panel); background: var(--background); }
-    .review .card { background: var(--surface) !important; }
+    .review :global(.card) { background: var(--surface) !important; }
     .reviewing .go { display: none; }
   }
 </style>

@@ -1,4 +1,5 @@
 // The state of the open wallet. Everything in `data` is stored encrypted by the vault worker.
+import { type Hex, recoverMessageAddress } from 'viem'
 import { showAmount, showCents, toCents } from './amount'
 import { forgetAccounts, KINDS, kindOf, openChain, readBalances, shortAddress } from './chain'
 import { fetchHistory, mergeHistory } from './chain/etherscan'
@@ -9,6 +10,8 @@ import { settings, t } from './settings.svelte'
 import { openVault } from './vault/client'
 import type { AccountAddresses } from './vault/signers'
 
+/** A connected app. `saved` holds the keys of the connection, so it is kept like everything else here: encrypted. */
+export type SavedApp = { id: string; saved: string; name: string; url: string; account: number; expires: number }
 export type WalletData = { version: 1; accounts: { name: string }[]; current: number; tokens: { networkId: string; token: Token }[]; sent: Record<string, HistoryItem[]>; rpc: Record<string, string>; etherscanKey: string; testnets: boolean; hidden: string[]
   /** Transfers seen on networks whose servers forget them, by address. */
   seen: Record<string, HistoryItem[]>
@@ -18,10 +21,12 @@ export type WalletData = { version: 1; accounts: { name: string }[]; current: nu
   paper: boolean
   /** Where the passkey was the last time that it was used, for wallets that are made from one. */
   cloud: 'cloud' | 'pending' | null
+  /** The connected apps. */
+  apps: SavedApp[]
 }
 type Reading = { items: Holding[]; time: number; failed: boolean }
 export type Status = 'starting' | 'insecure' | 'elsewhere' | 'broken' | 'empty' | 'locked' | 'open'
-const fresh = (): WalletData => ({ version: 1, accounts: [{ name: t('mainAccount') }], current: 0, tokens: [], sent: {}, rpc: {}, etherscanKey: '', testnets: false, hidden: [], seen: {}, next: {}, paper: true, cloud: null })
+const fresh = (): WalletData => ({ version: 1, accounts: [{ name: t('mainAccount') }], current: 0, tokens: [], sent: {}, rpc: {}, etherscanKey: '', testnets: false, hidden: [], seen: {}, next: {}, paper: true, cloud: null, apps: [] })
 
 class App {
   status = $state<Status>('starting')
@@ -42,6 +47,8 @@ class App {
   #asked = 0
   #poll: ReturnType<typeof setTimeout> | undefined
   readonly #checked = new Map<string, number>()
+  /** The connections to apps follow the wallet: they open and close with it. */
+  connections: { opened(): void; closed(): void; erasing(): Promise<void> } | undefined
 
   /** The EVM address stands for the whole account: its drawing comes from it. For receiving use `addressOn`. */
   address = $derived(this.addresses[this.data.current]?.evm ?? '0x')
@@ -142,7 +149,7 @@ class App {
   reveal = (password: string) => this.#vault.reveal(password)
   changePassword = (current: string, next: string) => this.#vault.changePassword(current, next)
   lock = () => this.#vault.lock()
-  async erase() { await this.#vault.erase(); this.#closed(); location.hash = '#/'; location.reload() }
+  async erase() { await this.connections?.erasing(); await this.#vault.erase(); this.#closed(); location.hash = '#/'; location.reload() }
   setIdle(minutes: number) { settings.setIdle(minutes); return this.#vault.setIdle(minutes) }
 
   async #opened(data: WalletData) {
@@ -152,8 +159,10 @@ class App {
     void this.refresh()
     void this.refreshHistory()
     this.#watch()
+    this.connections?.opened()
   }
   #closed() {
+    this.connections?.closed()
     this.#round++
     this.#asked++
     clearTimeout(this.#poll)
@@ -279,6 +288,16 @@ class App {
   /** Transfers from this account that the network has not settled. */
   waitingOn = (network: Network) => this.sent.filter((i) => i.networkId === network.id && i.status === 'pending').map((i) => i.hash)
   hasSentTo = (address: Address) => this.history.some((i) => i.direction === 'out' && i.status !== 'failed' && (i.other === address || !!kindOf(networkById(i.networkId)!).same?.(i.other, address)))
+
+  /** Reads the balances of the open account on one network now, also of a token that is not in the wallet. */
+  balances = async (network: Network, extra?: Token) => readBalances(await this.chain(network), network, this.ownerOn(network), [...this.customTokens(network), ...(extra ? [extra] : [])], this.chain)
+
+  /** Signs a text for an app, and makes sure that the right account did. */
+  async signMessage(account: number, message: Hex): Promise<Hex> {
+    const signature = await this.#vault.signMessage(account, message)
+    if ((await recoverMessageAddress({ message: { raw: message }, signature })) !== this.addresses[account]?.evm) throw new Error('Signed by the wrong account')
+    return signature
+  }
 
   /** Signs, records and broadcasts. The record is saved first, so a lost connection never hides a transfer. */
   async send(network: Network, holding: Holding, prepared: Prepared): Promise<string> {

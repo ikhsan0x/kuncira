@@ -5,7 +5,9 @@
   import type { Address } from '../chain/types'
   import { t } from '../settings.svelte'
   import Icon from './Icon.svelte'
-  let { network, onaddress, onclose }: { network: Network; onaddress: (a: Address, memo?: string) => void; onclose: () => void } = $props()
+  /** Looks for an address on a network, or for the link of an app. */
+  type Goal = { network: Network; onaddress: (a: Address, memo?: string) => void; onlink?: undefined } | { network?: undefined; onaddress?: undefined; onlink: (link: string) => void }
+  const { onclose, ...goal }: Goal & { onclose: () => void } = $props()
   let dialog: HTMLDialogElement
   let video: HTMLVideoElement
   let problem = $state('')
@@ -26,10 +28,13 @@
         context.drawImage(video, 0, 0, canvas.width, canvas.height)
         let text = ''
         try { text = decodeQR(context.getImageData(0, 0, canvas.width, canvas.height)) } catch { /* no code in view */ }
-        if (text) {
-          const found = kindOf(network).fromScan(text)
-          if (found.address) return onaddress(found.address, found.memo)
-          problem = t('scanOther', { network: network.name })
+        if (text && goal.onlink) {
+          if (text.startsWith('jabat:')) return goal.onlink(text)
+          problem = t('scanAppOther')
+        } else if (text && goal.network) {
+          const found = kindOf(goal.network).fromScan(text)
+          if (found.address) return goal.onaddress(found.address, found.memo)
+          problem = t('scanOther', { network: goal.network.name })
         }
       }
       timer = setTimeout(look, 150)
@@ -43,9 +48,9 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="scan" {onclose}>
-  <header class="row"><button type="button" class="icon" aria-label={t('close')} onclick={() => dialog.close()}><Icon name="back" /></button><h1 id="scan">{t('scanTitle')}</h1></header>
+  <header class="row"><button type="button" class="icon" aria-label={t('close')} onclick={() => dialog.close()}><Icon name="back" /></button><h1 id="scan">{t(goal.onlink ? 'scanApp' : 'scanTitle')}</h1></header>
   <div class="frame"><video bind:this={video} playsinline muted></video></div>
-  <div class="stack tight center words"><p>{t('scanText')}</p><p class="small soft">{t('scanPrivate')}</p>{#if problem}<p role="alert">{problem}</p>{/if}</div>
+  <div class="stack tight center words"><p>{t(goal.onlink ? 'scanAppText' : 'scanText')}</p><p class="small soft">{t('scanPrivate')}</p>{#if problem}<p role="alert">{problem}</p>{/if}</div>
 </dialog>
 
 <style>

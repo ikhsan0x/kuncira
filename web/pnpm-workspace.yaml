@@ -15,5 +15,7 @@ minimumReleaseAgeExclude:
   - litesvm-linux-x64-gnu@1.6.5
   - litesvm-linux-x64-musl@1.6.5
   - litesvm@1.6.5
+  - '@jabat/core@0.1.1'
+  - '@jabat/relay@0.1.1'
 allowBuilds:
   '@foundry-rs/anvil': false

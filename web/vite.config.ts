@@ -33,8 +33,8 @@ export default defineConfig({
           'media-src': ['self', 'blob:'],
           'manifest-src': ['self'],
           'worker-src': ['self'],
-          // Users can choose their own RPC server, including one on this computer.
-          'connect-src': ['self', 'https:', 'http://localhost:*', 'http://127.0.0.1:*'],
+          // Users can choose their own RPC server, including one on this computer. Every app brings its own relay, over a web socket.
+          'connect-src': ['self', 'https:', 'http://localhost:*', 'http://127.0.0.1:*', 'wss:', 'ws://localhost:*', 'ws://127.0.0.1:*'],
           'base-uri': ['none'],
           'form-action': ['none'],
           'require-trusted-types-for': ['script'],

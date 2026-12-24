@@ -25,6 +25,7 @@
         <KeyMark address={app.address} />
         <span><b>{app.accountName}</b><small class="mono muted">{shortAddress(app.address)}</small></span><Icon name="down" size={18} width={2} />
       </a>
+      <a class="icon phone apps" href="#/apps" aria-label={t('apps')}><Icon name="link" /></a>
       <button type="button" class="icon phone" aria-label={t('lockNow')} onclick={() => app.lock()}><Icon name="lock" /></button>
     </div>
     <div class="money">
@@ -76,6 +77,7 @@
   .account b, .account small { display: block; }
   .account small { font-size: 13px; }
   .phone { margin-right: -10px; }
+  .apps { margin: 0 -8px 0 auto; }
   .money { display: flex; flex-direction: column; gap: 26px; }
   .total { margin-top: 4px; font-size: clamp(34px, 11.5vw, 46px); line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; }
   .total span { font-size: 22px; font-weight: 600; letter-spacing: 0; color: var(--on-band-muted); }
