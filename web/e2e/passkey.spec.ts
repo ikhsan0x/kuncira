@@ -78,6 +78,7 @@ test('creates, opens and restores a wallet with a passkey @both', async ({ page,
   await page.screenshot(shot('settings'))
   await go(page, '#/settings/seed')
   await press(page, 'Tampilkan')
+  await expect(page.locator('ol li b')).toHaveCount(12)
   const phrase = await page.locator('ol li b').allTextContents()
   expect(phrase).toHaveLength(12)
   await press(page, 'Sudah saya catat')

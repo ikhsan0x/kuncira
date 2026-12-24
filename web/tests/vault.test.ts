@@ -47,7 +47,8 @@ describe('vault', { timeout: 30_000 }, () => {
     const vault = new Vault(store)
     const phrase = newMnemonic(24)
     await vault.create(phrase, PASSWORD, { note: 'rahasia-state' })
-    const raw = JSON.stringify(store.record)
+    // Without the names of the fields, because three of them are words that a phrase can have: version, memory and secret.
+    const raw = JSON.stringify(store.record).replace(/"\w+":/g, '')
     for (const word of [...phrase.split(' ').filter((w) => w.length > 5), 'rahasia-state', PASSWORD, vault.addresses(1)[0]!]) expect(raw).not.toContain(word)
     expect(store.sealed.kdf).toMatchObject({ name: 'argon2id', memory: 65536, iterations: 3 })
   })
