@@ -154,7 +154,9 @@ async function xrp(network, url) {
   const Account = network.testnet ? 'rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe' : 'rEb8TK3gBgk5auZkwc6sHnwrGVJH8DuaLh'
   const test = await ask('simulate', { tx_json: { TransactionType: 'Payment', Account, Destination: 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh', DestinationTag: 1, Amount: '1000000' } })
   need(test.engine_result === 'tesSUCCESS', `${network.id}: ${url} cannot try a payment: ${test.engine_result ?? test.error}`)
-  need(Number((await ask('fee')).drops.open_ledger_fee) >= 10 && (await ask('account_tx', { account: Account, limit: 2 })).transactions.length > 0, `${network.id}: ${url} has no fee or no history`)
+  // The test network's server keeps only about an hour, in which this account may have done nothing.
+  const { transactions } = await ask('account_tx', { account: Account, limit: 2 })
+  need(Number((await ask('fee')).drops.open_ledger_fee) >= 10 && Array.isArray(transactions) && (network.testnet || transactions.length > 0), `${network.id}: ${url} has no fee or no history`)
   need((await ask('tx', { transaction: 'AB'.repeat(32) })).error === 'txnNotFound' && (await ask('submit', { tx_blob: '1200' })).error === 'invalidTransaction', `${network.id}: ${url} does not explain a refusal`)
 }
 async function sui(network, url) {
