@@ -14,6 +14,16 @@
 
 The tools listed under "Run the checks" in the [README](../README.md), with JDK 25 and the Android SDK for the Android app. Without `ANDROID_HOME` only the web app is built.
 
+On Ubuntu 26.04 one script installs them. On Windows, run `wsl --install` in PowerShell as administrator first, restart, and work in the Ubuntu window from then on. Clone the repository there, not under `/mnt/c`.
+
+```bash
+scripts/setup-ubuntu.sh
+```
+
+```bash
+source ~/.kuncira-tools/env.sh
+```
+
 ## The signing key
 
 Android installs an update only when it is signed with the same key as the app on the phone. Whoever has the key can publish an update that empties wallets, and losing it means that nobody can ever update again. Create it once, on a computer you trust:
