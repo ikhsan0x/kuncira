@@ -19,10 +19,11 @@ The tools listed under "Run the checks" in the [README](../README.md), with JDK 
 Android installs an update only when it is signed with the same key as the app on the phone. Whoever has the key can publish an update that empties wallets, and losing it means that nobody can ever update again. Create it once, on a computer you trust:
 
 ```bash
-keytool -genkeypair -v -keystore ~/kuncira-release.p12 -storetype PKCS12 -alias kuncira -keyalg RSA -keysize 4096 -validity 20000
+keytool -genkeypair -v -keystore ~/kuncira-release.p12 -storetype PKCS12 -alias kuncira -keyalg RSA -keysize 4096 -validity 20000 -dname "CN=Kuncira"
 ```
 
-- Keep two offline copies, in different places, and the password in another place.
+- The name after `CN=` is in every APK for everyone to read, and can never change. So it names the app, and no person.
+- Keep two offline copies, in different places, and the password in another place. Open each copy once with the next command: it must show the same fingerprint.
 - Never put it in this repository, in a chat, or on a build server.
 - Publish the fingerprint of its certificate next to the downloads, so people can compare it. It is the line that starts with `SHA256:`.
 
