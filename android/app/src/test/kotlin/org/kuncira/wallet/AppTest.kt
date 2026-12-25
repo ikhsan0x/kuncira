@@ -150,6 +150,7 @@ abstract class AppTest {
 
     /** Every group of the address must be readable, on any phone. */
     protected fun assertAddressIsWhole(address: Address = model.address) {
+        until("the address") { compose.onAllNodes(hasTestTag("address"), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         val groups = compose.onNodeWithTag("address", useUnmergedTree = true).onChildren().fetchSemanticsNodes()
         assertEquals(address.groups.size, groups.size)
         for (group in groups) {

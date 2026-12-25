@@ -1,3 +1,5 @@
+import com.sun.management.OperatingSystemMXBean
+import java.lang.management.ManagementFactory
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -8,6 +10,7 @@ plugins {
 }
 
 fun environment(name: String): String? = providers.environmentVariable(name).orNull
+val memory = ManagementFactory.getPlatformMXBean(OperatingSystemMXBean::class.java).totalMemorySize // in bytes
 
 android {
     namespace = "org.kuncira.wallet"
@@ -98,7 +101,8 @@ android {
             it.systemProperty("kuncira.film", environment("KUNCIRA_FILM").orEmpty()) // "true" saves every frame of the opening in build/film
             it.jvmArgs("--enable-native-access=ALL-UNNAMED")
             it.maxHeapSize = "2g"
-            it.maxParallelForks = 3
+            // Every process takes up to 2 GB, besides Gradle and the Kotlin compiler. WSL on a computer with 16 GB offers only half of it.
+            it.maxParallelForks = if (memory < 12_000_000_000) 1 else 3
         }
     }
     lint {
