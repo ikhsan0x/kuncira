@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "space.kevincode.kuncira",
-      "sha256_cert_fingerprints": []
+      "sha256_cert_fingerprints": ["0A:66:30:1F:5F:C7:05:DB:2C:8E:70:1D:6A:8A:D1:03:56:7F:EF:90:3F:62:DA:B4:2A:B0:89:61:E8:71:5B:AE"]
     }
   }
 ]
