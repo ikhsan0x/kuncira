@@ -25,13 +25,17 @@ import org.kuncira.core.hexToBytes
 import org.kuncira.core.json
 import org.kuncira.core.toHex
 
-/** The network answered, and refuses the transaction or call itself. */
-class RpcException(val code: Int, message: String) : Exception(message)
+/** The network answered, and refuses the transaction or call itself. [data] is what a contract said about it, in hex. */
+class RpcException(val code: Int, message: String, val data: String? = null) : Exception(message)
+/** The server answered with an error of its own. */
+class ServerException(val code: Int, message: String) : IOException(message)
 
 /** Talks to one EVM network. A custom server is used alone, for privacy. Otherwise the next server is tried when one does not answer. */
 class Rpc(val network: Network, custom: String? = null, private val http: Http = Http()) {
     private val urls = if (custom != null) listOf(custom) else network.rpc
     @Volatile private var checked = emptySet<String>()
+    /** The same network through one server at a time, for questions that all of them have to answer. */
+    val each: List<Rpc> by lazy { urls.map { Rpc(network, it, http) } }
 
     suspend fun call(method: String, vararg params: JsonElement): JsonElement {
         var last: IOException? = null
@@ -57,8 +61,8 @@ class Rpc(val network: Network, custom: String? = null, private val http: Http =
         (answer["error"] as? JsonObject)?.let { error ->
             val text = error["message"]?.jsonPrimitive?.contentOrNull ?: "Unknown error"
             val code = error["code"]?.jsonPrimitive?.intOrNull ?: 0
-            if (code == 3 || (ABOUT_THE_TRANSACTION.containsMatchIn(text) && !BUSY.containsMatchIn(text))) throw RpcException(code, text)
-            throw IOException(text) // limits, plans and missing data are problems of this server, so another one may still answer
+            if (code == 3 || (ABOUT_THE_TRANSACTION.containsMatchIn(text) && !BUSY.containsMatchIn(text))) throw RpcException(code, text, (error["data"] as? JsonPrimitive)?.takeIf { it.isString }?.content)
+            throw ServerException(code, text) // limits, plans and missing data are problems of this server, so another one may still answer
         }
         return answer["result"] ?: throw IOException("The answer is empty")
     }

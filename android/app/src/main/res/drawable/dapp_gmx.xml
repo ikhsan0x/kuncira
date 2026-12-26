@@ -1,0 +1,11 @@
+<!-- The logo of GMX, unchanged, from https://github.com/0xa3k5/web3icons (MIT License) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M21 19.0001L12.015 5L3 19.0001H15.5599L12.01 13.655L10.26 16.5H8.38501L12.015 10.85L17.26 19.0001H21Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:endX="6.37501" android:endY="20.3301" android:startX="12.6501" android:startY="5.36499" android:type="linear">
+                <item android:color="#FC03D1CF" android:offset="0" />
+                <item android:color="#4E09F8" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

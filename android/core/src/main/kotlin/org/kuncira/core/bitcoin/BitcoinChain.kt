@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.kuncira.core.Address
 import org.kuncira.core.Chain
+import org.kuncira.core.Details
 import org.kuncira.core.FoundToken
 import org.kuncira.core.HistoryPage
 import org.kuncira.core.HistoryProblem
@@ -76,6 +77,13 @@ internal class BitcoinChain(private val coin: Coin, private val network: Network
         answers.firstNotNullOfOrNull { a -> a.getOrNull()?.takeIf { it.confirmed } }?.let { return Outcome.Done(true, BigInteger.valueOf(it.fee)) }
         val unknown = answers.all { it.isSuccess && it.getOrNull() == null }
         return if (unknown && System.currentTimeMillis() > time + Compose.PATIENCE) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
+    }
+
+    override suspend fun details(hash: String, time: Long, owner: Address): Details? {
+        val answers = servers.every { Explorer.of(it).one(hash) }
+        val found = answers.mapNotNull { it.getOrNull() }
+        if (answers.none { it.isSuccess }) throw answers.first().exceptionOrNull()!!
+        return (found.find { it.confirmed } ?: found.firstOrNull())?.let { tx -> Compose.details(tx) { servers.talk { Explorer.of(it).height() } } }
     }
 
     override suspend fun history(owner: Address, custom: List<Token>, stored: (String) -> Boolean): HistoryPage {

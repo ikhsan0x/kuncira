@@ -3,8 +3,25 @@ package org.kuncira.core
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+/**
+ * Reads JSON that a website or an app wrote. It throws [IllegalArgumentException] when that is no JSON. The parser goes deeper into
+ * itself with every bracket, so a text of nothing else could end this app.
+ */
+fun parseForeign(text: String): JsonElement {
+    var (depth, quoted, escaped) = Triple(0, false, false)
+    for (c in text) when {
+        escaped -> escaped = false
+        quoted -> if (c == '\\') escaped = true else if (c == '"') quoted = false
+        c == '"' -> quoted = true
+        c == '{' || c == '[' -> require(++depth <= 100) { "The data has too many parts" }
+        c == '}' || c == ']' -> depth--
+    }
+    return json.parseToJsonElement(text)
+}
 
 /** Networks of one family share addresses, transactions and code. */
 @Serializable
@@ -51,6 +68,8 @@ data class Network(
     val keepsHistory: Boolean = false,
     /** Seconds between two questions about a transaction that waits, when blocks are slow. */
     val pace: Long = 0,
+    /** Seconds until a transfer is usually recorded, on networks without a choice of speeds. The app counts them down, and never relies on them. */
+    val usual: Long? = null,
     /** The first block, which proves which network of Solana, Bitcoin, Litecoin, Dogecoin, Sui or TON a server is on. */
     val genesis: String? = null,
 ) {

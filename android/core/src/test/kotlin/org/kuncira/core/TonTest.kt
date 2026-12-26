@@ -25,6 +25,7 @@ import org.junit.AfterClass
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -279,6 +280,9 @@ class TonTest {
             assertEquals("unsure", send { host, path, _ -> if (host == "tonapi.io" && sending(path)) 503 to "" else null })
             change = { _, _, _ -> null }
             assertTrue((chain.outcome(hash, owner = mine) as Outcome.Done).success)
+            val details = chain.details(hash, System.currentTimeMillis(), mine)!!
+            assertEquals(listOf(true, 0L), listOf(details.final, details[Detail.Name.SEQUENCE]!!.toLong()))
+            assertNull(chain.details("ab".repeat(32), System.currentTimeMillis(), mine))
         }
     }
 

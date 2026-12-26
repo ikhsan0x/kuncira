@@ -167,6 +167,11 @@ class BitcoinTest : BitcoinWorlds("bitcoin") {
             send(second)
             test("mine")
             assertEquals(Outcome.Done(true, sat(838)), chain.outcome(hash))
+            val details = chain.details(hash, 0, mine)!!
+            assertTrue(details.recorded && details.time!! > 0)
+            assertEquals(listOf(1L, 2L, 2L), listOf(Detail.Name.CONFIRMATIONS, Detail.Name.INPUTS, Detail.Name.OUTPUTS).map { details[it]!!.toLong() })
+            assertEquals(838_000L / details[Detail.Name.SIZE]!!.toLong(), details[Detail.Name.FEE_RATE]!!.toLong())
+            assertNull(chain.details("ab".repeat(32), 0, mine))
             again()
             assertEquals(0L, balance())
             assertEquals(

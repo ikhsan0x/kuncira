@@ -1,0 +1,5 @@
+<!-- The logo of Revoke.cash, unchanged, from https://github.com/RevokeCash/brand-assets -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:fillColor="#fdb952" android:pathData="M0,0h1024v1024h-1024z" />
+    <path android:fillColor="#0f0f0f" android:pathData="M504.966,403.12V800H368V272H689V403.12H504.966Z" />
+</vector>

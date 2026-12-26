@@ -15,6 +15,7 @@ import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -130,10 +131,13 @@ class XrpTest {
             assertEquals(listOf(Prepared.Note.NEW_ACCOUNT), first.notes)
             val hash = send(first)
             assertEquals(Outcome.Pending, chain.outcome(hash, expires = first.expires))
+            assertEquals(false to false, chain.details(hash, 0, mine)!!.let { it.recorded to it.final })
+            assertNull(chain.details("AB".repeat(32), 0, mine))
             // The next payment needs the next number, which is certain only after this one is recorded.
             assertEquals("BUSY", problem(options = SendOptions(pending = listOf(hash))))
             test("close")
             assertEquals(Outcome.Done(true, sat(15)), chain.outcome(hash, expires = first.expires))
+            chain.details(hash, 0, mine)!!.let { assertEquals(listOf(true, true, first.expires), listOf(it.recorded, it.final, it[Detail.Name.LAST_LEDGER]!!.toLong())) }
             assertEquals(20 * COIN, held(other))
             val all = prepare(null, options = SendOptions(pending = listOf(hash)))
             assertEquals(sat(80 * COIN + 9999 - 30 - base), all.transfer.amount)

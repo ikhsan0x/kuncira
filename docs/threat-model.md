@@ -44,7 +44,7 @@ This is the one exception to the rules above: the generator behind the secret is
 - When a new passkey is refused, the app says that no wallet belongs to it. Android and some browsers do not let an app delete a passkey.
 - Passkeys belong to one address, `app.kuncira.kevincode.space`, for good. Whoever controls that address can ask users for their passkeys, so the domain **must never** lapse, and the address serves nothing but the released web app.
 
-The 12 words can be written down later. A reminder stays on the first screen until the user has done so and was tested on them. While they are being written down, the words stay visible for up to five minutes, and the Android app does not lock in that time. They disappear at once when the user leaves the app.
+The 12 words can be written down later. Until the user has done so and was tested on them, a reminder stays among the notifications, and the bell on the first screen of the Android app counts it. While the passkey is on this device only, losing the device loses the wallet, so a line on the first screen itself **must** say so as well. The web app shows the reminder on its first screen. While they are being written down, the words stay visible for up to five minutes, and the Android app does not lock in that time. They disappear at once when the user leaves the app.
 
 ## Keeping the seed phrase
 
@@ -99,7 +99,7 @@ The 12 words can be written down later. A reminder stays on the first screen unt
 
 ## Connecting to apps
 
-The web app can connect to websites that use [Jabat](https://github.com/ikhsan0x/jabat). The website shows a link or a QR code, and the two then talk through a relay that the website chose, encrypted from end to end. Such a website is a stranger, and everything that it says is a claim.
+Both apps can connect to websites that use [Jabat](https://github.com/ikhsan0x/jabat). The website shows a link or a QR code, which the Android app scans, and the two then talk through a relay that the website chose, encrypted from end to end. Such a website is a stranger, and everything that it says is a claim. The Android app also has [a browser](#the-browser-in-the-android-app), whose pages ask in another way. The rules here hold for both.
 
 - An app gets only the address of the account that was open when the user agreed, on EVM networks that are switched on. It never gets a key, a list of accounts, or anything about other networks.
 - Nothing is signed without a press of a button for that very request. A request covers the screen, and its button works only a moment later, because the user may have been about to press something else.
@@ -110,9 +110,10 @@ The web app can connect to websites that use [Jabat](https://github.com/ikhsan0x
 - The confirmation screen shows the whole text, and characters that are invisible or turn the text around by their number. A message that is not a text needs a second yes, because it can stand for anything, such as a transfer from an account that several people share.
 - A text that logs in to a website (ERC-4361) **must** name the same host as the app that asks for it. Otherwise an impostor could pass the login of another website on to the user.
 - Structured data (EIP-712) is read strictly and brought into one form, with only the parts that count for the signature. The screen shows that form, and the part that holds the keys refuses any other, works out the hash itself, and **must** match `typed-data.json`. Data for another network is refused.
-- The name and address of an app are its own words. The app says so, and asks the user to compare the address with the one in the browser.
+- The name and address of an app are its own words. The app says so, and asks the user to compare the address with the one in the browser. Only in the browser of the Android app is the address known.
 - The keys of a connection are stored encrypted with the rest of the wallet's data, and a connection ends after seven days. While the wallet is locked no connection is open, and requests wait at the relay for a few minutes.
 - An app can have one request on the screen, and all apps together five. Each request has a button that ends the connection.
+- On Android, every signature needs the fingerprint or the screen lock, a login while connecting included. The request is drawn by the app itself in its own window, over everything else, so neither a page nor another app can cover it.
 
 ### Calls of contracts
 
@@ -132,6 +133,29 @@ Most wallets are emptied by a call or a signature that the owner approved. A cal
 - Permissions in structured data (EIP-2612, the form of DAI, and Permit2) are recognised by their exact definition, and shown like any other permission. The amount in them cannot be changed.
 - Permissions that were given through Kuncira are listed, with what the network says that they allow now, and can be taken back. A signature that was not used yet cannot be taken back this way, and the list says so.
 
+### The browser in the Android app
+
+The browser opens websites in Android's own WebView, inside the wallet's app. The page is a stranger's program, running next to the keys, so these rules keep the two apart. `Browser.kt` decides what a page may ask, and `WebPages.kt` shuts the WebView in.
+
+What a page can do:
+
+- A page **must** have only one way to the wallet: sending text messages, which the app reads as strictly as those of any other app. No object of the app is within its reach (`addJavascriptInterface` **must not** be used), and nothing in the injected script `provider.js` is a guard, because the page can change it.
+- Who is asking **must** come from the browser, never from the page: each message carries the origin that WebView itself knows. Only the page in the main frame counts. A frame inside it, such as an advertisement, is not heard, and neither is a page without encryption.
+- Before the user connects a page, it learns no address, and not even that there is an account. A connection belongs to one origin and one account, and ends after seven days, when the user disconnects it, or when the browsing data is cleared. `a.example` and `b.a.example` are two websites, but pages that share one origin, as on some hosts of many websites, share the connection too.
+- Only the page on the screen can ask. A request ends with the page that made it, and when the wallet locks. After three refusals in a row, the page is not heard until it is loaded again.
+- A connected page can read from the servers of a network through the app, from a list of questions that change nothing. It cannot pass on a transaction that is signed already, or add a network or a server. Choosing among the networks that are switched on needs no yes, because it moves nothing and every request names its network.
+
+What a page cannot reach:
+
+- Files, content of other apps, the camera, the microphone and the location are refused without asking, and so are downloads and choosing a file. The camera of the wallet is only for codes.
+- Everything **must** be encrypted, also what a page loads from a server on this phone. A certificate that is wrong is never accepted.
+- Links to other apps are blocked, because they could open an app that looks like this wallet. The exception is a link of Jabat that the user has touched, which leads to the page that shows what the app wants.
+- Windows of a page (`alert` and the like), second windows and the full screen are off, because they could look like the wallet or hide the address. The page is cut off at the bar above it, which shows the host from its end, because the end says who owns it.
+- While a request is on the screen, the page is invisible, gets no touches and cannot take the keyboard.
+- Google's Safe Browsing stays on, cookies of other websites are off, and WebView must be new enough for these rules. An older one shows a notice instead of pages.
+
+What the start page lists follows [its own rules](dapps.md). A search does not leave the phone: the field takes the name of a listed app or a whole address, and there is no search engine behind it.
+
 ## Threats and answers
 
 | Threat | Answer | What remains |
@@ -148,6 +172,9 @@ Most wallets are emptied by a call or a signature that the owner approved. A cal
 | Solana tokens that take a part of every transfer, or let their maker block it | They cannot be added | A maker can still freeze many ordinary tokens, also USDC and USDT |
 | Fake tokens | Built-in tokens checked against the issuer's list, contract address shown for the rest | Anyone can create a token with any name |
 | A dishonest website that is connected | A text and structured data are shown in full, and a transfer and a call with what they move. A login to another website is refused, and so is permission for the address of a person | People can still be talked into something. A contract can change between the trial and the block that carries the call out, and some rights leave no trace that the app looks for, such as those inside a lending or name service |
+| A website that imitates another one, in the browser of the Android app | The list on the start page has addresses that were checked with the projects. Before it connects, the app shows the real host and says whether it is in the list. A login to another website is refused | People can still type or follow a wrong address and approve what a fake website asks for |
+| A listed website is hacked, or its domain is taken over | The same as for a dishonest website: nothing happens without a request that shows its effect | The list says who a website belongs to, not that it is safe today |
+| A page breaks out of WebView through a flaw in it | WebView is updated by the Play Store like a browser, and runs pages in a process of their own without rights. The seed phrase is not in memory between uses, and the key in Keystore needs the user every time | A flaw that also takes over the app could change what the next request shows. Large amounts belong on a hardware wallet |
 | A server that lies about a trial | Two servers are asked where there are two, and they have to agree | HyperEVM and Monad have only one server that can try a call out, and an own server is asked alone. It could then hide what a call does |
 | Another app on the phone draws over the wallet or passes on touches | Such windows are hidden on Android 12 and newer, and touches through them are ignored | Apps with accessibility rights can still read the screen |
 | Malware on an unlocked device | None | Software wallets cannot defend against this. Large amounts belong on a hardware wallet |
@@ -156,6 +183,7 @@ Most wallets are emptied by a call or a signature that the owner approved. A cal
 
 - No analytics, no crash reporting service, no account.
 - Balance requests go to the servers of each network that is switched on, or only to the server chosen in settings.
+- Opening a transfer in the Android app asks the same servers about that one transaction, to show its nonce, fees and confirmations. Nobody else is asked.
 - Prices of coins outside the EVM networks are read from Chainlink on an EVM network. Such a request never contains an address.
 - TRON's history comes from TronGrid, which is also one of TRON's balance servers. With an own server for TRON, only that server is asked.
 - Solana's history comes from its balance servers, and each transaction is asked for one by one. Free servers keep only the last days, so the app stores what it has seen, encrypted with the rest of the wallet's data.
@@ -165,10 +193,12 @@ Most wallets are emptied by a call or a signature that the owner approved. A cal
 - TON's free servers allow about one question per second, so the app shares its questions between two of them, and both see the account. For a transfer without a memo, TonAPI is asked whether the recipient needs one. With an own server, only that server is asked.
 - Balances, history and transfers on Sui go through the free GraphQL servers of the Sui Foundation and Triton. Both are meant for development, limit how much each user may ask, and promise nothing about their uptime. An own server can replace them.
 - A connected app sees the address that was shared, and with it the balance and history on every EVM network. The relay that the app chose sees the user's IP address and when messages pass, but not what they say. Nothing connects to a relay before the user opens the link of an app. A call that an app asks for is sent to the servers of its network to be tried out, also when the user declines it afterwards.
+- In the browser of the Android app, every website sees the user's IP address and which phone and browser it is, like in any other browser. WebView also names the app to every website, in the header `X-Requested-With`, and offers no way to turn that off, so a website can know that a visitor has Kuncira, but not an address. Cookies and data of websites stay on the phone, outside the encrypted data of the wallet, until the user clears them or erases the wallet. The app keeps the icons of listed websites that were opened, and no history.
+- Safe Browsing in WebView can ask Google about an address that looks dangerous. WebView's statistics about how the app uses it are switched off. Reports of crashes follow the setting of the phone.
 - Full history of the EVM networks uses Etherscan. It is off by default and needs the user's own API key, because a key inside an open-source app is public. Etherscan's free plan covers Ethereum, Arbitrum, Polygon, Plasma and Monad, not Base, Optimism, BNB Chain, Avalanche or HyperEVM.
 
 ## Not covered in the first version
 
-Hardware wallets, connecting to apps on Android or outside the EVM networks, calls of contracts on Avalanche, several calls at once, a list of known thieves, multisig, staking for cheaper TRON transfers, raising the fee of a Bitcoin transfer that waits, Bitcoin and Litecoin accounts of older wallets whose addresses begin with `1`, `3`, `L` or `M`, Litecoin's private side (MWEB), except for receiving from it, Dogecoin on further addresses of wallets that use a new one each time, tokens on the XRP Ledger, closing an account there to free the XRP that it keeps, seed phrases of TON wallets such as Tonkeeper, which use the same words in another way, TON wallets of the newer contract version 5, and recovery without the seed phrase or a passkey.
+Hardware wallets, connecting to apps outside the EVM networks, links that open the Android app from another browser, calls of contracts on Avalanche, several calls at once, a list of known thieves, multisig, staking for cheaper TRON transfers, raising the fee of a Bitcoin transfer that waits, Bitcoin and Litecoin accounts of older wallets whose addresses begin with `1`, `3`, `L` or `M`, Litecoin's private side (MWEB), except for receiving from it, Dogecoin on further addresses of wallets that use a new one each time, tokens on the XRP Ledger, closing an account there to free the XRP that it keeps, seed phrases of TON wallets such as Tonkeeper, which use the same words in another way, TON wallets of the newer contract version 5, and recovery without the seed phrase or a passkey.
 
 Kuncira has not been audited. Releases stay labelled as beta until an independent audit is done.

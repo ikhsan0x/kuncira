@@ -1,6 +1,7 @@
 package org.kuncira.wallet
 
 import android.content.ClipboardManager
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performClick
 import java.time.Duration
@@ -46,6 +47,18 @@ class ManageTest : AppTest() {
 
         press(R.string.settings)
         press(R.string.rpc)
+        shot("AndServer")
+        pressIcon(R.string.choose_rpc_network)
+        see(R.string.search_network)
+        shot("AndServerPilih")
+        type(R.string.search_network, "zzz")
+        see(R.string.search_none, "text" to "zzz")
+        type(R.string.search_network, "bas")
+        assertFalse(shown("Arbitrum"))
+        shot("AndServerCari")
+        press("Base")
+        assertFalse(shown(text(R.string.search_network)))
+        press(R.string.rpc_own)
         type(R.string.rpc_url, "http://example.com", "network" to "Base")
         press(R.string.save)
         see(R.string.rpc_bad_android)
@@ -57,6 +70,11 @@ class ManageTest : AppTest() {
         press(R.string.save)
         see(R.string.rpc_saved, "network" to "Base")
         assertEquals(setOf("base"), model.data.rpc.keys)
+        button(text(R.string.save)).assertIsNotEnabled()
+        shot("AndServerSendiri")
+        press(R.string.rpc_default)
+        see(R.string.rpc_back, "network" to "Base")
+        assertTrue(model.data.rpc.isEmpty())
         back()
         assertFalse(model.networks.any { it.testnet })
         press(R.string.testnets)

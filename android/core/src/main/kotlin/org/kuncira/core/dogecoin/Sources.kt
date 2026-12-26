@@ -117,7 +117,7 @@ private class BlockCypher(private val server: Server) : Everything {
         val confirmed = t.whole("confirmations").signum() > 0
         val inputs = t.items("inputs").map { Tx.Input(it.text("prev_hash").orEmpty(), it.text("output_index")?.toLong() ?: 0, address(it)) }
         val time = if (confirmed) Instant.parse(t.text("confirmed").orEmpty()).toEpochMilli() else 0
-        return Tx(hash(t.text("hash")), inputs, t.items("outputs").map { Tx.Party(address(it), it.amount("value")) }, t.amount("fees"), confirmed, if (confirmed) t.amount("block_height") else 0, time, 1)
+        return Tx(hash(t.text("hash")), inputs, t.items("outputs").map { Tx.Party(address(it), it.amount("value")) }, t.amount("fees"), confirmed, if (confirmed) t.amount("block_height") else 0, time, 1, (if ("vsize" in t) t.whole("vsize") else t.whole("size")).toLong().takeIf { it > 0 })
     }
 
     override suspend fun genesis() = ask("/blocks/0?limit=1").text("hash").orEmpty()

@@ -8,7 +8,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
@@ -23,6 +22,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.math.BigInteger
 import java.time.Instant
 import java.time.ZoneId
@@ -69,12 +69,15 @@ fun KunciraTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () 
     CompositionLocalProvider(LocalPalette provides p) { MaterialTheme(colorScheme = scheme, content = content) }
 }
 
-/** Makes the clock and icons of the status bar readable on the green band, or on the background. */
+/** Makes the clock and icons of the status bar readable on the green band, or on the background. It waits until the screen is the one in front, because a swipe back prepares the screen below too, and can still be called off. */
 @Composable
 fun StatusBar(onBand: Boolean) {
     val window = LocalContext.current.activity().window
     val dark = !onBand && colors === LightPalette
-    LaunchedEffect(dark) { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = dark }
+    LifecycleResumeEffect(dark) {
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = dark
+        onPauseOrDispose { }
+    }
 }
 
 // --- sentences and numbers ---
@@ -93,6 +96,9 @@ val separators: Separators @Composable @ReadOnlyComposable get() = if (language.
 @Composable private fun time(at: Long, pattern: String): String = DateTimeFormatter.ofPattern(pattern, language).format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
 @Composable fun showDay(at: Long) = time(at, "d MMM")
 @Composable fun showTime(at: Long) = time(at, if (separators.decimal == ',') "HH.mm" else "HH:mm")
+/** With seconds, for something that happens now. */
+@Composable fun showClock(at: Long) = time(at, if (separators.decimal == ',') "HH.mm.ss" else "HH:mm:ss")
+@Composable fun showExact(at: Long) = time(at, if (separators.decimal == ',') "d MMM yyyy, HH.mm.ss" else "d MMM yyyy, HH:mm:ss")
 @Composable fun showMoment(at: Long) = time(at, if (separators.decimal == ',') "d MMM yyyy, HH.mm" else "d MMM yyyy, HH:mm")
 
 @Composable

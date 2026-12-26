@@ -21,6 +21,9 @@ fun String.hexToBytes(): ByteArray {
     }
 }
 
+/** Whether a text is bytes in hex, with "0x" in front. */
+fun isHex(text: String): Boolean = text.startsWith("0x") && text.length % 2 == 0 && (2 until text.length).all { Character.digit(text[it], 16) >= 0 && text[it].code < 128 }
+
 fun keccak256(data: ByteArray): ByteArray = KeccakDigest(256).run {
     update(data, 0, data.size)
     ByteArray(32).also { doFinal(it, 0) }

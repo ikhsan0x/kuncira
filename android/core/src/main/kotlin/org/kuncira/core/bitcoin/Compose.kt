@@ -5,6 +5,9 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.kuncira.core.Address
+import org.kuncira.core.Detail
+import org.kuncira.core.DetailList
+import org.kuncira.core.Details
 import org.kuncira.core.Direction
 import org.kuncira.core.HistoryItem
 import org.kuncira.core.HistoryPage
@@ -68,6 +71,20 @@ internal object Compose {
             if (reason == null) error else if (Regex("already|known", RegexOption.IGNORE_CASE).containsMatchIn(reason)) null else RefusedException(reason.take(160))
         }
         if (null !in verdicts) throw verdicts.find { it !is RefusedException } ?: verdicts.first()!!
+    }
+
+    /** [height] asks for the newest block, and only when it is needed. */
+    suspend fun details(tx: Tx, height: suspend () -> Long): Details {
+        val list = DetailList()
+        if (tx.confirmed) {
+            list.add(Detail.Name.BLOCK, tx.height)
+            list.confirmations(BigInteger.valueOf(height()), BigInteger.valueOf(tx.height))
+        }
+        if (tx.size != null) list.add(Detail.Name.FEE_RATE, tx.fee * 1000 / tx.size)
+        list.add(Detail.Name.SIZE, tx.size)
+        list.add(Detail.Name.INPUTS, tx.inputs.size.toLong())
+        list.add(Detail.Name.OUTPUTS, tx.outputs.size.toLong())
+        return Details(tx.confirmed, tx.time.takeIf { it > 0 }, list.all)
     }
 
     fun history(coin: Coin, network: Network, txs: List<Tx>, owns: (String) -> Boolean): HistoryPage {

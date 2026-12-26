@@ -6,6 +6,7 @@ import java.math.BigInteger
 import java.net.ServerSocket
 import java.net.URI
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -19,6 +20,7 @@ import org.kuncira.core.Address
 import org.kuncira.core.Http
 import org.kuncira.core.Network
 import org.kuncira.core.Networks
+import org.kuncira.core.Phrase
 import org.kuncira.core.evm.Rpc
 import org.kuncira.core.open
 import org.kuncira.core.Chain
@@ -57,6 +59,9 @@ object Chains {
         set(id, "anvil_setCode", address, code("weth9"))
         for ((i, v) in listOf(text(name), text(symbol), word(decimals.toLong())).withIndex()) set(id, "anvil_setStorageAt", address, word(i.toLong()), v)
     }
+    /** Puts one of the contracts from web/e2e/fixtures somewhere that nobody has used. */
+    fun placeContract(id: String, name: String): Address = evmAddress(Phrase.create(12)).also { set(id, "anvil_setCode", it.text, code(name)) }
+    fun ask(id: String, method: String, params: JsonArray) = runBlocking { direct.getValue(id).call(method, *params.toTypedArray()) }
     fun setNative(id: String, owner: Address, amount: BigInteger) = set(id, "anvil_setBalance", owner.text, "0x" + amount.toString(16))
     fun setToken(id: String, token: String, owner: Address, amount: Long) = set(id, "anvil_setStorageAt", token, slot(owner), word(amount))
     fun nativeBalance(id: String, owner: Address): BigInteger = runBlocking { direct.getValue(id).quantity("eth_getBalance", JsonPrimitive(owner.text), JsonPrimitive("latest")) }
@@ -81,6 +86,8 @@ object Chains {
         val down = mutableSetOf<String>()
         val hosts = mutableSetOf<String>()
         var hideReceipts = false
+        /** Networks that carry out a transfer and never say so. */
+        val silent = mutableSetOf<String>()
         var etherscan: ((Map<String, String>) -> String)? = null
         val tron = TronNode()
         val solana = SolanaNode()
@@ -115,7 +122,10 @@ object Chains {
             if (network.family == Family.SOLANA) return@addInterceptor chain.answer(solana.answer(network, body))
             if (network.family == Family.TRON) return@addInterceptor chain.answer(tron.answer(network, url.encodedPath, body))
             if (hideReceipts && "eth_getTransactionReceipt" in body) return@addInterceptor chain.answer("""{"jsonrpc":"2.0","id":1,"result":null}""")
-            chain.proceed(chain.request().newBuilder().url("http://127.0.0.1:${ports[id]}".toHttpUrl()).build())
+            if (id in silent && Regex("eth_getTransaction(ByHash|Receipt)") in body) throw IOException("${url.host} is not reachable")
+            val answer = chain.proceed(chain.request().newBuilder().url("http://127.0.0.1:${ports[id]}".toHttpUrl()).build())
+            if (id in silent && "eth_sendRawTransaction" in body) { answer.close(); throw IOException("the answer of ${url.host} got lost") }
+            answer
         }.build(), gap = 0)
         fun connect(network: Network, custom: String?): Chain = network.open(custom, http)
     }

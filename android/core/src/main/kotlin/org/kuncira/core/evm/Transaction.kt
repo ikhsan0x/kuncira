@@ -89,6 +89,7 @@ class Bytes(val array: ByteArray) {
 
 object Erc20 {
     private val TRANSFER = "a9059cbb".hexToBytes()
+    private val APPROVE = "095ea7b3".hexToBytes()
 
     fun transfer(to: Address, amount: BigInteger): Bytes = Bytes(TRANSFER + ByteArray(12) + to.bytes + amount.toWord())
 
@@ -99,4 +100,18 @@ object Erc20 {
         val amount = data.array.copyOfRange(36, 68).toUnsigned()
         return if (transfer(to, amount) == data) to to amount else null
     }
+
+    fun approve(spender: Address, amount: BigInteger): Bytes = Bytes(APPROVE + ByteArray(12) + spender.bytes + amount.toWord())
+
+    /** The permission to take a token, if the data is exactly that. NFTs use the same function, with a number instead of an amount. */
+    fun readApproval(data: Bytes): Pair<Address, BigInteger>? {
+        if (data.array.size != 68) return null
+        val spender = evmAddress(data.array.copyOfRange(16, 36))
+        val amount = data.array.copyOfRange(36, 68).toUnsigned()
+        return if (approve(spender, amount) == data) spender to amount else null
+    }
+
+    internal fun isTransfer(data: Bytes) = data.array.startsWith(TRANSFER)
+    internal fun isApproval(data: Bytes) = data.array.startsWith(APPROVE)
+    private fun ByteArray.startsWith(start: ByteArray) = size >= 4 && copyOf(4).contentEquals(start)
 }

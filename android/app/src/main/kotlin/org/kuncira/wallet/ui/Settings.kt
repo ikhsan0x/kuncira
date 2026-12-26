@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,18 +19,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Switch
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,9 +48,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import java.io.IOException
@@ -102,6 +115,14 @@ fun SettingsPage(model: WalletModel, passwords: PasswordManager, go: (Screen) ->
             Option(Icon.LOCK, say(R.string.seed_phrase), say(if (model.data.cloud == null) R.string.seed_sub else if (model.data.paper) R.string.paper_yes else R.string.paper_no), { go(Screen.Seed) }, backup = true)
             Option(Icon.FINGER, say(R.string.screen_lock), say(R.string.screen_lock_sub), null)
             Option(Icon.CLOCK, say(R.string.auto_lock), say(R.string.auto_lock_sub), null)
+        }
+        Column {
+            Say(say(R.string.apps_menu), Modifier.semantics { heading() }, Type.group, colors.link)
+            val apps = model.data.apps.size
+            Option(Icon.LINK, say(R.string.apps), if (apps == 0) say(R.string.apps_none) else say(R.string.apps_n, "n" to apps), { go(Screen.Apps) })
+            Option(Icon.USERS, say(R.string.permissions), say(R.string.permissions_sub), { go(Screen.Permissions) })
+            var cleared by remember { mutableStateOf(false) }
+            Option(Icon.GLOBE, say(R.string.browsing), say(if (cleared) R.string.browsing_done else R.string.browsing_text), { model.clearBrowsing(); cleared = true })
         }
         Column {
             Say(say(R.string.data), Modifier.semantics { heading() }, Type.group, colors.link)
@@ -186,28 +207,98 @@ fun Shown(model: WalletModel, onBack: () -> Unit) = Page(say(R.string.networks),
 
 @Composable
 fun Servers(model: WalletModel, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val texts = remember { mutableStateMapOf<String, String>().apply { putAll(model.data.rpc) } }
-    val notes = remember { mutableStateMapOf<String, Pair<Boolean, String>>() }
-    var busy by remember { mutableStateOf<String?>(null) }
-    fun save(network: Network) {
-        val url = checkRpcUrl(texts[network.id].orEmpty())
-        if (url == null) { notes[network.id] = false to context.say(R.string.rpc_bad_android); return }
-        busy = network.id
-        scope.launch {
-            notes[network.id] = try { model.setRpc(network, url); true to context.say(R.string.rpc_saved, "network" to network.name) } catch (e: CancellationException) { throw e } catch (_: WrongNetworkException) { false to context.say(R.string.rpc_wrong, "network" to network.name) } catch (_: Exception) { false to context.say(R.string.rpc_down_android) }
-            busy = null
-        }
-    }
+    // People often come here because a server failed, so that network is open already.
+    var picked by rememberSaveable { mutableStateOf((model.failing.firstOrNull() ?: model.networks.first()).id) }
+    var choosing by remember { mutableStateOf(false) }
+    val network = model.networks.find { it.id == picked } ?: model.networks.first()
     Page(say(R.string.rpc), onBack) {
         Say(say(R.string.rpc_text), color = colors.textMuted)
-        for (n in model.networks) Column {
-            Field(texts[n.id].orEmpty(), { texts[n.id] = it.trim() }, say(R.string.rpc_url, "network" to n.name), mono = true, keyboard = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri))
-            notes[n.id]?.let { (good, text) -> Hint(text, bad = !good, good = good) }
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                if (!texts[n.id].isNullOrEmpty()) TextAction(say(if (busy == n.id) R.string.working else R.string.save), { save(n) })
-                if (n.id in model.data.rpc) TextAction(say(R.string.rpc_reset), { scope.launch { model.setRpc(n, null) }; texts.remove(n.id); notes.remove(n.id) })
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Say(say(R.string.network), style = Type.label)
+            Select(say(R.string.choose_rpc_network), network.name, network.name, serverOf(model, network)) { choosing = true }
+        }
+        key(network.id) { ServerChoice(model, network) }
+    }
+    if (choosing) NetworkSheet(model, network, { choosing = false }) { picked = it.id; choosing = false }
+}
+
+private fun hostOf(url: String): String = url.toUri().host ?: url
+@Composable
+private fun serverOf(model: WalletModel, network: Network): String = model.data.rpc[network.id]?.let { say(R.string.rpc_own_at, "host" to hostOf(it)) } ?: say(R.string.rpc_default)
+
+/** The servers that come with the app, or one of the user's own. */
+@Composable
+private fun ServerChoice(model: WalletModel, network: Network) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val saved = model.data.rpc[network.id]
+    var own by rememberSaveable { mutableStateOf(saved != null) }
+    var text by rememberSaveable { mutableStateOf(saved.orEmpty()) }
+    var note by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    fun builtIn() {
+        own = false
+        note = null
+        if (saved != null) scope.launch { model.setRpc(network, null); text = ""; note = true to context.say(R.string.rpc_back, "network" to network.name) }
+    }
+    fun save() {
+        val url = checkRpcUrl(text)
+        if (url == null) { note = false to context.say(R.string.rpc_bad_android); return }
+        busy = true
+        note = null
+        scope.launch {
+            note = try { model.setRpc(network, url); text = url; true to context.say(R.string.rpc_saved, "network" to network.name) } catch (e: CancellationException) { throw e } catch (_: WrongNetworkException) { false to context.say(R.string.rpc_wrong, "network" to network.name) } catch (_: Exception) { false to context.say(R.string.rpc_down_android) }
+            busy = false
+        }
+    }
+    Column(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(8.dp)) {
+        Say(say(R.string.rpc_server), style = Type.label)
+        Server(say(R.string.rpc_default), (network.rpc + network.history).map(::hostOf).distinct().joinToString(), !own, !busy, ::builtIn)
+        Server(say(R.string.rpc_own), if (saved != null) hostOf(saved) else say(R.string.rpc_own_text), own, !busy) { own = true; note = null }
+    }
+    if (own) Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column {
+            Field(text, { text = it.trim(); note = null }, say(R.string.rpc_url, "network" to network.name), bad = note?.first == false, mono = true, keyboard = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri))
+            note?.let { (good, words) -> Hint(words, bad = !good, good = good) }
+        }
+        Action(say(if (busy) R.string.rpc_checking else R.string.save), ::save, Modifier.fillMaxWidth(), enabled = !busy && text.isNotEmpty() && text != saved)
+    } else note?.let { (good, words) -> Hint(words, bad = !good, good = good) }
+}
+
+@Composable
+private fun Server(name: String, text: String, chosen: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(Radius.card)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(if (chosen) colors.accentTint else colors.background).border(if (chosen) 2.dp else 1.5.dp, if (chosen) colors.link else colors.fieldBorder, shape)
+            .selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = onClick).heightIn(min = 68.dp).padding(16.dp, 12.dp),
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    ) {
+        RadioButton(chosen, null, colors = RadioButtonDefaults.colors(selectedColor = colors.link, unselectedColor = colors.fieldBorder))
+        Column(Modifier.weight(1f)) { Say(name, style = Type.strong); Say(text, style = Type.small, color = colors.textMuted) }
+    }
+}
+
+/** Every network that is switched on, with a field that narrows the list down. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NetworkSheet(model: WalletModel, chosen: Network, onClose: () -> Unit, onChoose: (Network) -> Unit) = ModalBottomSheet(onClose, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)), containerColor = colors.surface) {
+    var search by remember { mutableStateOf("") }
+    val words = search.trim()
+    val found = model.networks.filter { n -> listOf(n.name, n.native.name, n.native.symbol).any { it.contains(words, ignoreCase = true) } }
+    // The same height for every search, so that the list does not jump under the finger.
+    Column(Modifier.fillMaxHeight(.92f).padding(horizontal = 20.dp)) {
+        Say(say(R.string.choose_rpc_network), Modifier.semantics { heading() }, Type.bar.copy(fontWeight = FontWeight.Bold))
+        Field(search, { search = it }, say(R.string.search_network), Modifier.padding(vertical = 10.dp), keyboard = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search), leading = { Glyph(Icon.SEARCH, colors.textMuted) },
+            trailing = if (search.isEmpty()) null else ({ RoundAction(Icon.X, say(R.string.search_clear), { search = "" }, colors.textMuted) }))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).selectableGroup()) {
+            if (found.isEmpty()) Say(say(R.string.search_none, "text" to words), Modifier.padding(vertical = 14.dp), color = colors.textMuted)
+            for (n in found) {
+                Row(Modifier.fillMaxWidth().selectable(n == chosen, role = Role.RadioButton) { onChoose(n) }.heightIn(min = 68.dp).padding(vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                    CoinBadge(n.name)
+                    Column(Modifier.weight(1f)) { Say(n.name, style = Type.strong); Say(serverOf(model, n), style = Type.small, color = colors.textMuted) }
+                    if (n == chosen) Glyph(Icon.CHECK, colors.link, 22.dp, 2.4f)
+                }
+                Divider()
             }
         }
     }

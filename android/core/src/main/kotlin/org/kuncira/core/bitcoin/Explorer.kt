@@ -21,8 +21,8 @@ import org.kuncira.core.json
 import org.kuncira.core.text
 import org.kuncira.core.whole
 
-/** The parts of a transaction that the wallet uses. Its coins can be spent after [delay] blocks have recorded it. */
-internal class Tx(val id: String, val inputs: List<Input>, val outputs: List<Party>, val fee: Long, val confirmed: Boolean, val height: Long, val time: Long, val delay: Int) {
+/** The parts of a transaction that the wallet uses. Its coins can be spent after [delay] blocks have recorded it. [size] is in virtual bytes, if the server says it. */
+internal class Tx(val id: String, val inputs: List<Input>, val outputs: List<Party>, val fee: Long, val confirmed: Boolean, val height: Long, val time: Long, val delay: Int, val size: Long? = null) {
     class Party(val address: String, val value: Long)
     class Input(val txid: String, val vout: Long, val address: String)
 }
@@ -55,9 +55,9 @@ internal interface Explorer {
         fun tooMany(): Nothing = throw IOException("This account has too many transactions for a free server")
 
         /** New coins rest for 100 blocks. Payments out of Litecoin's private side rest for 6, and are made beside its own output, whose address begins with ltc1g. */
-        fun make(id: String?, inputs: List<Tx.Input>, outputs: List<Tx.Party>, fee: Long, confirmed: Boolean, height: Long, time: Long, new: Boolean): Tx {
+        fun make(id: String?, inputs: List<Tx.Input>, outputs: List<Tx.Party>, fee: Long, confirmed: Boolean, height: Long, time: Long, new: Boolean, size: Long?): Tx {
             if (id == null || !Regex("[0-9a-f]{64}").matches(id)) throw IOException("The transaction makes no sense")
-            return Tx(id, inputs, outputs, fee, confirmed, if (confirmed) height else 0, if (confirmed) time * 1000 else 0, if (new) 100 else if (outputs.firstOrNull()?.address.orEmpty().startsWith("ltc1g")) 6 else 1)
+            return Tx(id, inputs, outputs, fee, confirmed, if (confirmed) height else 0, if (confirmed) time * 1000 else 0, if (new) 100 else if (outputs.firstOrNull()?.address.orEmpty().startsWith("ltc1g")) 6 else 1, size?.takeIf { it > 0 })
         }
         fun Tx.checked(id: String): Tx = also { if (it.id != id) throw IOException("The server shows another transaction") }
         /** Reads several addresses at a time, but not all at once, because free servers limit that. */
@@ -79,7 +79,7 @@ private class Esplora(private val server: Server) : Explorer {
         val confirmed = when (status.text("confirmed")) { "true" -> true; "false" -> false; else -> throw IOException("The transaction makes no sense") }
         return Explorer.make(
             t.text("txid"), inputs.map { Tx.Input(it.text("txid").orEmpty(), it.whole("vout").toLong(), party(it.child("prevout")).address) }, outputs, with(Explorer) { t.amount("fee") }, confirmed,
-            status.whole("block_height").toLong(), status.whole("block_time").toLong(), inputs.any { it.text("is_coinbase") == "true" },
+            status.whole("block_height").toLong(), status.whole("block_time").toLong(), inputs.any { it.text("is_coinbase") == "true" }, (t.whole("weight").toLong() + 3) / 4,
         )
     }
     private suspend fun page(path: String, body: String? = null): List<Tx> = json.parseToJsonElement(server.text(path, body)).jsonArray.map(::read)
@@ -151,7 +151,7 @@ private class Blockbook(private val server: Server) : Explorer {
         // Zeros are left out.
         return Explorer.make(
             t.text("txid"), inputs.map { Tx.Input(it.text("txid").orEmpty(), it.whole("vout").toLong(), address(it)) }, outputs, with(Explorer) { t.amount("fees") }, confirmed,
-            if (confirmed) t.whole("blockHeight").toLong() else 0, if (confirmed) t.whole("blockTime").toLong() else 0, inputs.any { "coinbase" in it },
+            if (confirmed) t.whole("blockHeight").toLong() else 0, if (confirmed) t.whole("blockTime").toLong() else 0, inputs.any { "coinbase" in it }, (if ("vsize" in t) t.whole("vsize") else t.whole("size")).toLong(),
         )
     }
 

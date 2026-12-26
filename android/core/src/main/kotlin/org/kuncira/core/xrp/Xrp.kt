@@ -16,6 +16,9 @@ import org.kuncira.core.Address
 import org.kuncira.core.AddressCheck
 import org.kuncira.core.Chain
 import org.kuncira.core.ChainKind
+import org.kuncira.core.Detail
+import org.kuncira.core.DetailList
+import org.kuncira.core.Details
 import org.kuncira.core.Direction
 import org.kuncira.core.FoundToken
 import org.kuncira.core.HistoryItem
@@ -188,6 +191,21 @@ private class XrpChain(private val net: XrpNet, private val network: Network, pr
         }
         answers.firstNotNullOfOrNull { a -> a.getOrNull()?.first?.takeIf { it.text("validated") == "true" } }?.let { return Outcome.Done(it.child("meta").text("TransactionResult") == "tesSUCCESS", it.whole("Fee")) }
         return if (answers.all { a -> a.getOrNull()?.let { (found, complete) -> found == null && complete } == true }) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
+    }
+
+    override suspend fun details(hash: String, time: Long, owner: Address): Details? {
+        val answers = servers.every { server -> orNull("txnNotFound") { ask(server, "tx", hash(hash)) } }
+        if (answers.none { it.isSuccess }) throw answers.first().exceptionOrNull()!!
+        val found = answers.mapNotNull { it.getOrNull() }
+        val recorded = found.find { it.text("validated") == "true" }
+        val t = recorded ?: found.firstOrNull() ?: return null
+        fun some(o: JsonObject, key: String) = if (key in o) o.whole(key) else null
+        val list = DetailList()
+        if (recorded != null) list.add(Detail.Name.LEDGER, some(t, "ledger_index"))
+        if (recorded != null) list.add(Detail.Name.POSITION, some(t.child("meta"), "TransactionIndex"))
+        list.add(Detail.Name.SEQUENCE, some(t, "Sequence"))
+        list.add(Detail.Name.LAST_LEDGER, some(t, "LastLedgerSequence"))
+        return Details(recorded != null, if (recorded != null) some(t, "date")?.let { (it.toLong() + EPOCH) * 1000 } else null, list.all, final = recorded != null)
     }
 
     override suspend fun history(owner: Address, custom: List<Token>, stored: (String) -> Boolean): HistoryPage {

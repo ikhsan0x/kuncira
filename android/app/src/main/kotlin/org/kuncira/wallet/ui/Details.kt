@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,14 +43,10 @@ import com.google.zxing.qrcode.encoder.Encoder
 import java.math.BigInteger
 import org.kuncira.core.Address
 import org.kuncira.core.Amount
-import org.kuncira.core.Direction
 import org.kuncira.core.Family
 import org.kuncira.core.HistoryProblem
 import org.kuncira.core.Holding
 import org.kuncira.core.Network
-import org.kuncira.core.Networks
-import org.kuncira.core.Status
-import org.kuncira.core.check
 import org.kuncira.core.checkContract
 import org.kuncira.core.kind
 import org.kuncira.wallet.R
@@ -178,43 +173,6 @@ fun History(model: WalletModel, go: (Screen) -> Unit) = Column(Modifier.fillMaxS
         Say(say(R.string.history_local), Modifier.semantics { heading() }, Type.strong)
         Say(say(R.string.history_local_text, "networks" to listOfNames(evm.map { it.name })), style = Type.small)
         Action(say(R.string.history_on), { go(Screen.FullHistory) }, Modifier.fillMaxWidth(), Look.LINE)
-    }
-}
-
-@Composable
-fun TransactionPage(model: WalletModel, key: String, onHome: () -> Unit) {
-    val context = LocalContext.current
-    val item = model.history.find { it.key == key } ?: return Page(say(R.string.not_found), onHome) { }
-    val network = Networks.byId(item.networkId) ?: return
-    val other: Address = network.check(item.other).orNull ?: return
-    val bad = item.status == Status.FAILED
-    val pending = item.status == Status.PENDING
-    StatusBar(onBand = !bad)
-    val values = arrayOf<Pair<String, Any>>("amount" to Amount.exact(BigInteger(item.amount), item.decimals, separators), "symbol" to item.symbol, "network" to network.name)
-    Column(Modifier.fillMaxSize().background(colors.background)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Column(Modifier.fillMaxWidth().background(if (bad) colors.background else colors.band).statusBarsPadding().padding(24.dp, 44.dp, 24.dp, 26.dp), Arrangement.spacedBy(10.dp)) {
-                Glyph(if (bad) Icon.X else if (pending) Icon.CLOCK else Icon.CHECK, if (bad) colors.danger else colors.key, 60.dp, 2.4f)
-                Say(say(if (bad) R.string.tx_failed else if (pending) R.string.tx_pending else if (item.direction == Direction.IN) R.string.tx_received else R.string.tx_sent, *values), Modifier.semantics { heading() }, Type.title, if (bad) colors.text else colors.onBand)
-                Say(say(if (bad) (if (item.fee == "0") R.string.tx_failed_free else R.string.tx_failed_text) else if (pending) R.string.tx_pending_text else R.string.tx_sent_text, *values), color = if (bad) colors.textMuted else colors.onBandMuted)
-            }
-            if (!bad) BandEdge(other)
-            Column(Modifier.padding(20.dp, 10.dp), Arrangement.spacedBy(16.dp)) {
-                Column {
-                    Fact(say(if (item.direction == Direction.IN) R.string.from else R.string.to), model.nameOf(other) ?: other.short)
-                    Fact(say(R.string.network), network.name)
-                    item.memo?.let { Fact(say(if (network.family.kind.tag) R.string.tag else R.string.memo), it) }
-                    Fact(say(R.string.time), showMoment(item.time))
-                    item.fee?.let { Fact(say(R.string.fee), "${Amount.exact(BigInteger(it), network.native.decimals, separators)} ${network.native.symbol}") }
-                    Fact(say(R.string.tx_hash), item.hash.take(6) + "…" + item.hash.takeLast(4), last = true)
-                }
-                Card { FullAddress(other) }
-            }
-        }
-        Column(Modifier.navigationBarsPadding().padding(20.dp, 8.dp, 20.dp, 16.dp), Arrangement.spacedBy(8.dp)) {
-            Action(say(R.string.to_wallet), onHome, Modifier.fillMaxWidth())
-            Action(say(R.string.see_explorer), { openLink(context, network.transactionUrl(item.hash)) }, Modifier.fillMaxWidth(), Look.PLAIN, Icon.EXT)
-        }
     }
 }
 

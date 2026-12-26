@@ -149,6 +149,6 @@ function describe(k: Kept) {
   })
   return {
     slot: k.slot, blockTime: k.time, transaction: { message: { accountKeys: k.keys.map((pubkey) => ({ pubkey })), instructions: parsed } },
-    meta: { err: k.err, fee: Number(k.fee), preBalances: k.before.map(Number), postBalances: k.after.map(Number), preTokenBalances: k.boxesBefore, postTokenBalances: k.boxesAfter, innerInstructions: [] },
+    meta: { err: k.err, fee: Number(k.fee), computeUnitsConsumed: 450, preBalances: k.before.map(Number), postBalances: k.after.map(Number), preTokenBalances: k.boxesBefore, postTokenBalances: k.boxesAfter, innerInstructions: [] },
   }
 }

@@ -102,6 +102,15 @@ class ChainTest {
             // The chain makes the block a moment after it accepted the transaction.
             val done = withTimeout(10_000) { while (transfers.outcome(signed.hash) == Outcome.Pending) delay(20); transfers.outcome(signed.hash) as Outcome.Done }
             assertTrue(done.success); assertTrue(done.fee <= prepared.maxFee)
+            // Everything on the detail page adds up to the fee that was paid.
+            val plan = Transaction.parse(prepared.unsigned)
+            val details = transfers.details(signed.hash)!!
+            assertEquals(BigInteger.valueOf(plan.nonce) to plan.maxFeePerGas, details[Detail.Name.NONCE] to details[Detail.Name.MAX_GAS_PRICE])
+            assertEquals(done.fee, details[Detail.Name.GAS_USED]!! * details[Detail.Name.GAS_PRICE]!!)
+            assertEquals(details[Detail.Name.GAS_PRICE], details[Detail.Name.BASE_FEE]!! + details[Detail.Name.TIP]!!)
+            assertEquals(plan.gas, details.list.single { it.name == Detail.Name.GAS_USED }.of)
+            assertEquals(rpc.quantity("eth_blockNumber"), details[Detail.Name.BLOCK]!! + details[Detail.Name.CONFIRMATIONS]!! - BigInteger.ONE)
+            assertTrue(details.recorded && System.currentTimeMillis() - details.time!! in -5_000..60_000)
             return prepared.transfer to done
         }
         assertEquals(ETH / BigInteger.valueOf(20), send(false, ETH / BigInteger.valueOf(20)).first.amount)
@@ -111,6 +120,18 @@ class ChainTest {
         assertEquals(BigInteger.valueOf(25_000_000), coins.balance)
         assertTrue(eth.balance > ETH * BigInteger.valueOf(99) / BigInteger.valueOf(100))
         assertTrue(Balances(rpc).read(me, emptyList()).first().balance < ETH / BigInteger.valueOf(10_000))
+    }
+
+    /** A server can know a transaction that waits, and another one can be behind. */
+    @Test fun readsTheDetailsOfATransferThatWaits() {
+        val waiting = """{"hash":"0x12","nonce":"0x7","gas":"0x5208","type":"0x2","maxFeePerGas":"0x3b9aca00","maxPriorityFeePerGas":"0x5f5e100","gasPrice":"0x3b9aca00","blockNumber":null}"""
+        val unknown = { _: String -> nothing }
+        val details = servers(unknown, { if (it == "eth_getTransactionByHash") "\"result\":$waiting" else nothing }) { it.details("0x12") }!!
+        assertEquals(false to null, details.recorded to details.time)
+        assertEquals(listOf(Detail.Name.NONCE to 7L, Detail.Name.TYPE to 2L, Detail.Name.GAS_LIMIT to 21_000L, Detail.Name.MAX_GAS_PRICE to 1_000_000_000L, Detail.Name.MAX_TIP to 100_000_000L), details.list.map { it.name to it.value.toLong() })
+        assertNull(servers(unknown, unknown) { it.details("0x12") })
+        // A server that fails is no proof that the transaction does not exist.
+        assertThrows(java.io.IOException::class.java) { servers({ error("limit exceeded") }) { it.details("0x12") } }
     }
 
     @Test fun explainsWhyATransferCannotWork() = chain {

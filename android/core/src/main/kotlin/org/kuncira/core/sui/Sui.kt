@@ -20,6 +20,9 @@ import org.kuncira.core.Address
 import org.kuncira.core.AddressCheck
 import org.kuncira.core.Chain
 import org.kuncira.core.ChainKind
+import org.kuncira.core.Detail
+import org.kuncira.core.DetailList
+import org.kuncira.core.Details
 import org.kuncira.core.Direction
 import org.kuncira.core.Family
 import org.kuncira.core.FoundToken
@@ -225,6 +228,21 @@ private class SuiChain(private val network: Network, private val servers: Server
         // Both parts of an answer belong to the same moment, so the days that could have taken it are complete.
         val gone = expires != null && answers.all { it != null && it["transaction"] is JsonNull && it.child("epoch").units("epochId").toLong() > expires }
         return if (gone) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
+    }
+
+    override suspend fun details(hash: String, time: Long, owner: Address): Details? {
+        val t = ask("query(\$d: String!) { transaction(digest: \$d) { gasInput { gasPrice gasBudget } effects { timestamp checkpoint { sequenceNumber } $GAS } } }", "d" to hash).thing("transaction") ?: return null
+        val effects = t.child("effects")
+        val spent = effects.child("gasEffects").child("gasSummary")
+        fun some(o: JsonObject, key: String) = if (o.text(key) == null) null else o.units(key)
+        val at = some(effects.child("checkpoint"), "sequenceNumber")
+        val list = DetailList()
+        list.add(Detail.Name.CHECKPOINT, at)
+        list.add(Detail.Name.GAS_BUDGET, some(t.child("gasInput"), "gasBudget"))
+        list.add(Detail.Name.COMPUTATION, some(spent, "computationCost"))
+        list.add(Detail.Name.STORAGE, some(spent, "storageCost"))
+        list.add(Detail.Name.REBATE, some(spent, "storageRebate"))
+        return Details(at != null, runCatching { Instant.parse(effects.text("timestamp").orEmpty()).toEpochMilli() }.getOrNull(), list.all, final = at != null)
     }
 
     override suspend fun history(owner: Address, custom: List<Token>, stored: (String) -> Boolean): HistoryPage {

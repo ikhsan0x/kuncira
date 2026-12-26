@@ -30,6 +30,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- WebView reports to Google how an app uses it, where the user has allowed that for the whole phone. Not from a wallet. -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
     </application>
     <queries>
         <intent>

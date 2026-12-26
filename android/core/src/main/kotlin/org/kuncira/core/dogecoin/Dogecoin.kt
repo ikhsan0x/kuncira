@@ -15,6 +15,7 @@ import org.kuncira.core.Address
 import org.kuncira.core.AddressCheck
 import org.kuncira.core.Chain
 import org.kuncira.core.ChainKind
+import org.kuncira.core.Details
 import org.kuncira.core.FoundToken
 import org.kuncira.core.HistoryPage
 import org.kuncira.core.HistoryProblem
@@ -140,6 +141,9 @@ private class DogecoinChain(private val coin: Coin, private val network: Network
         val answers = readers.every { Sources.reader(it, code).one(hash) } + nodes.every { Sources.node(it).raw(hash) }
         return if (answers.all { it.isSuccess && it.getOrNull() == null }) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
     }
+
+    override suspend fun details(hash: String, time: Long, owner: Address): Details? =
+        readers.talk { Sources.reader(it, code).one(hash) }?.let { tx -> Compose.details(tx) { nodes.talk { Sources.node(it).height() } } }
 
     override suspend fun history(owner: Address, custom: List<Token>, stored: (String) -> Boolean): HistoryPage =
         try { Compose.history(coin, network, readers.talk { Sources.reader(it, code).recent(owner.text, stored) }) { it == owner.text } } catch (_: IOException) { HistoryPage(emptyList(), 0, HistoryProblem.OFFLINE) }
