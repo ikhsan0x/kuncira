@@ -1,11 +1,13 @@
 package org.kuncira.wallet.ui
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -57,6 +59,7 @@ import org.kuncira.core.Amount
 import org.kuncira.core.Holding
 import org.kuncira.core.Network
 import org.kuncira.core.Prepared
+import org.kuncira.core.Separators
 import org.kuncira.core.Speed
 import org.kuncira.core.TransferException
 import org.kuncira.core.check
@@ -85,7 +88,34 @@ fun problemText(check: AddressCheck.Invalid, network: Network, text: String): St
 
 val AddressKeyboard = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii)
 
-private enum class Where { RECIPIENT, AMOUNT, GAS, ALL }
+internal enum class Where { RECIPIENT, AMOUNT, GAS, ALL }
+
+/** Why a transfer cannot be sent, and which field is to blame. */
+internal fun Context.problemOf(e: TransferException, holding: Holding, s: Separators): Pair<Where, String> {
+    val native = holding.network.native
+    val values = arrayOf<Pair<String, Any>>("network" to holding.network.name, "symbol" to native.symbol)
+    fun coins(amount: BigInteger?) = "amount" to Amount.exact(amount!!, native.decimals, s)
+    return when (e.problem) {
+        TransferException.Problem.GAS -> Where.GAS to say(R.string.gas_none, *values)
+        TransferException.Problem.SELF -> Where.RECIPIENT to say(R.string.self_transfer, "network" to holding.network.name, "symbol" to holding.symbol)
+        TransferException.Problem.CONTRACT -> Where.RECIPIENT to say(R.string.contract_recipient, "symbol" to holding.symbol)
+        TransferException.Problem.INVALID -> Where.RECIPIENT to say(R.string.invalid_recipient, *values)
+        TransferException.Problem.BUSY -> Where.ALL to say(R.string.send_busy)
+        TransferException.Problem.WAITING -> Where.AMOUNT to say(R.string.waiting_coins, *values, "n" to holding.network.family.kind.speeds.getValue(Speed.NORMAL))
+        TransferException.Problem.MIN_NEW -> Where.AMOUNT to say(R.string.min_new, *values, coins(e.least))
+        TransferException.Problem.MIN_LEFT -> Where.AMOUNT to say(R.string.min_left, *values, coins(e.least))
+        TransferException.Problem.MIN_SEND -> Where.AMOUNT to say(R.string.min_send, *values, coins(e.least))
+        TransferException.Problem.RESERVE -> Where.AMOUNT to say(R.string.reserve, *values, coins(e.least))
+        TransferException.Problem.TAG -> Where.ALL to say(R.string.tag_needed)
+        TransferException.Problem.REFUSAL -> Where.RECIPIENT to say(R.string.refusal, "symbol" to holding.symbol)
+        TransferException.Problem.TOKEN_CONTRACT -> Where.RECIPIENT to say(R.string.token_contract)
+        TransferException.Problem.BALANCE -> Where.AMOUNT to say(R.string.amount_over, "amount" to Amount.show(holding.balance, holding.decimals, s), "symbol" to holding.symbol)
+        TransferException.Problem.AMOUNT -> Where.AMOUNT to say(R.string.amount_zero)
+        TransferException.Problem.FROZEN -> Where.ALL to say(R.string.frozen, "symbol" to holding.symbol)
+        TransferException.Problem.REJECTED -> Where.ALL to say(R.string.rejected)
+        TransferException.Problem.EXPIRED -> Where.ALL to say(R.string.expired)
+    }
+}
 
 @Composable
 fun Send(model: WalletModel, gates: Gates, start: String?, scanned: AddressCheck.Valid?, onScan: (Network) -> Unit, onBack: () -> Unit, onSent: (Holding, String) -> Unit, onReceive: (String?) -> Unit) {
@@ -157,28 +187,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: AddressCheck
         busy = true
         changed()
         scope.launch {
-            val values = arrayOf<Pair<String, Any>>("network" to holding.network.name, "symbol" to holding.network.native.symbol)
-            try { prepared = model.prepare(holding, target, if (all) null else amount, speed, if (memoLimit == null) "" else memo.trim()) } catch (e: CancellationException) { throw e } catch (e: TransferException) {
-                error = when (e.problem) {
-                    TransferException.Problem.GAS -> Where.GAS to context.say(R.string.gas_none, *values)
-                    TransferException.Problem.SELF -> Where.RECIPIENT to context.say(R.string.self_transfer, "network" to holding.network.name, "symbol" to holding.symbol)
-                    TransferException.Problem.CONTRACT -> Where.RECIPIENT to context.say(R.string.contract_recipient, "symbol" to holding.symbol)
-                    TransferException.Problem.INVALID -> Where.RECIPIENT to context.say(R.string.invalid_recipient, *values)
-                    TransferException.Problem.BUSY -> Where.ALL to context.say(R.string.send_busy)
-                    TransferException.Problem.WAITING -> Where.AMOUNT to context.say(R.string.waiting_coins, *values, "n" to holding.network.family.kind.speeds.getValue(Speed.NORMAL))
-                    TransferException.Problem.MIN_NEW, TransferException.Problem.MIN_LEFT, TransferException.Problem.MIN_SEND ->
-                        Where.AMOUNT to context.say(when (e.problem) { TransferException.Problem.MIN_NEW -> R.string.min_new; TransferException.Problem.MIN_LEFT -> R.string.min_left; else -> R.string.min_send }, *values, "amount" to Amount.exact(e.least!!, holding.network.native.decimals, s))
-                    TransferException.Problem.RESERVE -> Where.AMOUNT to context.say(R.string.reserve, *values, "amount" to Amount.exact(e.least!!, holding.network.native.decimals, s))
-                    TransferException.Problem.TAG -> Where.ALL to context.say(R.string.tag_needed)
-                    TransferException.Problem.REFUSAL -> Where.RECIPIENT to context.say(R.string.refusal, "symbol" to holding.symbol)
-                    TransferException.Problem.TOKEN_CONTRACT -> Where.RECIPIENT to context.say(R.string.token_contract)
-                    TransferException.Problem.BALANCE -> Where.AMOUNT to context.say(R.string.amount_over, "amount" to Amount.show(holding.balance, holding.decimals, s), "symbol" to holding.symbol)
-                    TransferException.Problem.AMOUNT -> Where.AMOUNT to context.say(R.string.amount_zero)
-                    TransferException.Problem.FROZEN -> Where.ALL to context.say(R.string.frozen, "symbol" to holding.symbol)
-                    TransferException.Problem.REJECTED -> Where.ALL to context.say(R.string.rejected)
-                    TransferException.Problem.EXPIRED -> Where.ALL to context.say(R.string.expired)
-                }
-            } catch (_: Exception) { error = Where.ALL to context.say(R.string.prepare_failed, *values) }
+            try { prepared = model.prepare(holding, target, if (all) null else amount, speed, if (memoLimit == null) "" else memo.trim()) } catch (e: CancellationException) { throw e } catch (e: TransferException) { error = context.problemOf(e, holding, s) } catch (_: Exception) { error = Where.ALL to context.say(R.string.prepare_failed, "network" to holding.network.name) }
             busy = false
         }
     }
@@ -246,9 +255,16 @@ private fun Speeds(speeds: Map<Speed, Int>, chosen: Speed, onChoose: (Speed) -> 
     Say(say(R.string.speed_text), style = Type.small, color = colors.textMuted)
 }
 
-/** Everything here comes from the bytes that will be signed, not from the form. */
 @Composable
-private fun Review(model: WalletModel, holding: Holding, native: Holding, ready: Prepared, busy: Boolean, error: String?, onEdit: () -> Unit, onSend: () -> Unit) {
+private fun Review(model: WalletModel, holding: Holding, native: Holding, ready: Prepared, busy: Boolean, error: String?, onEdit: () -> Unit, onSend: () -> Unit) =
+    Page(say(R.string.review), onEdit, {
+        Say(say(R.string.irreversible), Modifier.fillMaxWidth(), Type.small, colors.textMuted, TextAlign.Center)
+        Action(say(if (busy) R.string.sending else R.string.review_go), onSend, Modifier.fillMaxWidth(), icon = Icon.FINGER, enabled = !busy && model.online)
+    }, 18.dp) { TransferFacts(model, holding, native, ready, error) }
+
+/** Everything here comes from the bytes that will be signed, not from the form, and not from an app. */
+@Composable
+internal fun ColumnScope.TransferFacts(model: WalletModel, holding: Holding, native: Holding, ready: Prepared, error: String? = null) {
     val s = separators
     val transfer = ready.transfer
     val amount = Amount.exact(transfer.amount, holding.decimals, s)
@@ -260,38 +276,33 @@ private fun Review(model: WalletModel, holding: Holding, native: Holding, ready:
     // The second test needs no price, because a dishonest server could hide it.
     val high = (cents != null && feeCents != null && feeCents > ten.pow(2) && feeCents * ten > cents) || ready.maxFee * ten >= native.balance
     val own = model.nameOf(transfer.to)
-    Page(say(R.string.review), onEdit, {
-        Say(say(R.string.irreversible), Modifier.fillMaxWidth(), Type.small, colors.textMuted, TextAlign.Center)
-        Action(say(if (busy) R.string.sending else R.string.review_go), onSend, Modifier.fillMaxWidth(), icon = Icon.FINGER, enabled = !busy && model.online)
-    }, 18.dp) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Say("$amount ${holding.symbol}", Modifier.semantics { testTag = "review-amount" }, Type.hero, align = TextAlign.Center)
-            if (cents != null) Say(say(R.string.about, "value" to dollars(cents)), color = colors.textMuted)
-        }
-        if (error != null) Note(error, bad = true)
-        Card {
-            Row(verticalAlignment = Alignment.CenterVertically) { Say(say(R.string.to_label), Modifier.weight(1f), Type.label, colors.textMuted); KeyMark(transfer.to, 66.dp) }
-            FullAddress(transfer.to, size = 17)
-        }
-        if (own != null) Note(say(R.string.own_recipient, "name" to own), icon = Icon.CHECK) else if (model.hasSentTo(transfer.to)) Note(say(R.string.known_recipient), icon = Icon.CHECK) else if (Prepared.Note.UNUSED !in ready.notes) Note(say(R.string.new_recipient))
-        if (holding.network.testnet) Note(say(R.string.test_coins))
-        for (note in ready.notes) Note(say(when (note) {
-            Prepared.Note.ACTIVATION -> R.string.note_activation
-            Prepared.Note.FIRST_TOKEN -> R.string.note_first_token
-            Prepared.Note.TOKEN_ACCOUNT -> R.string.note_token_account
-            Prepared.Note.UNUSED -> R.string.note_unused
-            Prepared.Note.WAITING -> R.string.note_waiting
-            Prepared.Note.REFUND -> R.string.note_refund
-            Prepared.Note.MEMO -> R.string.note_memo
-            Prepared.Note.NEW_ACCOUNT -> R.string.note_new_account
-        }, "network" to holding.network.name, "symbol" to holding.symbol, "coin" to native.symbol), bad = note == Prepared.Note.MEMO || (high && note !in QUIET && note != Prepared.Note.REFUND), icon = if (note == Prepared.Note.REFUND) Icon.CHECK else Icon.ALERT)
-        if (high && ready.notes.all { it in QUIET }) Note(say(R.string.high_fee), bad = true)
-        Column {
-            transfer.memo?.let { Fact(say(if (holding.network.family.kind.tag) R.string.tag else R.string.memo), it) }
-            Fact(say(R.string.from), if (holding.network.family.kind.changes) model.accountName else "${model.accountName}, ${model.addressOn(holding.network).short}")
-            Fact(say(R.string.network), holding.network.name)
-            Fact(say(R.string.max_fee), fee)
-            Fact(say(R.string.total_out), total, last = true)
-        }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Say("$amount ${holding.symbol}", Modifier.semantics { testTag = "review-amount" }, Type.hero, align = TextAlign.Center)
+        if (cents != null) Say(say(R.string.about, "value" to dollars(cents)), color = colors.textMuted)
+    }
+    if (error != null) Note(error, bad = true)
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) { Say(say(R.string.to_label), Modifier.weight(1f), Type.label, colors.textMuted); KeyMark(transfer.to, 66.dp) }
+        FullAddress(transfer.to, size = 17)
+    }
+    if (own != null) Note(say(R.string.own_recipient, "name" to own), icon = Icon.CHECK) else if (model.hasSentTo(transfer.to)) Note(say(R.string.known_recipient), icon = Icon.CHECK) else if (Prepared.Note.UNUSED !in ready.notes) Note(say(R.string.new_recipient))
+    if (holding.network.testnet) Note(say(R.string.test_coins))
+    for (note in ready.notes) Note(say(when (note) {
+        Prepared.Note.ACTIVATION -> R.string.note_activation
+        Prepared.Note.FIRST_TOKEN -> R.string.note_first_token
+        Prepared.Note.TOKEN_ACCOUNT -> R.string.note_token_account
+        Prepared.Note.UNUSED -> R.string.note_unused
+        Prepared.Note.WAITING -> R.string.note_waiting
+        Prepared.Note.REFUND -> R.string.note_refund
+        Prepared.Note.MEMO -> R.string.note_memo
+        Prepared.Note.NEW_ACCOUNT -> R.string.note_new_account
+    }, "network" to holding.network.name, "symbol" to holding.symbol, "coin" to native.symbol), bad = note == Prepared.Note.MEMO || (high && note !in QUIET && note != Prepared.Note.REFUND), icon = if (note == Prepared.Note.REFUND) Icon.CHECK else Icon.ALERT)
+    if (high && ready.notes.all { it in QUIET }) Note(say(R.string.high_fee), bad = true)
+    Column {
+        transfer.memo?.let { Fact(say(if (holding.network.family.kind.tag) R.string.tag else R.string.memo), it) }
+        Fact(say(R.string.from), if (holding.network.family.kind.changes) model.accountName else "${model.accountName}, ${model.addressOn(holding.network).short}")
+        Fact(say(R.string.network), holding.network.name)
+        Fact(say(R.string.max_fee), fee)
+        Fact(say(R.string.total_out), total, last = true)
     }
 }

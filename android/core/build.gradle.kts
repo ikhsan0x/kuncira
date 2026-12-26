@@ -20,7 +20,7 @@ kotlin {
 
 val shared = rootProject.layout.projectDirectory.dir("../shared")
 tasks.processResources {
-    from(shared) { include("networks.json", "test-vectors/accounts.json", "test-vectors/bip39.json", "test-vectors/passkey.json") }
+    from(shared) { include("networks.json", "dapps.json", "test-vectors/accounts.json", "test-vectors/bip39.json", "test-vectors/passkey.json") }
 }
 tasks.test {
     inputs.dir(shared)

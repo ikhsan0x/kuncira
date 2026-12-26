@@ -97,10 +97,11 @@ abstract class AppTest {
 
     /** How much time passed since the last answer, in milliseconds. */
     protected var late = 0L
+    protected val pages = TestPages()
     protected fun launch() {
-        model = WalletModel(vault, store, { if (it == 0) text(R.string.main_account) else say(R.string.account_n, "n" to it + 1) }, traffic::connect, Etherscan(traffic.http), time = { System.currentTimeMillis() + late })
+        model = WalletModel(vault, store, { if (it == 0) text(R.string.main_account) else say(R.string.account_n, "n" to it + 1) }, traffic::connect, Etherscan(traffic.http), time = { System.currentTimeMillis() + late }, forgetWebsites = { pages.cleared++ })
         model.start()
-        compose.setContent { App(model, gates, passwords) }
+        compose.setContent { App(model, gates, passwords, pages) }
         compose.waitForIdle()
     }
     protected fun text(id: Int) = compose.activity.getString(id)
@@ -131,6 +132,9 @@ abstract class AppTest {
     protected fun type(label: Int, value: String, vararg values: Pair<String, Any>) { val field = compose.onNode(hasText(say(label, *values)) and hasSetTextAction()); try { field.performScrollTo() } catch (_: AssertionError) { } // some fields are outside any scrolling part
         field.performTextReplacement(value); compose.waitForIdle() }
     protected fun typeAmount(value: String) { compose.onNode(hasTestTag("amount")).performTextReplacement(value); compose.waitForIdle() }
+    /** Buttons of a request work only a moment after it appears. */
+    protected fun approve(id: Int, vararg values: Pair<String, Any>) { see(id, *values); pass(700); press(id, *values) }
+    protected fun bell(waiting: Int) { until("the bell") { compose.onAllNodes(hasContentDescription(say(R.string.notices_waiting, "n" to waiting)) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }; compose.onAllNodes(hasContentDescription(say(R.string.notices_waiting, "n" to waiting)) and hasClickAction()).onFirst().performClick(); compose.waitForIdle() }
     protected fun shot(name: String) { compose.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }
     /** What the screen shows right now, in the middle of a movement too. */
     protected fun picture(name: String): Bitmap { captureScreenRoboImage("build/shots/$name.png"); return BitmapFactory.decodeFile("build/shots/$name.png")!! }

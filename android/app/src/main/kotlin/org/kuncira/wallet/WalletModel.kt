@@ -25,10 +25,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import org.kuncira.core.AccountAddresses
+import org.kuncira.core.Act
 import org.kuncira.core.Address
 import org.kuncira.core.Backup
+import org.kuncira.core.Call
+import org.kuncira.core.CallException
 import org.kuncira.core.Chain
+import org.kuncira.core.ContractChain
 import org.kuncira.core.Details
 import org.kuncira.core.Direction
 import org.kuncira.core.Family
@@ -44,8 +50,10 @@ import org.kuncira.core.Outcome
 import org.kuncira.core.Owner
 import org.kuncira.core.Passkey
 import org.kuncira.core.PasskeyException
+import org.kuncira.core.Permission
 import org.kuncira.core.Phrase
 import org.kuncira.core.Prepared
+import org.kuncira.core.PreparedCall
 import org.kuncira.core.RefusedException
 import org.kuncira.core.SendOptions
 import org.kuncira.core.Signed
@@ -55,8 +63,12 @@ import org.kuncira.core.Token
 import org.kuncira.core.TransferException
 import org.kuncira.core.balances
 import org.kuncira.core.check
+import org.kuncira.core.evm.Bytes
 import org.kuncira.core.evm.Etherscan
+import org.kuncira.core.evm.TypedData
 import org.kuncira.core.forgetAccounts
+import org.kuncira.core.jabat.ConnectRelay
+import org.kuncira.core.jabat.SocketRelay
 import org.kuncira.core.kind
 import org.kuncira.core.mergeHistory
 import org.kuncira.core.open
@@ -82,16 +94,24 @@ data class WalletData(
     val paper: Boolean = true,
     /** Where the passkey was the last time that it was read. Null for a wallet that was not made from one. */
     val cloud: Backup? = null,
+    val apps: List<SavedApp> = emptyList(),
+    val permissions: List<SavedPermission> = emptyList(),
 )
 
 data class Reading(val items: List<Holding>, val time: Long, val failed: Boolean)
 data class Fetched(val items: List<HistoryItem> = emptyList(), val hidden: Int = 0, val problems: Map<HistoryProblem, List<String>> = emptyMap())
+
+/** What the history says about a call that the user approved. */
+class Story(val act: Act, val other: String, val asset: String, val symbol: String, val decimals: Int, val amount: BigInteger)
 
 /** The state of the wallet. The seed phrase never stays here: every use opens the vault again. */
 class WalletModel(
     private val vault: SeedVault, private val store: StateStore, private val names: (Int) -> String,
     private val connect: (Network, String?) -> Chain = { network, url -> network.open(url) }, private val etherscan: Etherscan = Etherscan(),
     private val clock: () -> Long = SystemClock::elapsedRealtime, private val time: () -> Long = System::currentTimeMillis, opening: Boolean = false,
+    relay: ConnectRelay = SocketRelay::connect,
+    /** Clears what websites have stored on this phone. */
+    private val forgetWebsites: () -> Unit = {},
 ) : ViewModel() {
     /** The opening animation plays when the app starts, not when somebody comes back to it. */
     var opening by mutableStateOf(opening); private set
@@ -147,6 +167,9 @@ class WalletModel(
     private var asking: Job? = null
     private var lastActive = clock()
     private var sending = false
+
+    val apps = Apps(this, viewModelScope, relay)
+    val browser = Browser(this, viewModelScope)
 
     private fun fresh() = WalletData(listOf(names(0)))
 
@@ -209,6 +232,7 @@ class WalletModel(
         refresh()
         refreshHistory()
         poll()
+        apps.opened()
     }
 
     /** True after the user locked the wallet, so that the app does not ask to open it again at once. */
@@ -216,6 +240,8 @@ class WalletModel(
 
     fun lock(byHand: Boolean = false) {
         lockedByHand = byHand
+        browser.locked()
+        apps.closed()
         listOf(reading, polling, asking).forEach { it?.cancel() }
         chains.clear()
         forgetAccounts()
@@ -229,19 +255,31 @@ class WalletModel(
     }
 
     fun erase() {
+        apps.erased()
         lock()
+        browser.close()
+        forgetWebsites()
         viewModelScope.launch {
             saving.withLock { withContext(NonCancellable) { vault.erase(); store.erase() } }
             stage = Stage.EMPTY
         }
     }
+    /** Websites forget the user, and lose sight of the account. */
+    fun clearBrowsing() {
+        for (app in data.apps) if (app.inBrowser) apps.disconnect(app.id)
+        browser.close()
+        forgetWebsites()
+    }
     fun touch() { lastActive = clock() }
     fun lockIfIdle() { if (stage == Stage.OPEN && !sending && clock() - lastActive >= IDLE) lock() }
-    fun connectionChanged(value: Boolean) { val back = value && !online; online = value; if (back) refresh() }
+    fun connectionChanged(value: Boolean) { val back = value && !online; online = value; if (back) { refresh(); apps.wake() } }
 
     /** Takes the data as an argument: locking empties [data], and a late save must never write that. */
     private suspend fun save(state: WalletData) = withContext(NonCancellable) { saving.withLock { store.write(JSON.encodeToString(state).encodeToByteArray()) } }
     private fun change(edit: (WalletData) -> WalletData) { if (stage != Stage.OPEN) return; val next = edit(data); data = next; viewModelScope.launch { save(next) } }
+
+    /** Returns once it is stored. */
+    internal suspend fun update(edit: (WalletData) -> WalletData) { if (stage != Stage.OPEN) return; val next = edit(data); data = next; save(next) }
 
     // --- reading ---
 
@@ -339,13 +377,59 @@ class WalletModel(
 
     fun holding(id: String): Holding? = holdings.find { it.id == id }
     fun nameOf(address: Address): String? = data.accounts.filterIndexed { i, _ -> known.getOrNull(i)?.get(address.family)?.has(address) == true }.firstOrNull()
-    fun hasSentTo(address: Address) = history.any { i -> i.direction == Direction.OUT && i.status != Status.FAILED && (i.other == address.text || Networks.byId(i.networkId)?.takeIf { it.family == address.family }?.check(i.other)?.orNull?.let { address.family.kind.same(it, address) } == true) }
+    fun hasSentTo(address: Address) = history.any { i -> i.direction == Direction.OUT && i.act == null && i.status != Status.FAILED && (i.other == address.text || Networks.byId(i.networkId)?.takeIf { it.family == address.family }?.check(i.other)?.orNull?.let { address.family.kind.same(it, address) } == true) }
+
+    // --- what apps need ---
+
+    /** True when this account has used the contract, or given it permission, before. */
+    fun hasUsed(network: Network, address: Address) = sent.any { it.act != null && it.networkId == network.id && it.status == Status.SUCCESS && it.other == address.text }
+    /** Reads the balances of the open account on one network now, also of a token that is not in the wallet. */
+    suspend fun balances(network: Network, extra: Token? = null): List<Holding> = chain(network).balances(network, ownerOn(network), customTokens(network) + listOfNotNull(extra), ::chain)
+    private fun contracts(network: Network): ContractChain = checkNotNull(chain(network).contracts)
+    /** Tries a call out, without sending it. */
+    suspend fun prepareCall(network: Network, call: Call, native: Holding): PreparedCall = contracts(network).prepare(ownerOn(network), call, native, customTokens(network))
+    suspend fun isContract(network: Network, address: Address): Boolean = contracts(network).isContract(address)
+    /** What permissions of the open account allow now. */
+    suspend fun allowed(network: Network, list: List<Permission>): List<BigInteger> = contracts(network).permissions(ownerOn(network), list)
+    suspend fun ask(network: Network, method: String, params: JsonArray): JsonElement = contracts(network).ask(method, params)
+
+    /** Signs a text for an app. Null means the user said no. */
+    suspend fun signMessage(account: Int, message: Bytes, gate: Gate): String? = sign(account, gate) { phrase, from -> Keys.signMessage(phrase, account, from, message.array) }
+    /** Signs structured data for an app. The [permissions] that it gives are remembered. */
+    suspend fun signTypedData(account: Int, data: TypedData, permissions: List<SavedPermission>, gate: Gate): String? {
+        val signature = sign(account, gate) { phrase, from -> Keys.signTypedData(phrase, account, from, data.text) } ?: return null
+        withContext(NonCancellable) { update { it.copy(permissions = join(it.permissions, permissions)) } }
+        return signature
+    }
+    private suspend fun sign(account: Int, gate: Gate, work: (List<String>, Address) -> String): String? = guarded {
+        val from = addresses[account]
+        vault.open(gate) { work(it, from) }?.takeIf { stage == Stage.OPEN && addresses.getOrNull(account) == from }?.also { touch() }
+    }
+
+    /** Sends a call that the user has checked. */
+    suspend fun sendCall(network: Network, prepared: PreparedCall, story: Story, permissions: List<SavedPermission>, gate: Gate): String? = guarded {
+        val (from, index) = ownerOn(network) to data.current
+        if (time() > prepared.stale) throw CallException(CallException.Problem.EXPIRED)
+        val signed = vault.open(gate) { Keys.signCall(it, index, from, prepared.unsigned) } ?: return@guarded null
+        if (stage != Stage.OPEN || data.current != index) return@guarded null
+        val now = System.currentTimeMillis()
+        val item = HistoryItem(signed.hash, network.id, Direction.OUT, story.other, story.asset, story.symbol, story.decimals, story.amount.toString(), now, Status.PENDING, accepted = false, expected = network.usual?.let { now + it * 1000 }, act = story.act)
+        data = data.copy(permissions = join(data.permissions, permissions))
+        sending = true
+        try { withContext(NonCancellable) { broadcast(network, from, signed, item) } } finally { sending = false; touch() }
+    }
+    private fun join(old: List<SavedPermission>, new: List<SavedPermission>): List<SavedPermission> {
+        val all = old.associateByTo(linkedMapOf()) { it.key }
+        // An older signature may stay valid for longer than the new permission.
+        for (p in new) { val before = all.remove(p.key); all[p.key] = p.copy(usable = listOfNotNull(before?.usable, p.usable).maxOrNull()) }
+        return all.values.toList().takeLast(300)
+    }
+    suspend fun forgetPermissions(list: List<SavedPermission>) { if (list.isNotEmpty()) update { d -> d.copy(permissions = d.permissions - list.toSet()) } }
 
     // --- sending ---
 
-    suspend fun prepare(holding: Holding, to: Address, amount: BigInteger?, speed: Speed = Speed.NORMAL, memo: String = ""): Prepared {
+    suspend fun prepare(holding: Holding, to: Address, amount: BigInteger?, speed: Speed = Speed.NORMAL, memo: String = "", native: Holding = checkNotNull(holding("${holding.network.id}/${Holding.NATIVE}"))): Prepared {
         val waiting = sent.filter { it.networkId == holding.network.id && it.status == Status.PENDING }.map { it.hash }
-        val native = checkNotNull(holding("${holding.network.id}/${Holding.NATIVE}"))
         return chain(holding.network).prepare(ownerOn(holding.network), to, holding, native, amount, SendOptions(speed, waiting, memo))
     }
 
@@ -373,23 +457,24 @@ class WalletModel(
         if (stage != Stage.OPEN || data.current != index) return@guarded null
         // From here on nothing may stop halfway, such as leaving the screen or the automatic lock.
         sending = true
-        try { withContext(NonCancellable) { broadcast(holding, ready, from, signed, speed) } } finally { sending = false; touch() /* leaves a minute to read the result */ }
+        try { withContext(NonCancellable) { broadcast(holding.network, from, signed, recordOf(holding, ready, from, signed, speed)) } } finally { sending = false; touch() /* leaves a minute to read the result */ }
     }
 
-    private suspend fun broadcast(holding: Holding, prepared: Prepared, from: Owner, signed: Signed, speed: Speed): String {
-        val hash = signed.hash
+    private fun recordOf(holding: Holding, prepared: Prepared, from: Owner, signed: Signed, speed: Speed): HistoryItem {
         val transfer = prepared.transfer
         val now = System.currentTimeMillis()
         val usual = holding.network.run { family.kind.speeds[speed]?.times(60L) ?: usual }
-        val item = HistoryItem(hash, holding.network.id, if (from.has(transfer.to)) Direction.SELF else Direction.OUT, transfer.to.text, holding.asset, holding.symbol, holding.decimals, transfer.amount.toString(), now, Status.PENDING, expires = prepared.expires, memo = transfer.memo, accepted = false, expected = usual?.let { now + it * 1000 })
+        return HistoryItem(signed.hash, holding.network.id, if (from.has(transfer.to)) Direction.SELF else Direction.OUT, transfer.to.text, holding.asset, holding.symbol, holding.decimals, transfer.amount.toString(), now, Status.PENDING, expires = prepared.expires, memo = transfer.memo, accepted = false, expected = usual?.let { now + it * 1000 })
+    }
+    private suspend fun broadcast(network: Network, from: Owner, signed: Signed, item: HistoryItem): String {
         data = data.copy(sent = data.sent + (from.text to (listOf(item) + data.sent[from.text].orEmpty()).take(500)))
         save(data)
-        try { chain(holding.network).broadcast(signed); correct(from, item) { it.copy(accepted = true) } } catch (e: RefusedException) {
-            change { it.copy(sent = it.sent + (from.text to it.sent[from.text].orEmpty().filter { i -> i.hash != hash })) }
+        try { chain(network).broadcast(signed); correct(from, item) { it.copy(accepted = true) } } catch (e: RefusedException) {
+            change { it.copy(sent = it.sent + (from.text to it.sent[from.text].orEmpty().filter { i -> i.hash != item.hash })) }
             throw e
         } catch (_: IOException) { /* it may have arrived, so keep watching */ }
         poll()
-        return hash
+        return item.hash
     }
 
     private fun poll() {

@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
     private class Factory(private val context: Context) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T =
-            WalletModel(KeystoreSeedVault(context), KeystoreStateStore(context), { if (it == 0) context.getString(R.string.main_account) else context.say(R.string.account_n, "n" to it + 1) }, opening = ValueAnimator.areAnimatorsEnabled()) as T
+            WalletModel(KeystoreSeedVault(context), KeystoreStateStore(context), { if (it == 0) context.getString(R.string.main_account) else context.say(R.string.account_n, "n" to it + 1) }, opening = ValueAnimator.areAnimatorsEnabled(), forgetWebsites = { WebPages.clear(context) }) as T
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         val manager = getSystemService(ConnectivityManager::class.java)
         model.connectionChanged(manager.activeNetwork != null)
+        model.apps.wake()
         manager.registerDefaultNetworkCallback(connection)
     }
     override fun onStop() { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(connection); super.onStop() }

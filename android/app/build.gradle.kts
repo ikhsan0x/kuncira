@@ -138,6 +138,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.navigation3.ui)
     implementation(libs.secp256k1.jni.android)
+    implementation(libs.webkit)
     implementation(libs.zxing)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

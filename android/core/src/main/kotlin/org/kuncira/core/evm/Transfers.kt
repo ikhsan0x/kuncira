@@ -13,6 +13,7 @@ import org.kuncira.core.Detail
 import org.kuncira.core.DetailList
 import org.kuncira.core.Details
 import org.kuncira.core.Holding
+import org.kuncira.core.Network
 import org.kuncira.core.Outcome
 import org.kuncira.core.Prepared
 import org.kuncira.core.RefusedException
@@ -32,6 +33,26 @@ internal fun readTransfer(unsigned: ByteArray): Transfer {
     return Transfer(to, tx.to.text, amount)
 }
 
+/** The next number of the account, and what the network asks for a transaction. */
+internal class Quote(val nonce: Long, val tip: BigInteger, val maxFeePerGas: BigInteger, val gas: BigInteger) {
+    fun transaction(network: Network, to: Address, value: BigInteger, data: Bytes) = Transaction(network.chainId, nonce, tip, maxFeePerGas, gas, to, value, data)
+}
+private val SIMPLE: BigInteger = BigInteger.valueOf(21_000)
+private fun BigInteger.andAFifth() = this * BigInteger.valueOf(12) / BigInteger.TEN
+
+/** Throws [RpcException] when the transaction would fail. */
+internal suspend fun Rpc.quote(from: Address, to: Address, value: BigInteger, data: Bytes): Quote {
+    val nonce = quantity("eth_getTransactionCount", JsonPrimitive(from.text), JsonPrimitive("pending")).longValueExact()
+    val base = Rpc.quantity(call("eth_getBlockByNumber", JsonPrimitive("latest"), JsonPrimitive(false)).jsonObject.getValue("baseFeePerGas"))
+    val tip = try { quantity("eth_maxPriorityFeePerGas") } catch (_: IOException) { (quantity("eth_gasPrice") - base).max(BigInteger.ZERO) }
+    val estimate = quantity("eth_estimateGas", buildJsonObject { put("from", from.text); put("to", to.text); put("data", data.toString()); put("value", Rpc.hex(value)) })
+    return Quote(nonce, tip, base.andAFifth() + tip, if (estimate > SIMPLE) estimate.andAFifth() else estimate)
+}
+/** Rollups also charge for publishing the data to Ethereum. That part can rise before the block, so this has a margin. */
+internal suspend fun Rpc.l1Fee(unsigned: ByteArray): BigInteger = network.l1FeeOracle?.let { oracle ->
+    Abi.number(ethCall(evmAddress(oracle), Abi.withBytes("getL1Fee(bytes)", unsigned))) * BigInteger.valueOf(13) / BigInteger.TEN
+} ?: BigInteger.ZERO
+
 internal class Transfers(private val rpc: Rpc) {
     private val network get() = rpc.network
 
@@ -47,26 +68,13 @@ internal class Transfers(private val rpc: Rpc) {
 
         val target = contract ?: to
         val data = token?.let { Erc20.transfer(to, value) } ?: Bytes.EMPTY
-        val nonce = rpc.quantity("eth_getTransactionCount", JsonPrimitive(from.text), JsonPrimitive("pending")).longValueExact()
-        val base = Rpc.quantity(rpc.call("eth_getBlockByNumber", JsonPrimitive("latest"), JsonPrimitive(false)).jsonObject.getValue("baseFeePerGas"))
-        val tip = try { rpc.quantity("eth_maxPriorityFeePerGas") } catch (_: IOException) { (rpc.quantity("eth_gasPrice") - base).max(BigInteger.ZERO) }
-        val maxFeePerGas = base * BigInteger.valueOf(12) / BigInteger.TEN + tip
-        val estimate = try {
-            rpc.quantity("eth_estimateGas", buildJsonObject {
-                put("from", from.text); put("to", target.text); put("data", data.toString()); put("value", if (token == null) "0x1" else "0x0")
-            })
-        } catch (e: RpcException) {
+        val quote = try { rpc.quote(from, target, if (token == null) BigInteger.ONE else BigInteger.ZERO, data) } catch (e: RpcException) {
             throw TransferException(if (e.message.orEmpty().contains("insufficient", true) && token == null) TransferException.Problem.GAS else TransferException.Problem.REJECTED)
         }
-        val gas = if (estimate > SIMPLE) estimate * BigInteger.valueOf(12) / BigInteger.TEN else estimate
-        if (gas > MAX_GAS) throw TransferException(TransferException.Problem.REJECTED)
-        fun build(amount: BigInteger) = Transaction(network.chainId, nonce, tip, maxFeePerGas, gas, target, if (token == null) amount else BigInteger.ZERO, data)
+        if (quote.gas > MAX_GAS) throw TransferException(TransferException.Problem.REJECTED)
+        fun build(amount: BigInteger) = quote.transaction(network, target, if (token == null) amount else BigInteger.ZERO, data)
 
-        // Rollups also charge for publishing the data to Ethereum. That part can rise before the block, so keep a margin.
-        val l1 = network.l1FeeOracle?.let { oracle ->
-            Abi.number(rpc.ethCall(evmAddress(oracle), Abi.withBytes("getL1Fee(bytes)", build(value).unsigned()))) * BigInteger.valueOf(13) / BigInteger.TEN
-        } ?: BigInteger.ZERO
-        val maxFee = gas * maxFeePerGas + l1
+        val maxFee = quote.gas * quote.maxFeePerGas + rpc.l1Fee(build(value).unsigned())
         val sent = if (token == null && amount == null) holding.balance - maxFee else value
         if (sent.signum() <= 0 || (if (token == null) sent + maxFee else maxFee) > native.balance) throw TransferException(TransferException.Problem.GAS)
 
@@ -132,7 +140,6 @@ internal class Transfers(private val rpc: Rpc) {
     private companion object {
         /** After this time, a transfer that no server knows is given up. Sending it again uses the same number, so only one of the two can ever be carried out. */
         const val PATIENCE = 60 * 60_000L
-        val SIMPLE: BigInteger = BigInteger.valueOf(21_000)
         /** Far above any plain transfer, also on rollups. A server that asks for more is broken or dishonest. */
         val MAX_GAS: BigInteger = BigInteger.valueOf(5_000_000)
     }

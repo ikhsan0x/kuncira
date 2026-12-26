@@ -1,0 +1,42 @@
+{
+  "about": "The apps on the start page of the browser. Every address was checked at the project's own site, documentation or repository, which is its source here. Where a project has moved, the source is its former address, which leads to the new one, or the page of its makers. A project is listed only if it runs on an EVM network of Kuncira. Being listed is no advice and no guarantee. A logo is in the app only where its owner allows that, see docs/dapps.md.",
+  "checked": "2026-12-26",
+  "ranking": "DefiLlama, December 26, 2026",
+  "groups": [
+    { "id": "swap", "apps": [
+      { "name": "Uniswap", "url": "https://app.uniswap.org/", "source": "https://github.com/Uniswap/interface" },
+      { "name": "Aero", "url": "https://app.aero.xyz/", "source": "https://dromos.xyz/" },
+      { "name": "PancakeSwap", "url": "https://pancake.xyz/swap", "source": "https://pancakeswap.finance/" },
+      { "name": "Curve", "url": "https://curve.finance/", "source": "https://github.com/curvefi/curve-assets", "logo": "curve" },
+      { "name": "CoW Swap", "url": "https://swap.cow.fi/", "source": "https://docs.cow.fi/", "logo": "cow" },
+      { "name": "KyberSwap", "url": "https://kyberswap.com/", "source": "https://docs.kyberswap.com/" },
+      { "name": "1inch", "url": "https://1inch.com/swap", "source": "https://app.1inch.io/" }
+    ] },
+    { "id": "lend", "apps": [
+      { "name": "Aave", "url": "https://app.aave.com/", "source": "https://github.com/aave/interface", "logo": "aave" },
+      { "name": "Morpho", "url": "https://app.morpho.org/", "source": "https://docs.morpho.org/", "logo": "morpho" },
+      { "name": "Spark", "url": "https://app.spark.finance/", "source": "https://app.spark.fi/" },
+      { "name": "Compound", "url": "https://app.compound.xyz/", "source": "https://app.compound.finance/", "logo": "compound" },
+      { "name": "Venus", "url": "https://venus.io/", "source": "https://github.com/VenusProtocol/venus-protocol-interface", "logo": "venus" }
+    ] },
+    { "id": "earn", "apps": [
+      { "name": "Lido", "url": "https://stake.lido.fi/", "source": "https://lido.fi/", "logo": "lido" },
+      { "name": "Ethena", "url": "https://app.ethena.fi/", "source": "https://ethena.fi/" },
+      { "name": "Sky", "url": "https://app.sky.money/", "source": "https://sky.money/" },
+      { "name": "ether.fi", "url": "https://www.ether.fi/stake", "source": "https://www.ether.fi/" },
+      { "name": "Pendle", "url": "https://app.pendle.finance/", "source": "https://docs.pendle.finance/" }
+    ] },
+    { "id": "bridge", "apps": [
+      { "name": "Jumper", "url": "https://jumper.xyz/", "source": "https://github.com/jumperexchange/jumper-exchange", "logo": "jumper" },
+      { "name": "Across", "url": "https://across.to/", "source": "https://docs.across.to/" },
+      { "name": "Relay", "url": "https://relay.link/", "source": "https://github.com/relayprotocol/relay-kit", "logo": "relay" },
+      { "name": "Stargate", "url": "https://stargate.finance/", "source": "https://github.com/stargate-protocol/stargate-v2" }
+    ] },
+    { "id": "more", "apps": [
+      { "name": "OpenSea", "url": "https://opensea.io/", "source": "https://opensea.io/" },
+      { "name": "ENS", "url": "https://app.ens.domains/", "source": "https://github.com/ensdomains/ens-app-v3", "logo": "ens" },
+      { "name": "GMX", "url": "https://app.gmx.io/", "source": "https://github.com/gmx-io/gmx-interface" },
+      { "name": "Revoke.cash", "url": "https://revoke.cash/", "source": "https://github.com/RevokeCash/revoke.cash", "logo": "revoke" }
+    ] }
+  ]
+}

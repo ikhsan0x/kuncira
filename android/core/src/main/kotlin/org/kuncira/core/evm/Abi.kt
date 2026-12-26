@@ -36,6 +36,13 @@ internal object Abi {
     }
 
     fun number(data: ByteArray, index: Int = 0): BigInteger = slice(data, index * 32, 32).toUnsigned()
+    /** A list of numbers, whose place is in the word at [index]. */
+    fun numbers(data: ByteArray, index: Int): List<BigInteger> {
+        val at = int(data, index * 32)
+        val count = int(data, at)
+        require(count <= data.size / 32) { "Truncated answer" }
+        return List(count) { i -> slice(data, at + 32 + i * 32, 32).toUnsigned() }
+    }
     fun signed(data: ByteArray, index: Int): BigInteger = BigInteger(slice(data, index * 32, 32))
     fun text(data: ByteArray): String {
         if (data.size == 32) return data.takeWhile { it != 0.toByte() }.toByteArray().decodeToString() // early tokens use bytes32

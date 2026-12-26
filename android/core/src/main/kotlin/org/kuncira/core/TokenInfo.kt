@@ -2,7 +2,7 @@ package org.kuncira.core
 
 import java.text.Normalizer
 
-private fun clean(text: String, max: Int) = Normalizer.normalize(text, Normalizer.Form.NFKC).replace(Regex("[\\p{C}\\p{Zl}\\p{Zp}]"), "").trim().take(max)
+internal fun clean(text: String, max: Int) = Normalizer.normalize(text, Normalizer.Form.NFKC).replace(Regex("[\\p{C}\\p{Zl}\\p{Zp}]"), "").trim().take(max)
 
 /** Letters of other alphabets that look like Latin ones. */
 private val twins = "АВСЕНІЈКМОРЅТУХՍΑΒΕΖΗΙΚΜΝΟΡΤΥΧϹ₮".zip("ABCEHIJKMOPSTYXUABEZHIKMNOPTYXCT").toMap()

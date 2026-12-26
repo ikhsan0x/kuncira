@@ -79,8 +79,19 @@ object QrReader {
 
 private val ink = Color(0xFFF2F7F4)
 
+/** For the address of somebody. */
 @Composable
-fun Scan(network: Network, onBack: () -> Unit, onFound: (AddressCheck.Valid) -> Unit) {
+fun Scan(network: Network, onBack: () -> Unit, onFound: (AddressCheck.Valid) -> Unit) =
+    Scanner(say(R.string.scan_title), say(R.string.scan_text), say(R.string.scan_other, "network" to network.name), say(R.string.scan_denied_android), say(R.string.scan_paste), onBack) { text -> (network.scan(text) as? AddressCheck.Valid)?.let { onFound(it); true } == true }
+
+/** For the code of an app that speaks Jabat. */
+@Composable
+fun ScanApp(onBack: () -> Unit, onFound: (String) -> Unit) =
+    Scanner(say(R.string.scan_app), say(R.string.scan_app_android), say(R.string.scan_app_other), say(R.string.scan_app_denied), say(R.string.scan_app_paste), onBack) { text -> text.trim().startsWith("jabat:").also { if (it) onFound(text.trim()) } }
+
+/** [onText] is false for a code that says something else. */
+@Composable
+private fun Scanner(title: String, hint: String, wrong: String, denied: String, paste: String, onBack: () -> Unit, onText: (String) -> Boolean) {
     StatusBar(onBand = true)
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
@@ -89,18 +100,18 @@ fun Scan(network: Network, onBack: () -> Unit, onFound: (AddressCheck.Valid) -> 
     var broken by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it; asked = true }
     LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.CAMERA) }
-    fun found(text: String) { when (val check = network.scan(text)) { is AddressCheck.Valid -> onFound(check); is AddressCheck.Invalid -> other = true } }
+    fun found(text: String) { if (!onText(text)) other = true }
     Column(Modifier.fillMaxSize().background(Color(0xFF0B1210)).statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.padding(4.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) { RoundAction(Icon.BACK, say(R.string.back), onBack, ink); Say(say(R.string.scan_title), Modifier.padding(start = 4.dp).semantics { heading() }, Type.bar, ink) }
+        Row(Modifier.padding(4.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) { RoundAction(Icon.BACK, say(R.string.back), onBack, ink); Say(title, Modifier.padding(start = 4.dp).semantics { heading() }, Type.bar, ink) }
         Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), Alignment.Center) {
             val shape = RoundedCornerShape(24.dp)
-            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).border(4.dp, colors.key, shape), Alignment.Center) { if (allowed && !broken) Camera({ broken = true }, ::found) else if (asked || broken) Say(say(R.string.scan_denied_android), Modifier.padding(28.dp), color = ink, align = TextAlign.Center) }
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).border(4.dp, colors.key, shape), Alignment.Center) { if (allowed && !broken) Camera({ broken = true }, ::found) else if (asked || broken) Say(denied, Modifier.padding(28.dp), color = ink, align = TextAlign.Center) }
         }
         Column(Modifier.padding(24.dp, 0.dp, 24.dp, 28.dp), Arrangement.spacedBy(14.dp)) {
-            Say(if (other) say(R.string.scan_other, "network" to network.name) else say(R.string.scan_text), Modifier.fillMaxWidth(), color = ink, align = TextAlign.Center)
+            Say(if (other) wrong else hint, Modifier.fillMaxWidth(), color = ink, align = TextAlign.Center)
             Say(say(R.string.scan_private), Modifier.fillMaxWidth(), Type.small, Color(0xFFB3CCC1), TextAlign.Center)
             if (!allowed && asked) Action(say(R.string.scan_allow), { ask.launch(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth(), Look.BAND)
-            Action(say(R.string.scan_paste), { clipboard(context)?.let(::found) }, Modifier.fillMaxWidth(), Look.BAND_LINE, Icon.COPY)
+            Action(paste, { clipboard(context)?.let(::found) }, Modifier.fillMaxWidth(), Look.BAND_LINE, Icon.COPY)
         }
     }
 }

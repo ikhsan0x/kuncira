@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import java.math.BigInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import org.kuncira.core.Act
 import org.kuncira.core.Address
 import org.kuncira.core.Amount
 import org.kuncira.core.Detail
@@ -72,6 +73,7 @@ import org.kuncira.core.Networks
 import org.kuncira.core.Separators
 import org.kuncira.core.Status
 import org.kuncira.core.check
+import org.kuncira.core.dapp.isUnlimited
 import org.kuncira.core.kind
 import org.kuncira.wallet.R
 import org.kuncira.wallet.WalletModel
@@ -82,6 +84,7 @@ fun TransactionPage(model: WalletModel, key: String, onHome: () -> Unit) {
     val item = model.history.find { it.key == key } ?: return Page(say(R.string.not_found), onHome) { }
     val network = Networks.byId(item.networkId) ?: return
     val other: Address = network.check(item.other).orNull ?: return
+    val act = item.act
     val bad = item.status == Status.FAILED
     val pending = item.status == Status.PENDING
     // The steps stay after the last one, so that people see how it ended. An old transfer opens without them.
@@ -96,15 +99,15 @@ fun TransactionPage(model: WalletModel, key: String, onHome: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Column(Modifier.fillMaxWidth().background(if (bad) colors.background else colors.band).statusBarsPadding().padding(24.dp, 44.dp, 24.dp, 26.dp), Arrangement.spacedBy(10.dp)) {
                 if (bad) Glyph(Icon.X, colors.danger, 64.dp, 2.4f) else Mark(item, now)
-                Say(say(if (bad) R.string.tx_failed else if (pending) R.string.tx_pending else if (item.direction == Direction.IN) R.string.tx_received else R.string.tx_sent, *values), Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, Type.title, if (bad) colors.text else colors.onBand)
-                Say(say(if (bad) (if (item.fee == "0") R.string.tx_failed_free else R.string.tx_failed_text) else if (pending) R.string.tx_pending_text else R.string.tx_sent_text, *values), color = if (bad) colors.textMuted else colors.onBandMuted)
+                Say(say(if (bad) R.string.tx_failed else if (act != null) titleOf(act, pending) else if (pending) R.string.tx_pending else if (item.direction == Direction.IN) R.string.tx_received else R.string.tx_sent, *values), Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, Type.title, if (bad) colors.text else colors.onBand)
+                Say(say(if (bad) (if (item.fee == "0") R.string.tx_failed_free else if (act != null) R.string.tx_act_failed else R.string.tx_failed_text) else if (pending) R.string.tx_pending_text else R.string.tx_sent_text, *values), color = if (bad) colors.textMuted else colors.onBandMuted)
             }
             if (!bad) BandEdge(other)
             Column(Modifier.padding(20.dp, 14.dp), Arrangement.spacedBy(20.dp)) {
                 if (watched) Steps(steps(item, network, details, now))
                 Facts(model, item, network, other, details)
                 if (details == null && !pending) {
-                    if (asking) Say(say(R.string.details_loading), color = colors.textMuted) else Note(say(R.string.details_none, *values)) { TextAction(say(R.string.retry), { again++ }) }
+                    if (asking) Say(say(R.string.details_loading, *values), color = colors.textMuted) else Note(say(R.string.details_none, *values)) { TextAction(say(R.string.retry), { again++ }) }
                 }
                 Hash(item.hash)
                 Card { FullAddress(other) }
@@ -115,6 +118,13 @@ fun TransactionPage(model: WalletModel, key: String, onHome: () -> Unit) {
             Action(say(R.string.see_explorer), { openLink(context, network.transactionUrl(item.hash)) }, Modifier.fillMaxWidth(), Look.PLAIN, Icon.EXT)
         }
     }
+}
+
+@StringRes
+private fun titleOf(act: Act, pending: Boolean): Int = when (act) {
+    Act.CALL -> if (pending) R.string.tx_calling else R.string.tx_call
+    Act.APPROVE -> if (pending) R.string.tx_approving else R.string.tx_approve
+    Act.REVOKE -> if (pending) R.string.tx_revoking else R.string.tx_revoke
 }
 
 // --- what is happening now ---
@@ -287,7 +297,9 @@ private fun Facts(model: WalletModel, item: HistoryItem, network: Network, other
     val theirs = model.nameOf(other) ?: other.short
     val facts = buildList {
         add(say(R.string.from) to if (item.direction == Direction.IN) theirs else mine)
-        add(say(R.string.to) to if (item.direction == Direction.IN) mine else theirs)
+        add(say(when (item.act) { Act.CALL -> R.string.call_contract; Act.APPROVE, Act.REVOKE -> R.string.tx_spender; null -> R.string.to }) to if (item.direction == Direction.IN) mine else theirs)
+        val moved = BigInteger(item.amount)
+        if (item.act != null && moved.signum() > 0) add(say(if (item.act == Act.APPROVE) R.string.perm_title else R.string.result_out) to if (isUnlimited(moved)) say(R.string.perm_unlimited, "symbol" to item.symbol) else "${Amount.exact(moved, item.decimals, s)} ${item.symbol}")
         add(say(R.string.network) to network.name)
         item.memo?.let { add(say(if (network.family.kind.tag) R.string.tag else R.string.memo) to it) }
         add(say(R.string.time) to showExact(item.time))

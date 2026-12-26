@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -249,10 +250,10 @@ fun Page(title: String, onBack: (() -> Unit)?, bottom: (@Composable ColumnScope.
 
 /** A Material 3 field with its label on the border. With [wrap] a long address stays visible as a whole. */
 @Composable
-fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, bad: Boolean = false, mono: Boolean = false, wrap: Boolean = false, lines: Int = 1, keyboard: KeyboardOptions = KeyboardOptions.Default, leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) =
+fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, bad: Boolean = false, mono: Boolean = false, wrap: Boolean = false, lines: Int = 1, keyboard: KeyboardOptions = KeyboardOptions.Default, leading: (@Composable () -> Unit)? = null, onDone: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) =
     OutlinedTextField(
         value, onChange, modifier.fillMaxWidth(), label = { Say(label, style = Type.small, color = if (bad) colors.danger else colors.textMuted) }, isError = bad, singleLine = lines == 1 && !wrap, minLines = lines,
-        textStyle = (if (mono) Type.address.copy(fontSize = 14.sp) else Type.body).copy(color = colors.text), keyboardOptions = keyboard, leadingIcon = leading, trailingIcon = trailing, shape = RoundedCornerShape(Radius.field),
+        textStyle = (if (mono) Type.address.copy(fontSize = 14.sp) else Type.body).copy(color = colors.text), keyboardOptions = keyboard, keyboardActions = if (onDone == null) KeyboardActions.Default else KeyboardActions { onDone() }, leadingIcon = leading, trailingIcon = trailing, shape = RoundedCornerShape(Radius.field),
     )
 
 @Composable

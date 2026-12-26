@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -36,14 +37,15 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.math.BigInteger
+import org.kuncira.core.Act
 import org.kuncira.core.Address
 import org.kuncira.core.Amount
-import org.kuncira.core.Backup
 import org.kuncira.core.Direction
 import org.kuncira.core.HistoryItem
 import org.kuncira.core.Holding
 import org.kuncira.core.Networks
 import org.kuncira.core.Status
+import org.kuncira.core.dapp.isUnlimited
 import org.kuncira.core.shortAddress
 import org.kuncira.wallet.R
 import org.kuncira.wallet.WalletModel
@@ -61,11 +63,14 @@ fun Home(model: WalletModel, go: (Screen) -> Unit) {
             Column(Modifier.fillMaxWidth().background(colors.band).statusBarsPadding().padding(20.dp, 10.dp, 20.dp, 22.dp), Arrangement.spacedBy(24.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val name = say(R.string.switch_account, "name" to model.accountName)
-                    Row(Modifier.weight(1f).heightIn(min = TouchTarget).clickable { choosing = true }.semantics(mergeDescendants = true) { contentDescription = name }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                        KeyMark(model.address, 52.dp)
-                        Column { Say(model.accountName, style = Type.strong.copy(lineHeight = 20.sp), color = colors.onBand, lines = 1); Say(model.address.short, style = Type.address, color = colors.onBandMuted) }
+                    Row(Modifier.weight(1f).heightIn(min = TouchTarget).clickable { choosing = true }.semantics(mergeDescendants = true) { contentDescription = name }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        // On a small phone with large text, the address needs the room more than its drawing does.
+                        if (LocalConfiguration.current.run { screenWidthDp / fontScale } > 340) KeyMark(model.address, 44.dp)
+                        Column(Modifier.weight(1f, fill = false)) { Say(model.accountName, style = Type.strong.copy(lineHeight = 20.sp), color = colors.onBand, lines = 1); Say(model.address.short, style = Type.address, color = colors.onBandMuted, lines = 1) }
                         Glyph(Icon.DOWN, colors.onBandMuted, 18.dp, 2f)
                     }
+                    RoundAction(Icon.SCAN, say(R.string.scan_app), { go(Screen.ScanApp) }, colors.onBand)
+                    Bell(model) { go(Screen.Notices) }
                     RoundAction(Icon.LOCK, say(R.string.lock_now), { model.lock(byHand = true) }, colors.onBand)
                 }
                 Column {
@@ -84,13 +89,8 @@ fun Home(model: WalletModel, go: (Screen) -> Unit) {
             }
             BandEdge(model.address)
             Column(Modifier.padding(20.dp, 10.dp, 20.dp, 24.dp), Arrangement.spacedBy(6.dp)) {
-                if (!model.online) Note(say(if (known) R.string.offline else R.string.offline_empty), icon = Icon.OFF)
-                else if (model.failing.isNotEmpty()) Note(say(R.string.rpc_failed, "networks" to listOfNames(model.failing.map { it.name })), bad = true) {
-                    TextAction(say(R.string.retry), { model.refresh() }, color = colors.danger); TextAction(say(R.string.change_server), { go(Screen.Servers) }, color = colors.danger)
-                }
-                if (!model.data.paper) (model.data.cloud == Backup.CLOUD).let { saved ->
-                    Note(say(if (saved) R.string.paper_missing else R.string.paper_waiting), bad = !saved, icon = Icon.LOCK) { TextAction(say(R.string.paper_go), { go(Screen.Seed) }, color = if (saved) colors.link else colors.danger) }
-                }
+                // Whoever loses this phone now loses the wallet. That must not wait behind an icon.
+                if (Notice.ALONE in model.notices) TextAction(say(R.string.paper_line), { go(Screen.Seed) }, Icon.ALERT, colors.danger)
                 if (empty) Column(Modifier.padding(4.dp, 48.dp, 4.dp, 0.dp), Arrangement.spacedBy(12.dp)) {
                     Say(say(R.string.empty_title), Modifier.semantics { heading() }, Type.title.copy(fontSize = 24.sp, lineHeight = 30.sp))
                     Say(say(R.string.empty_text), color = colors.textMuted)
@@ -124,13 +124,17 @@ fun HistoryRow(item: HistoryItem, onClick: () -> Unit) = Column {
     val failed = item.status == Status.FAILED
     val ink = if (failed) colors.danger else colors.text
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 68.dp).padding(vertical = 8.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        Glyph(if (failed) Icon.X else if (item.status == Status.PENDING) Icon.CLOCK else if (item.direction == Direction.IN) Icon.RECV else Icon.SEND, if (failed) colors.danger else colors.link, 22.dp, 2f)
+        val act = item.act
+        Glyph(if (failed) Icon.X else if (item.status == Status.PENDING) Icon.CLOCK else if (act != null) Icon.LINK else if (item.direction == Direction.IN) Icon.RECV else Icon.SEND, if (failed) colors.danger else colors.link, 22.dp, 2f)
         Column(Modifier.weight(1f)) {
-            Say(say(if (failed) R.string.failed else if (item.status == Status.PENDING) R.string.pending else when (item.direction) { Direction.IN -> R.string.received; Direction.OUT -> R.string.sent; Direction.SELF -> R.string.self_sent }), style = Type.strong, color = ink)
-            Say(say(if (item.direction == Direction.IN) R.string.from_address else R.string.to_address, "address" to shortAddress(item.other)) + ", " + Networks.byId(item.networkId)?.name, style = Type.small, color = colors.textMuted, lines = 1)
+            Say(say(if (failed) R.string.failed else if (item.status == Status.PENDING) R.string.pending else when (act) { Act.CALL -> R.string.act_call; Act.APPROVE -> R.string.act_approve; Act.REVOKE -> R.string.act_revoke; null -> when (item.direction) { Direction.IN -> R.string.received; Direction.OUT -> R.string.sent; Direction.SELF -> R.string.self_sent } }), style = Type.strong, color = ink)
+            Say(say(if (act == Act.APPROVE || act == Act.REVOKE) R.string.act_for else if (item.direction == Direction.IN) R.string.from_address else R.string.to_address, "address" to shortAddress(item.other)) + ", " + Networks.byId(item.networkId)?.name, style = Type.small, color = colors.textMuted, lines = 1)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Say((if (item.direction == Direction.IN) "+" else "−") + Amount.show(BigInteger(item.amount), item.decimals, separators, 4) + " " + item.symbol, style = Type.strong, lines = 1)
+            // Giving permission moves nothing, so it has no sign.
+            val amount = BigInteger(item.amount)
+            val shown = Amount.show(amount, item.decimals, separators, 4) + " " + item.symbol
+            Say(if (act == Act.CALL && amount.signum() == 0) "" else if (act == Act.REVOKE || (act == Act.APPROVE && isUnlimited(amount))) item.symbol else if (act == Act.APPROVE) shown else (if (item.direction == Direction.IN) "+" else "−") + shown, style = Type.strong, lines = 1)
             Say(showDay(item.time), style = Type.small, color = colors.textMuted)
         }
     }

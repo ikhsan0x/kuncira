@@ -121,16 +121,29 @@ class SendTest : AppTest() {
         traffic.down += "bnb"
         compose.runOnUiThread { model.refresh() }
         until("the failure") { model.failing.isNotEmpty() }
-        see(R.string.rpc_failed, "networks" to "BNB Chain")
+        // The balance says how old it is. What is wrong is behind the bell, with what can be done about it.
         see("US$ 2.333,57")
+        see(say(R.string.as_of, "time" to "").trim())
         shot("AndRpc")
+        bell(1)
+        see(R.string.rpc_failed, "networks" to "BNB Chain")
+        shot("AndNotifikasi")
+        press(R.string.change_server)
+        see(R.string.rpc_text)
+        back()
         traffic.down.clear()
+        press(R.string.retry)
+        see(R.string.notices_none)
         compose.runOnUiThread { model.connectionChanged(false) }
         see(R.string.offline)
+        back()
         compose.onAllNodes(hasText(text(R.string.send)) and hasClickAction()).onFirst().assertIsNotEnabled()
         shot("AndOffline")
         compose.runOnUiThread { model.connectionChanged(true) }
         until("recovery") { model.complete && !model.loading }
+        pressIcon(R.string.notices)
+        see(R.string.notices_none)
+        shot("AndNotifikasiKosong")
         assertFalse(shown(text(R.string.offline)))
     }
 

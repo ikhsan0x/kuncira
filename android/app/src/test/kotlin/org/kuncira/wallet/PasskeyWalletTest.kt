@@ -57,8 +57,12 @@ class PasskeyWalletTest : AppTest() {
         assertNull(Phrase.check(phrase.joinToString(" ")).problem)
         assertEquals(evmAddress(phrase), model.address)
         assertEquals(listOf("create", "create", "get", "get"), passwords.asked)
-        see(R.string.paper_missing)
         shot("PasskeyBeranda")
+        assertFalse(shown(text(R.string.paper_line)))
+        bell(1)
+        see(R.string.paper_missing)
+        shot("PasskeyNotifikasi")
+        back()
         val address = model.address
         val saved = store.saved!!.decodeToString().replace(Regex("\"\\w+\":"), "")
         for (word in phrase.filter { it.length > 5 }) assertFalse(word, saved.contains(word))
@@ -77,6 +81,7 @@ class PasskeyWalletTest : AppTest() {
         until("open") { model.stage == Stage.OPEN }
         assertEquals(address, model.address)
         assertEquals(phrase, vault.phrase)
+        bell(1)
         see(R.string.paper_missing)
         assertEquals("restoring makes no passkey", 1, passwords.entries.size)
     }
@@ -153,8 +158,13 @@ class PasskeyWalletTest : AppTest() {
         passwords.flags = TestPasswords.WAITING
         start()
         create()
-        see(R.string.paper_waiting)
+        // Losing the phone now would lose the wallet, so this is on the first screen too.
+        see(R.string.paper_line)
         shot("PasskeyBelumCloud")
+        bell(1)
+        see(R.string.paper_waiting)
+        shot("PasskeyBelumCloudNotifikasi")
+        back()
         settings()
         shot("PasskeyBelumCloudPengaturan")
         press(R.string.cloud_wait_android)
@@ -171,6 +181,8 @@ class PasskeyWalletTest : AppTest() {
         assertFalse(shown(text(R.string.cloud_wait_android)))
         compose.runOnUiThread { model.lock() }
         until("open again") { model.stage == Stage.OPEN }
+        assertFalse(shown(text(R.string.paper_line)))
+        bell(1)
         see(R.string.paper_missing)
         assertEquals("unlocking does not need the passkey", 3 + 2, passwords.asked.size)
     }
@@ -178,6 +190,7 @@ class PasskeyWalletTest : AppTest() {
     @Test fun remindsUntilTheWordsAreOnPaper() {
         start()
         create()
+        bell(1)
         press(R.string.paper_go)
         press(R.string.show_seed)
         see(R.string.seed_title, "n" to 12)
@@ -200,20 +213,24 @@ class PasskeyWalletTest : AppTest() {
         see(R.string.paper_done)
         assertFalse(shown(text(R.string.seed_done)))
         back()
-        see(R.string.total)
+        see(R.string.notices_none)
         assertFalse(shown(text(R.string.paper_missing)))
+        back()
+        see(R.string.total)
         settings()
         see(R.string.paper_yes)
         shot("PasskeyPengaturan")
         compose.runOnUiThread { model.lock() }
         until("open again") { model.stage == Stage.OPEN }
         see(R.string.total)
-        assertFalse(shown(text(R.string.paper_missing)))
+        pressIcon(R.string.notices)
+        see(R.string.notices_none)
     }
 
     @Test fun hidesTheWordsWhenTheAppIsLeft() {
         start()
         create()
+        bell(1)
         press(R.string.paper_go)
         press(R.string.show_seed)
         val word = vault.phrase!!.first()
@@ -259,7 +276,10 @@ class PasskeyWalletTest : AppTest() {
         opened()
         assertTrue(model.data.paper)
         assertNull(model.data.cloud)
-        assertFalse(shown(text(R.string.paper_go)))
+        assertFalse(shown(text(R.string.paper_line)))
+        pressIcon(R.string.notices)
+        see(R.string.notices_none)
+        back()
         press(R.string.settings)
         see(R.string.seed_sub)
         assertFalse(shown(text(R.string.cloud_backup)))

@@ -8,6 +8,11 @@ enum class Status { PENDING, SUCCESS, FAILED }
 @Serializable
 enum class Direction { IN, OUT, SELF }
 
+/** What an app asked for, when it was no transfer. */
+@Serializable
+enum class Act { CALL, APPROVE, REVOKE }
+
+/** With an [act], [other] is the contract, or who got the permission. */
 @Serializable
 data class HistoryItem(
     val hash: String, val networkId: String, val direction: Direction, val other: String, val asset: String, val symbol: String, val decimals: Int,
@@ -16,6 +21,7 @@ data class HistoryItem(
     val accepted: Boolean = true,
     /** When a transfer like this one is usually recorded. */
     val expected: Long? = null,
+    val act: Act? = null,
 ) {
     val key: String get() = "$networkId $hash ${asset.lowercase()} $direction"
 }
@@ -28,8 +34,8 @@ fun mergeHistory(sent: List<HistoryItem>, fetched: List<HistoryItem>): List<Hist
     val all = fetched.associateBy { it.key }.toMutableMap()
     for (i in sent) {
         val known = all[i.key]
-        // While both wait, only this device knows when it was sent.
-        all[i.key] = if (known == null || i.status != Status.PENDING) i else if (known.status == Status.PENDING) known.copy(time = i.time, expected = i.expected) else known
+        // While both wait, only this device knows when it was sent. A server never knows what an app asked for.
+        all[i.key] = if (known == null || i.status != Status.PENDING) i else if (known.status == Status.PENDING) known.copy(time = i.time, expected = i.expected, act = i.act) else if (i.act != null) i.copy(status = known.status, fee = known.fee) else known
     }
     return all.values.sortedByDescending { it.time }
 }

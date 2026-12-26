@@ -117,6 +117,14 @@ fun SettingsPage(model: WalletModel, passwords: PasswordManager, go: (Screen) ->
             Option(Icon.CLOCK, say(R.string.auto_lock), say(R.string.auto_lock_sub), null)
         }
         Column {
+            Say(say(R.string.apps_menu), Modifier.semantics { heading() }, Type.group, colors.link)
+            val apps = model.data.apps.size
+            Option(Icon.LINK, say(R.string.apps), if (apps == 0) say(R.string.apps_none) else say(R.string.apps_n, "n" to apps), { go(Screen.Apps) })
+            Option(Icon.USERS, say(R.string.permissions), say(R.string.permissions_sub), { go(Screen.Permissions) })
+            var cleared by remember { mutableStateOf(false) }
+            Option(Icon.GLOBE, say(R.string.browsing), say(if (cleared) R.string.browsing_done else R.string.browsing_text), { model.clearBrowsing(); cleared = true })
+        }
+        Column {
             Say(say(R.string.data), Modifier.semantics { heading() }, Type.group, colors.link)
             Option(Icon.WALLET, say(R.string.networks), say(R.string.networks_on, "n" to model.networks.size, "total" to model.available.size), { go(Screen.Shown) })
             Option(Icon.LINK, say(R.string.rpc), if (changed > 0) say(R.string.rpc_custom, "n" to changed) else say(R.string.rpc_sub), { go(Screen.Servers) })

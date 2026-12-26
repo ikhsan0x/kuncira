@@ -5,6 +5,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import org.kuncira.core.bitcoin.Account
 import org.kuncira.core.bitcoin.Bitcoin
 import org.kuncira.core.bitcoin.BitcoinTestnet
@@ -105,6 +107,20 @@ interface Chain {
     suspend fun history(owner: Owner, custom: List<Token>, stored: (String) -> Boolean = { false }): HistoryPage? = null
     /** Reads Chainlink price feeds on this network. A feed without a fresh price gives null. */
     suspend fun prices(feeds: List<Feed>): List<BigInteger?> = feeds.map { null }
+    /** Networks where apps can ask for more than transfers. */
+    val contracts: ContractChain? get() = null
+}
+
+/** What apps need from a network. Every function fails rather than guess. */
+interface ContractChain {
+    /** Builds a call of a contract, and tries it out on the servers without sending it. Throws [CallException] when it cannot be approved. */
+    suspend fun prepare(from: Owner, call: Call, native: Holding, custom: List<Token>): PreparedCall
+    /** What these permissions allow now. Zero when they are used up, over or taken back. */
+    suspend fun permissions(owner: Owner, list: List<Permission>): List<BigInteger>
+    /** True when every server that answers knows a contract at this address. */
+    suspend fun isContract(address: Address): Boolean
+    /** Passes on a question that only reads. */
+    suspend fun ask(method: String, params: JsonArray): JsonElement
 }
 
 /** What is the same on every network of one family. Only [open] leads to a server. */
@@ -154,6 +170,8 @@ val Family.kind: ChainKind get() = when (this) {
     Family.TON -> Ton
     Family.TON_TESTNET -> TonTestnet
 }
+/** Networks where apps can connect to this wallet. */
+val Network.hasApps: Boolean get() = family == Family.EVM
 /** Forgets what is known about the accounts of a wallet that was locked. */
 fun forgetAccounts() = Account.forget()
 /** The kind of network that an address belongs to, when it is not this one. */
