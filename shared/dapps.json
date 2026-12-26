@@ -33,7 +33,7 @@
       { "name": "Stargate", "url": "https://stargate.finance/", "source": "https://github.com/stargate-protocol/stargate-v2", "logo": "stargate" }
     ] },
     { "id": "more", "apps": [
-      { "name": "OpenSea", "url": "https://opensea.io/", "source": "https://opensea.io/" },
+      { "name": "OpenSea", "url": "https://opensea.io/", "source": "https://opensea.io/", "logo": "opensea" },
       { "name": "ENS", "url": "https://app.ens.domains/", "source": "https://github.com/ensdomains/ens-app-v3", "logo": "ens" },
       { "name": "GMX", "url": "https://app.gmx.io/", "source": "https://github.com/gmx-io/gmx-interface", "logo": "gmx" },
       { "name": "Revoke.cash", "url": "https://revoke.cash/", "source": "https://github.com/RevokeCash/revoke.cash", "logo": "revoke" }

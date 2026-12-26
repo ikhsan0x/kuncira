@@ -38,6 +38,7 @@ such a set under a free license. The notices are in [android/licenses/logos.txt]
 | KyberSwap    | web3icons, `tokens/branded/KNC.svg`                                   | MIT License of the set                                                |
 | Lido         | github.com/lidofinance/ethereum-staking-widget, `favicon-192x192.png` | GPL-3.0                                                               |
 | Morpho       | github.com/morpho-org/morpho-lite-apps, `apps/lite/public/favicon.svg` | Its brand guidelines: to show that something works with Morpho       |
+| OpenSea      | docs.opensea.io, `apple-touch-icon.png`                               | docs.opensea.io/docs/logos: use as provided, unmodified               |
 | PancakeSwap  | web3icons, `exchanges/branded/pancake-swap.svg`                       | MIT License of the set                                                |
 | Pendle       | react-web3-icons, `defi/pendle.svg`                                   | MIT License of the set                                                |
 | Relay        | github.com/relayprotocol/relay-kit, `relay-mark.svg`                  | MIT License                                                           |
@@ -56,5 +57,5 @@ written permission before its logo is used. If an owner objects, take the logo o
 first letter of its name.
 
 An app also shows its letter while no file of its current logo is here, until somebody opens it. From then on it shows the icon
-that the site gives to browsers, which stays on the phone. These are Aero, whose logo is new since its two exchanges became one,
-and OpenSea, which changed its ship in 2026. Both publish the files for this use, at aero.xyz/brand and docs.opensea.io/docs/logos.
+that the site gives to browsers, which stays on the phone. This is Aero, whose logo is new since its two exchanges became one. It
+publishes the files for this use at aero.xyz/brand.

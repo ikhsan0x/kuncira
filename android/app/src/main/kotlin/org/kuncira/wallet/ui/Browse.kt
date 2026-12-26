@@ -89,7 +89,7 @@ internal class Mark(val picture: Int, val room: Int = 0, val tile: Color = Color
 internal val LOGOS = mapOf(
     "aave" to Mark(R.drawable.dapp_aave), "across" to Mark(R.drawable.dapp_across, 8), "compound" to Mark(R.drawable.dapp_compound), "cow" to Mark(R.drawable.dapp_cow), "curve" to Mark(R.drawable.dapp_curve, 8),
     "ens" to Mark(R.drawable.dapp_ens), "ethena" to Mark(R.drawable.dapp_ethena, 8), "etherfi" to Mark(R.drawable.dapp_etherfi, 6), "gmx" to Mark(R.drawable.dapp_gmx, 2), "jumper" to Mark(R.drawable.dapp_jumper),
-    "kyberswap" to Mark(R.drawable.dapp_kyberswap), "lido" to Mark(R.drawable.dapp_lido), "morpho" to Mark(R.drawable.dapp_morpho), "oneinch" to Mark(R.drawable.dapp_oneinch), "pancake" to Mark(R.drawable.dapp_pancake),
+    "kyberswap" to Mark(R.drawable.dapp_kyberswap), "lido" to Mark(R.drawable.dapp_lido), "morpho" to Mark(R.drawable.dapp_morpho), "oneinch" to Mark(R.drawable.dapp_oneinch), "opensea" to Mark(R.drawable.dapp_opensea, 6), "pancake" to Mark(R.drawable.dapp_pancake),
     "pendle" to Mark(R.drawable.dapp_pendle, 6), "relay" to Mark(R.drawable.dapp_relay, 10), "revoke" to Mark(R.drawable.dapp_revoke), "sky" to Mark(R.drawable.dapp_sky, 7), "spark" to Mark(R.drawable.dapp_spark, 5),
     "stargate" to Mark(R.drawable.dapp_stargate, 0, Color(0xFF111111)), "uniswap" to Mark(R.drawable.dapp_uniswap), "venus" to Mark(R.drawable.dapp_venus, 11),
 )
