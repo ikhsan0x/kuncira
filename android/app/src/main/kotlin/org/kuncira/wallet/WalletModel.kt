@@ -29,6 +29,7 @@ import org.kuncira.core.AccountAddresses
 import org.kuncira.core.Address
 import org.kuncira.core.Backup
 import org.kuncira.core.Chain
+import org.kuncira.core.Details
 import org.kuncira.core.Direction
 import org.kuncira.core.Family
 import org.kuncira.core.FoundToken
@@ -150,6 +151,7 @@ class WalletModel(
     private fun fresh() = WalletData(listOf(names(0)))
 
     fun opened() { opening = false }
+    fun now(): Long = time()
     fun start() { if (stage == Stage.STARTING) stage = if (vault.exists()) Stage.LOCKED else Stage.EMPTY }
 
     // --- opening and closing ---
@@ -347,8 +349,18 @@ class WalletModel(
         return chain(holding.network).prepare(ownerOn(holding.network), to, holding, native, amount, SendOptions(speed, waiting, memo))
     }
 
+    /** What the network says about a transfer now, or null when none of its servers knows it. */
+    suspend fun details(item: HistoryItem): Details? {
+        val network = Networks.byId(item.networkId) ?: return null
+        val owner = ownerOn(network)
+        return chain(network).details(item.hash, item.time, owner)?.also { if (!item.accepted) correct(owner, item) { it.copy(accepted = true) } }
+    }
+    /** Changes the record of a transfer that this device sent. */
+    private fun correct(owner: Owner, item: HistoryItem, edit: (HistoryItem) -> HistoryItem) =
+        change { d -> d.copy(sent = d.sent + (owner.text to d.sent[owner.text].orEmpty().map { if (it.hash == item.hash && it.networkId == item.networkId) edit(it) else it })) }
+
     /** Signs, records and broadcasts. The record is saved first, so a lost connection never hides a transfer. Null means the user said no. */
-    suspend fun send(holding: Holding, prepared: Prepared, gate: Gate): String? = guarded {
+    suspend fun send(holding: Holding, prepared: Prepared, gate: Gate, speed: Speed = Speed.NORMAL): String? = guarded {
         val (from, index) = ownerOn(holding.network) to data.current
         if (prepared.stale?.let { time() > it - 30_000 } == true) throw TransferException(TransferException.Problem.EXPIRED)
         val chain = chain(holding.network)
@@ -361,16 +373,18 @@ class WalletModel(
         if (stage != Stage.OPEN || data.current != index) return@guarded null
         // From here on nothing may stop halfway, such as leaving the screen or the automatic lock.
         sending = true
-        try { withContext(NonCancellable) { broadcast(holding, ready, from, signed) } } finally { sending = false; touch() /* leaves a minute to read the result */ }
+        try { withContext(NonCancellable) { broadcast(holding, ready, from, signed, speed) } } finally { sending = false; touch() /* leaves a minute to read the result */ }
     }
 
-    private suspend fun broadcast(holding: Holding, prepared: Prepared, from: Owner, signed: Signed): String {
+    private suspend fun broadcast(holding: Holding, prepared: Prepared, from: Owner, signed: Signed, speed: Speed): String {
         val hash = signed.hash
         val transfer = prepared.transfer
-        val item = HistoryItem(hash, holding.network.id, if (from.has(transfer.to)) Direction.SELF else Direction.OUT, transfer.to.text, holding.asset, holding.symbol, holding.decimals, transfer.amount.toString(), System.currentTimeMillis(), Status.PENDING, expires = prepared.expires, memo = transfer.memo)
+        val now = System.currentTimeMillis()
+        val usual = holding.network.run { family.kind.speeds[speed]?.times(60L) ?: usual }
+        val item = HistoryItem(hash, holding.network.id, if (from.has(transfer.to)) Direction.SELF else Direction.OUT, transfer.to.text, holding.asset, holding.symbol, holding.decimals, transfer.amount.toString(), now, Status.PENDING, expires = prepared.expires, memo = transfer.memo, accepted = false, expected = usual?.let { now + it * 1000 })
         data = data.copy(sent = data.sent + (from.text to (listOf(item) + data.sent[from.text].orEmpty()).take(500)))
         save(data)
-        try { chain(holding.network).broadcast(signed) } catch (e: RefusedException) {
+        try { chain(holding.network).broadcast(signed); correct(from, item) { it.copy(accepted = true) } } catch (e: RefusedException) {
             change { it.copy(sent = it.sent + (from.text to it.sent[from.text].orEmpty().filter { i -> i.hash != hash })) }
             throw e
         } catch (_: IOException) { /* it may have arrived, so keep watching */ }
@@ -394,9 +408,7 @@ class WalletModel(
                     if (clock() - (asked[item.hash] ?: (Long.MIN_VALUE / 2)) < network.pace * 1000) continue
                     asked[item.hash] = clock()
                     val outcome = chain(network).outcome(item.hash, item.time, item.expires, ownerOn(network)) as? Outcome.Done ?: continue
-                    val done = item.copy(status = if (outcome.success) Status.SUCCESS else Status.FAILED, fee = outcome.fee.toString())
-                    val owner = ownerOn(network).text
-                    change { d -> d.copy(sent = d.sent + (owner to d.sent[owner].orEmpty().map { if (it.hash == done.hash && it.networkId == done.networkId) done else it })) }
+                    correct(ownerOn(network), item) { it.copy(status = if (outcome.success) Status.SUCCESS else Status.FAILED, fee = outcome.fee.toString()) }
                     read(network)
                 } catch (e: CancellationException) { throw e } catch (_: Exception) { /* try again on the next round */ }
             }

@@ -137,6 +137,15 @@ fun FullAddress(address: Address, modifier: Modifier = Modifier, size: Int = 16,
     }
 }
 
+/** Shows what is chosen, and opens the list to choose from. */
+@Composable
+fun Select(label: String, badge: String, name: String, text: String, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(colors.surface).clickable(role = Role.DropdownList, onClick = onClick).heightIn(min = 72.dp).padding(18.dp, 10.dp).semantics(mergeDescendants = true) { contentDescription = label }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        CoinBadge(badge, 42.dp)
+        Column(Modifier.weight(1f)) { Say(name, style = Type.strong); Say(text, style = Type.small, color = colors.textMuted) }
+        Glyph(Icon.DOWN, colors.textMuted)
+    }
+
 /** Two buttons next to each other, or below each other when the text is large. */
 @Composable
 fun Pair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -240,10 +249,10 @@ fun Page(title: String, onBack: (() -> Unit)?, bottom: (@Composable ColumnScope.
 
 /** A Material 3 field with its label on the border. With [wrap] a long address stays visible as a whole. */
 @Composable
-fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, bad: Boolean = false, mono: Boolean = false, wrap: Boolean = false, lines: Int = 1, keyboard: KeyboardOptions = KeyboardOptions.Default, trailing: (@Composable () -> Unit)? = null) =
+fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, bad: Boolean = false, mono: Boolean = false, wrap: Boolean = false, lines: Int = 1, keyboard: KeyboardOptions = KeyboardOptions.Default, leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) =
     OutlinedTextField(
         value, onChange, modifier.fillMaxWidth(), label = { Say(label, style = Type.small, color = if (bad) colors.danger else colors.textMuted) }, isError = bad, singleLine = lines == 1 && !wrap, minLines = lines,
-        textStyle = (if (mono) Type.address.copy(fontSize = 14.sp) else Type.body).copy(color = colors.text), keyboardOptions = keyboard, trailingIcon = trailing, shape = RoundedCornerShape(Radius.field),
+        textStyle = (if (mono) Type.address.copy(fontSize = 14.sp) else Type.body).copy(color = colors.text), keyboardOptions = keyboard, leadingIcon = leading, trailingIcon = trailing, shape = RoundedCornerShape(Radius.field),
     )
 
 @Composable

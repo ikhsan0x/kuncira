@@ -8,6 +8,7 @@
       "chainId": 1,
       "name": "Ethereum",
       "testnet": false,
+      "usual": 24,
       "native": {
         "name": "Ether",
         "symbol": "ETH",
@@ -64,6 +65,7 @@
       "chainId": 8453,
       "name": "Base",
       "testnet": false,
+      "usual": 6,
       "native": {
         "name": "Ether",
         "symbol": "ETH",
@@ -107,6 +109,7 @@
       "chainId": 42161,
       "name": "Arbitrum",
       "testnet": false,
+      "usual": 5,
       "native": {
         "name": "Ether",
         "symbol": "ETH",
@@ -163,6 +166,7 @@
       "chainId": 10,
       "name": "Optimism",
       "testnet": false,
+      "usual": 6,
       "native": {
         "name": "Ether",
         "symbol": "ETH",
@@ -219,6 +223,7 @@
       "chainId": 137,
       "name": "Polygon",
       "testnet": false,
+      "usual": 8,
       "native": {
         "name": "POL",
         "symbol": "POL",
@@ -275,6 +280,7 @@
       "chainId": 56,
       "name": "BNB Chain",
       "testnet": false,
+      "usual": 5,
       "native": {
         "name": "BNB",
         "symbol": "BNB",
@@ -331,6 +337,7 @@
       "chainId": 43114,
       "name": "Avalanche",
       "testnet": false,
+      "usual": 6,
       "native": {
         "name": "Avalanche",
         "symbol": "AVAX",
@@ -387,6 +394,7 @@
       "chainId": 999,
       "name": "HyperEVM",
       "testnet": false,
+      "usual": 6,
       "native": {
         "name": "Hyperliquid",
         "symbol": "HYPE",
@@ -443,6 +451,7 @@
       "chainId": 9745,
       "name": "Plasma",
       "testnet": false,
+      "usual": 5,
       "native": {
         "name": "Plasma",
         "symbol": "XPL",
@@ -499,6 +508,7 @@
       "chainId": 143,
       "name": "Monad",
       "testnet": false,
+      "usual": 5,
       "native": {
         "name": "Monad",
         "symbol": "MON",
@@ -555,6 +565,7 @@
       "chainId": 728126428,
       "name": "TRON",
       "testnet": false,
+      "usual": 9,
       "native": {
         "name": "TRON",
         "symbol": "TRX",
@@ -603,6 +614,7 @@
       "chainId": 101,
       "name": "Solana",
       "testnet": false,
+      "usual": 6,
       "genesis": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
       "native": {
         "name": "Solana",
@@ -765,6 +777,7 @@
       "chainId": 1481789440,
       "name": "XRP Ledger",
       "testnet": false,
+      "usual": 9,
       "native": {
         "name": "XRP",
         "symbol": "XRP",
@@ -795,6 +808,7 @@
       "chainId": 1398098176,
       "name": "Sui",
       "testnet": false,
+      "usual": 5,
       "genesis": "4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S",
       "native": {
         "name": "Sui",
@@ -841,6 +855,7 @@
       "chainId": 4294967057,
       "name": "TON",
       "testnet": false,
+      "usual": 25,
       "genesis": "F6OpKZKqvqeFp6CQmFomXNMfMj2EnaUSOXN+Mh+wVWk=",
       "native": {
         "name": "Toncoin",
@@ -888,6 +903,7 @@
       "chainId": 11155111,
       "name": "Sepolia",
       "testnet": true,
+      "usual": 24,
       "native": {
         "name": "Ether",
         "symbol": "ETH",
@@ -923,6 +939,7 @@
       "chainId": 3448148188,
       "name": "TRON Nile",
       "testnet": true,
+      "usual": 9,
       "native": {
         "name": "TRON",
         "symbol": "TRX",
@@ -960,6 +977,7 @@
       "chainId": 103,
       "name": "Solana Devnet",
       "testnet": true,
+      "usual": 6,
       "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
       "native": {
         "name": "Solana",
@@ -1052,6 +1070,7 @@
       "chainId": 1481789441,
       "name": "XRP Ledger Testnet",
       "testnet": true,
+      "usual": 9,
       "native": {
         "name": "XRP",
         "symbol": "XRP",
@@ -1076,6 +1095,7 @@
       "chainId": 1398098177,
       "name": "Sui Testnet",
       "testnet": true,
+      "usual": 5,
       "genesis": "69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD",
       "native": {
         "name": "Sui",
@@ -1111,6 +1131,7 @@
       "chainId": 4294967293,
       "name": "TON Testnet",
       "testnet": true,
+      "usual": 25,
       "genesis": "gj+B8wb/AmlPk1z1AhVI484rhrUpgSr2oSFIh56VoSg=",
       "native": {
         "name": "Toncoin",

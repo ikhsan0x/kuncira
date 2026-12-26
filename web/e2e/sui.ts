@@ -11,7 +11,7 @@ export const SUI = `${full('2')}::sui::SUI`
 const GENESIS: Record<string, string> = { sui: '4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S', 'sui-testnet': '69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD' }
 type Coin = { id: string; type: string; balance: bigint; owner: string; version: number; digest: string }
 type Change = { who: string; coin: string; amount: bigint }
-type Done = { digest: string; sender: string; status: 'SUCCESS' | 'FAILURE'; reason?: string; time: number; cost: { computation: bigint; storage: bigint; rebate: bigint }; changes: Change[] }
+type Done = { digest: string; sender: string; status: 'SUCCESS' | 'FAILURE'; reason?: string; time: number; cost: { computation: bigint; storage: bigint; rebate: bigint }; budget?: bigint; changes: Change[] }
 /** What a command works with. */
 type Value = { coin: Coin; loose: boolean } | { pure: Uint8Array } | { funds: { type: string; amount: bigint } }
 
@@ -27,8 +27,8 @@ const SCHEMA = buildSchema(`
   type Thing { address: SuiAddress! } type Balance { totalBalance: BigInt coinBalance: BigInt addressBalance: BigInt }
   type PageInfo { hasNextPage: Boolean! endCursor: String } type Objects { pageInfo: PageInfo! nodes: [Object!]! } type Object { address: SuiAddress! version: UInt53 digest: String contents: Contents }
   type Contents { json: JSON } type Metadata { name: String symbol: String decimals: Int }
-  type Transactions { nodes: [Transaction!]! } type Transaction { digest: String! sender: Address effects: Effects }
-  type Result { effects: Effects } type Effects { status: String timestamp: DateTime executionError: Failure gasEffects: Gas balanceChanges(first: Int): Changes }
+  type Transactions { nodes: [Transaction!]! } type Transaction { digest: String! sender: Address gasInput: GasInput effects: Effects } type GasInput { gasPrice: BigInt gasBudget: BigInt } type Checkpoint { sequenceNumber: UInt53! }
+  type Result { effects: Effects } type Effects { status: String timestamp: DateTime checkpoint: Checkpoint executionError: Failure gasEffects: Gas balanceChanges(first: Int): Changes }
   type Failure { message: String! } type Gas { gasSummary: Summary } type Summary { computationCost: UInt53 storageCost: UInt53 storageRebate: UInt53 }
   type Changes { nodes: [Change!]! } type Change { owner: Address amount: BigInt coinType: MoveType } type MoveType { repr: String! }
 `)
@@ -137,7 +137,7 @@ export class SuiNode {
     for (const c of coins.values()) before.set(`${c.owner} ${c.type}`, (before.get(`${c.owner} ${c.type}`) ?? 0n) + c.balance)
     for (const [k, v] of held) before.set(k, (before.get(k) ?? 0n) + v)
     const changes = [...before].filter(([, n]) => n).map(([k, amount]) => { const [who, coin] = k.split(' ') as [string, string]; return { who, coin, amount } })
-    const result: Done = { digest: TransactionDataBuilder.getDigestFromBytes(bytes), sender, status: reason ? 'FAILURE' : 'SUCCESS', ...(reason ? { reason } : {}), time: Date.now(), cost, changes: reason ? [] : changes }
+    const result: Done = { digest: TransactionDataBuilder.getDigestFromBytes(bytes), sender, status: reason ? 'FAILURE' : 'SUCCESS', ...(reason ? { reason } : {}), time: Date.now(), cost, budget, changes: reason ? [] : changes }
     if (real) {
       if (reason) throw new Error(`The app sent a transfer that fails: ${reason}`)
       this.coins = coins
@@ -152,7 +152,7 @@ export class SuiNode {
     gasEffects: { gasSummary: { computationCost: Number(d.cost.computation), storageCost: Number(d.cost.storage), storageRebate: Number(d.cost.rebate) } },
     balanceChanges: { nodes: d.changes.map((c) => ({ owner: { address: c.who }, amount: String(c.amount), coinType: { repr: c.coin } })) },
   })
-  #show = (d: Done) => ({ digest: d.digest, sender: { address: d.sender }, effects: this.#effects(d) })
+  #show = (d: Done) => ({ digest: d.digest, sender: { address: d.sender }, gasInput: { gasPrice: String(this.price), gasBudget: String(d.budget ?? 0n) }, effects: { ...this.#effects(d), checkpoint: { sequenceNumber: this.done.indexOf(d) + 1 } } })
   #of = (address: string) => this.done.filter((d) => d.sender === address || d.changes.some((c) => c.who === address))
   #type = (text: string) => { const [id = '', ...rest] = text.split('::'); return [full(id.slice(2)), ...rest].join('::') }
 

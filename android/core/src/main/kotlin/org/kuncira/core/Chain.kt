@@ -99,6 +99,8 @@ interface Chain {
     suspend fun broadcast(signed: Signed)
     /** [time] is when it was sent. With [expires], a transaction that never arrived counts as failed some time after that moment. TON finds a transfer only among those of its [owner]. */
     suspend fun outcome(hash: String, time: Long = System.currentTimeMillis(), expires: Long? = null, owner: Owner? = null): Outcome
+    /** What the network says about a transaction, also while it waits. Null when no server knows it. [time] is when it was sent, and TON looks for it among those of its [owner]. */
+    suspend fun details(hash: String, time: Long, owner: Owner): Details?
     /** Transfers of this address, for families that need no Etherscan. Some leave out what is [stored] already. */
     suspend fun history(owner: Owner, custom: List<Token>, stored: (String) -> Boolean = { false }): HistoryPage? = null
     /** Reads Chainlink price feeds on this network. A feed without a fresh price gives null. */

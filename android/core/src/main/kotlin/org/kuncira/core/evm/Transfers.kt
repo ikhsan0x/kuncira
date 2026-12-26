@@ -9,6 +9,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.kuncira.core.Address
+import org.kuncira.core.Detail
+import org.kuncira.core.DetailList
+import org.kuncira.core.Details
 import org.kuncira.core.Holding
 import org.kuncira.core.Outcome
 import org.kuncira.core.Prepared
@@ -92,6 +95,38 @@ internal class Transfers(private val rpc: Rpc) {
         fun field(name: String) = receipt[name]?.orNull?.let(Rpc::quantity)
         val fee = (field("gasUsed") ?: BigInteger.ZERO) * (field("effectiveGasPrice") ?: BigInteger.ZERO) + (field("l1Fee") ?: BigInteger.ZERO)
         return Outcome.Done(receipt["status"]?.jsonPrimitive?.content == "0x1", fee)
+    }
+
+    /** The first answer that is not empty, because one server can know a transaction before another one does. */
+    private suspend fun find(method: String, hash: String): JsonObject? {
+        val answers = rpc.every(method, JsonPrimitive(hash))
+        return answers.firstNotNullOfOrNull { it.getOrNull() as? JsonObject } ?: if (answers.any { it.isSuccess }) null else throw IOException("No server answered", answers.first().exceptionOrNull())
+    }
+
+    suspend fun details(hash: String): Details? {
+        // A field that makes no sense is left out. Nothing here is signed or paid.
+        fun JsonObject.number(key: String) = runCatching { Rpc.quantity(getValue(key)) }.getOrNull()
+        val tx = find("eth_getTransactionByHash", hash) ?: return null
+        val receipt = find("eth_getTransactionReceipt", hash)
+        val at = receipt?.number("blockNumber")
+        val block = at?.let { rpc.call("eth_getBlockByNumber", Rpc.hex(it), JsonPrimitive(false)) as? JsonObject }
+        val base = block?.number("baseFeePerGas")
+        val price = receipt?.number("effectiveGasPrice")
+        val list = DetailList().apply {
+            add(Detail.Name.BLOCK, at)
+            if (at != null) confirmations(rpc.quantity("eth_blockNumber"), at)
+            add(Detail.Name.POSITION, receipt?.number("transactionIndex"))
+            add(Detail.Name.NONCE, tx.number("nonce"))
+            add(Detail.Name.TYPE, tx.number("type"))
+            if (receipt == null) add(Detail.Name.GAS_LIMIT, tx.number("gas")) else add(Detail.Name.GAS_USED, receipt.number("gasUsed"), tx.number("gas"))
+            add(Detail.Name.GAS_PRICE, price ?: tx.number("gasPrice")?.takeIf { "maxFeePerGas" !in tx })
+            add(Detail.Name.BASE_FEE, base)
+            if (price != null && base != null && price >= base) add(Detail.Name.TIP, price - base)
+            add(Detail.Name.MAX_GAS_PRICE, tx.number("maxFeePerGas"))
+            add(Detail.Name.MAX_TIP, tx.number("maxPriorityFeePerGas"))
+            add(Detail.Name.L1_FEE, receipt?.number("l1Fee"))
+        }
+        return Details(at != null, block?.number("timestamp")?.toLong()?.times(1000), list.all)
     }
 
     private companion object {

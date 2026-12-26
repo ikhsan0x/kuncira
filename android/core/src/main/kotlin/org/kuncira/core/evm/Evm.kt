@@ -5,6 +5,7 @@ import org.kuncira.core.Address
 import org.kuncira.core.AddressCheck
 import org.kuncira.core.Chain
 import org.kuncira.core.ChainKind
+import org.kuncira.core.Details
 import org.kuncira.core.Feed
 import org.kuncira.core.FoundToken
 import org.kuncira.core.Holding
@@ -61,5 +62,6 @@ private class EvmChain(private val rpc: Rpc) : Chain {
     override suspend fun prepare(from: Address, to: Address, holding: Holding, native: Holding, amount: BigInteger?, options: SendOptions): Prepared = transfers.prepare(from, to, holding, native, amount)
     override suspend fun broadcast(signed: Signed) = transfers.broadcast(signed.text)
     override suspend fun outcome(hash: String, time: Long, expires: Long?, owner: Address?): Outcome = transfers.outcome(hash, time)
+    override suspend fun details(hash: String, time: Long, owner: Address): Details? = transfers.details(hash)
     override suspend fun prices(feeds: List<Feed>): List<BigInteger?> = balances.prices(feeds)
 }

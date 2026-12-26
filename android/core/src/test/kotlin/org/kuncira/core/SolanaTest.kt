@@ -163,6 +163,9 @@ class SolanaTest {
             assertEquals(units(5050), first.maxFee)
             val (signed, outcome) = send(first)
             assertEquals(Outcome.Done(true, first.maxFee), outcome)
+            val details = chain.details(signed.hash, 0, mine)!!
+            assertTrue(details.recorded && details[Detail.Name.SLOT]!!.signum() > 0 && details[Detail.Name.COMPUTE_UNITS]!!.signum() > 0)
+            assertNull(chain.details("1".repeat(64), 0, mine))
             chain.broadcast(signed) // sending the same transaction twice does no harm
             assertEquals(SOL / BigInteger.TEN, balance(other))
             assertEquals(before - SOL / BigInteger.TEN - first.maxFee, balance(mine))

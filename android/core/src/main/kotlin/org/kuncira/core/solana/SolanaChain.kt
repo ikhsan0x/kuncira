@@ -12,6 +12,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.kuncira.core.Address
 import org.kuncira.core.Chain
+import org.kuncira.core.Detail
+import org.kuncira.core.DetailList
+import org.kuncira.core.Details
 import org.kuncira.core.FoundToken
 import org.kuncira.core.HistoryPage
 import org.kuncira.core.Holding
@@ -171,6 +174,17 @@ internal class SolanaChain(private val network: Network, private val rpc: Solana
             return Outcome.Done(status["err"].let { it == null || it is JsonNull }, fee)
         }
         return if (expires != null && height > expires + 150) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
+    }
+
+    override suspend fun details(hash: String, time: Long, owner: Address): Details? {
+        val status = rpc.value("getSignatureStatuses", texts(listOf(hash)), JsonObject(mapOf("searchTransactionHistory" to JsonPrimitive(true)))).items().firstOrNull() as? JsonObject ?: return null
+        val tx = rpc.call("getTransaction", JsonPrimitive(hash), SolanaRpc.options("encoding" to JsonPrimitive("json"), "maxSupportedTransactionVersion" to JsonPrimitive(1))) as? JsonObject ?: return Details(false, null, emptyList())
+        val list = DetailList()
+        list.add(Detail.Name.SLOT, tx.whole("slot"))
+        // The network stops counting after 31, because the transaction is final then.
+        if (status["confirmations"].let { it != null && it !is JsonNull }) list.add(Detail.Name.CONFIRMATIONS, status.whole("confirmations"))
+        list.add(Detail.Name.COMPUTE_UNITS, tx.child("meta").whole("computeUnitsConsumed").takeIf { it.signum() > 0 })
+        return Details(true, tx.whole("blockTime").toLong().times(1000).takeIf { it > 0 }, list.all, final = status.text("confirmationStatus") == "finalized")
     }
 
     override suspend fun history(owner: Address, custom: List<Token>, stored: (String) -> Boolean): HistoryPage =

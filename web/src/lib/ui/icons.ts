@@ -12,6 +12,7 @@ export const ICONS = {
   clock: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4.5l3 1.8',
   gear: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5M15 5v4M9 10v4M13 15v4',
   plus: 'M12 5v14M5 12h14',
+  search: 'M10.5 4.5a6 6 0 100 12 6 6 0 000-12zM15 15l5 5',
   scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10',
   check: 'M5 12.5l4.5 4.5L19 7',
   alert: 'M12 4L2.8 19.5h18.4zM12 10v4.5M12 17.2v.1',

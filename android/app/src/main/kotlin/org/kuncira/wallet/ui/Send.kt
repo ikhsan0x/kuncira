@@ -3,7 +3,6 @@ package org.kuncira.wallet.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -127,7 +126,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: AddressCheck
             scope.launch {
                 try {
                     val gate = gates.make(context, context.say(R.string.prompt_send, "amount" to Amount.exact(ready.transfer.amount, holding.decimals, s), "symbol" to holding.symbol), context.say(R.string.prompt_send_sub, "address" to ready.transfer.to.short, "network" to holding.network.name))
-                    model.send(holding, ready, gate)?.let { onSent(holding, it) }
+                    model.send(holding, ready, gate, speed)?.let { onSent(holding, it) }
                 } catch (e: CancellationException) { throw e } catch (_: KeyDestroyedException) { /* another screen explains it */ } catch (_: TransferException) { prepared = null; error = Where.ALL to context.say(R.string.expired) } catch (e: Exception) { error = Where.ALL to context.say(R.string.send_failed, "reason" to e.message.orEmpty()) }
                 busy = false
             }
@@ -188,12 +187,7 @@ fun Send(model: WalletModel, gates: Gates, start: String?, scanned: AddressCheck
         Action(say(if (busy) R.string.preparing else R.string.next), ::review, Modifier.fillMaxWidth(), enabled = !busy && recipient.isNotBlank() && text.isNotEmpty() && badTo == null && badAmount == null && !memoLong && model.online)
         if (gas != null) Action(say(R.string.gas_receive, "symbol" to native.symbol), { onReceive(holding.network.id) }, Modifier.fillMaxWidth(), Look.LINE, Icon.RECV)
     }) {
-        val label = say(R.string.choose_coin)
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(colors.surface).clickable { choosing = true }.heightIn(min = 72.dp).padding(18.dp, 10.dp).semantics(mergeDescendants = true) { contentDescription = label }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            CoinBadge(holding.symbol, 42.dp)
-            Column(Modifier.weight(1f)) { Say(holding.name, style = Type.strong); Say(say(R.string.have, "network" to holding.network.name, "amount" to amountOf(holding), "symbol" to holding.symbol), style = Type.small, color = colors.textMuted) }
-            Glyph(Icon.DOWN, colors.textMuted)
-        }
+        Select(say(R.string.choose_coin), holding.symbol, holding.name, say(R.string.have, "network" to holding.network.name, "amount" to amountOf(holding), "symbol" to holding.symbol)) { choosing = true }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             val amountLabel = say(R.string.amount)
             Say(amountLabel, style = Type.label, color = colors.textMuted)

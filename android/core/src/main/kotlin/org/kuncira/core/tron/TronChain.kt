@@ -13,6 +13,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import org.kuncira.core.Address
 import org.kuncira.core.Chain
+import org.kuncira.core.Detail
+import org.kuncira.core.DetailList
+import org.kuncira.core.Details
 import org.kuncira.core.FoundToken
 import org.kuncira.core.HistoryPage
 import org.kuncira.core.Holding
@@ -156,6 +159,26 @@ internal class TronChain(private val network: Network, private val servers: Serv
         val info = servers.ask("/wallet/gettransactioninfobyid", buildJsonObject { put("value", hash) })
         if (info.text("id") == hash) return Outcome.Done(info.text("result") != "FAILED" && (info.child("receipt").text("result") ?: "SUCCESS") == "SUCCESS", info.whole("fee"))
         return if (head != null && head > BigInteger.valueOf(end)) Outcome.Done(false, BigInteger.ZERO) else Outcome.Pending
+    }
+
+    override suspend fun details(hash: String, time: Long, owner: Address): Details? {
+        val question = buildJsonObject { put("value", hash) }
+        val tx = servers.ask("/wallet/gettransactionbyid", question).takeIf { it.text("txID") == hash } ?: return null
+        val info = servers.ask("/wallet/gettransactioninfobyid", question).takeIf { it.text("id") == hash }
+        val list = DetailList()
+        if (info != null) {
+            val spent = info.child("receipt")
+            fun some(key: String) = spent.whole(key).takeIf { it.signum() > 0 }
+            list.add(Detail.Name.BLOCK, info.whole("blockNumber"))
+            list.confirmations(servers.ask("/wallet/getblock", buildJsonObject { put("detail", false) }).child("block_header").child("raw_data").whole("number"), info.whole("blockNumber"))
+            list.add(Detail.Name.ENERGY, some("energy_usage_total"))
+            list.add(Detail.Name.ENERGY_FEE, some("energy_fee"))
+            // It counts either what was free or staked, or the TRX that paid for it.
+            list.add(Detail.Name.BANDWIDTH, some("net_usage"))
+            list.add(Detail.Name.BANDWIDTH_FEE, some("net_fee"))
+        }
+        list.add(Detail.Name.FEE_LIMIT, tx.child("raw_data").whole("fee_limit").takeIf { it.signum() > 0 })
+        return Details(info != null, info?.whole("blockTimeStamp")?.toLong(), list.all)
     }
 
     override suspend fun history(owner: Address, custom: List<Token>, stored: (String) -> Boolean): HistoryPage? = history?.let { readTronHistory(it, network, owner, custom) }

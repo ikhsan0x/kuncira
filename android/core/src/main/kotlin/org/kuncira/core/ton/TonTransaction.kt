@@ -47,6 +47,9 @@ internal class TonTx(val hash: String, val lt: BigInteger, val time: Long, val f
     /** The ID that the wallet gave to an order, or null when the transaction was not started by the owner. */
     val order: String? get() = into?.takeIf { it.external }?.to?.let { Order.id(it, into.body) }
 
+    /** The number that the wallet gave to an order. It follows the signature, the number of the wallet and the end of the order. */
+    val seqno: Long? get() = into?.takeIf { it.external }?.let { runCatching { CellReader(it.body).run { bits(512 + 32 + 32); num(32) } }.getOrNull() }
+
     companion object {
         fun read(c: Cell): TonTx = CellReader(c).run {
             require(bits(4) == "0111") { "Not a transaction" }

@@ -153,6 +153,10 @@ class SuiTest {
             val hash = send(first)
             val done = chain.outcome(hash, expires = first.expires) as Outcome.Done
             assertTrue(done.success && done.fee < first.maxFee)
+            val details = chain.details(hash, 0, mine)!!
+            assertTrue(details.recorded && details.final && details.time!! > 0)
+            assertEquals(first.maxFee, details[Detail.Name.GAS_BUDGET])
+            assertEquals(done.fee, (details[Detail.Name.COMPUTATION]!! + details[Detail.Name.STORAGE]!! - details[Detail.Name.REBATE]!!).max(BigInteger.ZERO))
             assertEquals(4 * COIN, has(other))
             // More than the objects hold, so the rest comes from the balance.
             val second = prepare(5 * COIN, pending = listOf(hash))

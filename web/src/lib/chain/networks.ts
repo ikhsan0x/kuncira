@@ -20,6 +20,8 @@ export type Network = {
   keepsHistory?: boolean
   /** Seconds between two questions about a transaction that waits, when blocks are slow. */
   pace?: number
+  /** Seconds until a transfer is usually recorded, on networks without a choice of speeds. Only the Android app counts them down. */
+  usual?: number
   /** The first block, which proves which network of Solana, Bitcoin, Litecoin, Dogecoin, Sui or TON a server is on. */
   genesis?: string
   l1FeeOracle: EvmAddress | null; etherscanFree: boolean

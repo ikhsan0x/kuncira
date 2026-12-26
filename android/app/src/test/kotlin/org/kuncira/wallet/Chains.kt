@@ -81,6 +81,8 @@ object Chains {
         val down = mutableSetOf<String>()
         val hosts = mutableSetOf<String>()
         var hideReceipts = false
+        /** Networks that carry out a transfer and never say so. */
+        val silent = mutableSetOf<String>()
         var etherscan: ((Map<String, String>) -> String)? = null
         val tron = TronNode()
         val solana = SolanaNode()
@@ -115,7 +117,10 @@ object Chains {
             if (network.family == Family.SOLANA) return@addInterceptor chain.answer(solana.answer(network, body))
             if (network.family == Family.TRON) return@addInterceptor chain.answer(tron.answer(network, url.encodedPath, body))
             if (hideReceipts && "eth_getTransactionReceipt" in body) return@addInterceptor chain.answer("""{"jsonrpc":"2.0","id":1,"result":null}""")
-            chain.proceed(chain.request().newBuilder().url("http://127.0.0.1:${ports[id]}".toHttpUrl()).build())
+            if (id in silent && Regex("eth_getTransaction(ByHash|Receipt)") in body) throw IOException("${url.host} is not reachable")
+            val answer = chain.proceed(chain.request().newBuilder().url("http://127.0.0.1:${ports[id]}".toHttpUrl()).build())
+            if (id in silent && "eth_sendRawTransaction" in body) { answer.close(); throw IOException("the answer of ${url.host} got lost") }
+            answer
         }.build(), gap = 0)
         fun connect(network: Network, custom: String?): Chain = network.open(custom, http)
     }

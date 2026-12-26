@@ -8,6 +8,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import org.kuncira.core.Address
 import org.kuncira.core.Chain
+import org.kuncira.core.Detail
+import org.kuncira.core.DetailList
+import org.kuncira.core.Details
 import org.kuncira.core.FoundToken
 import org.kuncira.core.HistoryPage
 import org.kuncira.core.HistoryProblem
@@ -132,6 +135,14 @@ internal class TonChain(private val net: TonNet, private val network: Network, p
         val back = own.find { o -> o.lt > t.lt && o.into?.let { if (passed) it.op == Op.REST && it.query == sent.query else it.bounced && it.from == box } == true }
         if (back == null && System.currentTimeMillis() < t.time + SOON) return Outcome.Pending
         return Outcome.Done(passed, cost + sent.value + (back?.fee ?: BigInteger.ZERO) - (back?.into?.value ?: BigInteger.ZERO))
+    }
+
+    override suspend fun details(hash: String, time: Long, owner: Address): Details? {
+        val t = transactions(owner.account, 20, time - LIFETIME * 1000).find { it.order == hash || it.hash == hash } ?: return null
+        val list = DetailList()
+        list.add(Detail.Name.LOGICAL_TIME, t.lt)
+        list.add(Detail.Name.SEQUENCE, t.seqno)
+        return Details(true, t.time, list.all, final = true)
     }
 
     override suspend fun history(owner: Address, custom: List<Token>, stored: (String) -> Boolean): HistoryPage = try {

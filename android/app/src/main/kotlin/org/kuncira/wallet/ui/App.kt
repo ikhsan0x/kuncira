@@ -1,6 +1,8 @@
 package org.kuncira.wallet.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -66,6 +68,9 @@ fun App(model: WalletModel, gates: Gates, passwords: PasswordManager) = KunciraT
     }
 }
 
+/** One screen takes the place of another at once. */
+private val still = ContentTransform(EnterTransition.None, ExitTransition.None)
+
 @Composable
 private fun Open(model: WalletModel, gates: Gates, passwords: PasswordManager) {
     val stack = rememberNavBackStack(Screen.Home)
@@ -74,17 +79,20 @@ private fun Open(model: WalletModel, gates: Gates, passwords: PasswordManager) {
     fun go(screen: Screen) { if (stack.lastOrNull() != screen) stack.add(screen) }
     fun tab(screen: Screen) { stack.clear(); stack.add(Screen.Home); if (screen != Screen.Home) stack.add(screen) }
     fun scan(network: Network) { scanned = null; go(Screen.Scan(network.id)) }
+    /** The camera can read a code again before its screen is gone. Only the first answer closes it. A second one would close the screen below as well. */
+    fun found(on: Screen.Scan, address: AddressCheck.Valid) { if (stack.lastOrNull() == on) { scanned = address; back() } }
     val current = stack.lastOrNull()
     Column(Modifier.fillMaxSize().background(colors.background)) {
         Box(Modifier.weight(1f)) {
-            NavDisplay(stack, onBack = ::back, entryProvider = entryProvider {
+            // Without these, a screen fades for most of a second when it closes, and shrinks to a small picture of itself under the finger that swipes back.
+            NavDisplay(stack, onBack = ::back, popTransitionSpec = { still }, predictivePopTransitionSpec = { still }, entryProvider = entryProvider {
                 entry<Screen.Home> { Home(model, ::go) }
-                entry<Screen.History> { History(model, ::go) }
-                entry<Screen.Settings> { SettingsPage(model, passwords, ::go) }
+                entry<Screen.History>(metadata = NavDisplay.transitionSpec { still }) { History(model, ::go) }
+                entry<Screen.Settings>(metadata = NavDisplay.transitionSpec { still }) { SettingsPage(model, passwords, ::go) }
                 entry<Screen.Coin> { Coin(model, it.id, ::go, ::back) }
                 entry<Screen.Receive> { entry -> Receive(model, entry.network, ::go, ::back) }
                 entry<Screen.Send> { entry -> Send(model, gates, entry.id, scanned, ::scan, ::back, { holding, hash -> tab(Screen.Home); model.history.find { it.hash == hash && it.networkId == holding.network.id }?.let { go(Screen.Transaction(it.key)) } }, { go(Screen.Receive(it)) }) }
-                entry<Screen.Scan> { entry -> Scan(checkNotNull(Networks.byId(entry.network)), ::back) { scanned = it; back() } }
+                entry<Screen.Scan> { entry -> Scan(checkNotNull(Networks.byId(entry.network)), ::back) { found(entry, it) } }
                 entry<Screen.Transaction> { TransactionPage(model, it.key) { tab(Screen.Home) } }
                 entry<Screen.AddToken> { AddToken(model, scanned?.address, ::scan, { scanned = null; back() }) }
                 entry<Screen.Seed> { SeedPage(model, gates, ::back) }

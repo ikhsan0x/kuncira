@@ -159,6 +159,7 @@ class DogecoinTest {
             send(second)
             test("mine")
             assertEquals(Outcome.Done(true, sat(9_380_000)), chain.outcome(hash))
+            chain.details(hash, 0, mine)!!.let { assertEquals(listOf(true, 1L, 4L), listOf(it.recorded, it[Detail.Name.CONFIRMATIONS]!!.toLong(), it[Detail.Name.INPUTS]!!.toLong())) }
             assertEquals(9_999_999L, balance())
             assertEquals(sat(60 * DOGE) + second.transfer.amount, sat(held(other)))
             val page = chain.history(mine, emptyList())!!

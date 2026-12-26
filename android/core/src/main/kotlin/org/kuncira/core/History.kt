@@ -12,6 +12,10 @@ enum class Direction { IN, OUT, SELF }
 data class HistoryItem(
     val hash: String, val networkId: String, val direction: Direction, val other: String, val asset: String, val symbol: String, val decimals: Int,
     val amount: String, val time: Long, val status: Status, val fee: String? = null, val expires: Long? = null, val memo: String? = null,
+    /** False until a server has taken the transaction, or knows it. It may still have arrived. */
+    val accepted: Boolean = true,
+    /** When a transfer like this one is usually recorded. */
+    val expected: Long? = null,
 ) {
     val key: String get() = "$networkId $hash ${asset.lowercase()} $direction"
 }
@@ -22,6 +26,10 @@ data class HistoryPage(val items: List<HistoryItem>, val hidden: Int = 0, val pr
 /** Joins what this device sent with what a server knows, newest first. */
 fun mergeHistory(sent: List<HistoryItem>, fetched: List<HistoryItem>): List<HistoryItem> {
     val all = fetched.associateBy { it.key }.toMutableMap()
-    for (i in sent) if (i.status != Status.PENDING || i.key !in all) all[i.key] = i
+    for (i in sent) {
+        val known = all[i.key]
+        // While both wait, only this device knows when it was sent.
+        all[i.key] = if (known == null || i.status != Status.PENDING) i else if (known.status == Status.PENDING) known.copy(time = i.time, expected = i.expected) else known
+    }
     return all.values.sortedByDescending { it.time }
 }

@@ -47,6 +47,18 @@ class HistoryTest {
         assertEquals(listOf(hash(8) to Status.PENDING, hash(9) to Status.SUCCESS), mergeHistory(listOf(local), listOf(local.copy(status = Status.SUCCESS, time = 6), local.copy(hash = hash(8), time = 9))).map { it.hash to it.status })
     }
 
+    /** A server names no time for a transfer that waits, so the countdown needs the one of this device. */
+    @Test fun keepsTheMomentOfSendingWhileATransferWaits() {
+        val local = HistoryItem(hash(9), "bitcoin", Direction.OUT, other, Holding.NATIVE, "BTC", 8, "1", 5, Status.PENDING, accepted = false, expected = 99)
+        val fetched = local.copy(time = 70, fee = "3", accepted = true, expected = null)
+        assertEquals(fetched.copy(time = 5, expected = 99), mergeHistory(listOf(local), listOf(fetched)).single())
+        assertEquals(fetched.copy(status = Status.SUCCESS), mergeHistory(listOf(local), listOf(fetched.copy(status = Status.SUCCESS))).single())
+    }
+
+    @Test fun knowsHowLongATransferTakesOnEveryNetwork() {
+        for (n in Networks.all) assertEquals(n.name, true, (n.usual ?: 0) > 0 || n.family.kind.speeds.isNotEmpty())
+    }
+
     /** Reads the real networks. Runs only with KUNCIRA_LIVE=1, as in scripts/check.sh --online. */
     @Test fun liveNetworks() = runBlocking {
         assumeTrue(System.getProperty("kuncira.live") == "1")

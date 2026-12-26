@@ -156,6 +156,7 @@ Most wallets are emptied by a call or a signature that the owner approved. A cal
 
 - No analytics, no crash reporting service, no account.
 - Balance requests go to the servers of each network that is switched on, or only to the server chosen in settings.
+- Opening a transfer in the Android app asks the same servers about that one transaction, to show its nonce, fees and confirmations. Nobody else is asked.
 - Prices of coins outside the EVM networks are read from Chainlink on an EVM network. Such a request never contains an address.
 - TRON's history comes from TronGrid, which is also one of TRON's balance servers. With an own server for TRON, only that server is asked.
 - Solana's history comes from its balance servers, and each transaction is asked for one by one. Free servers keep only the last days, so the app stores what it has seen, encrypted with the rest of the wallet's data.

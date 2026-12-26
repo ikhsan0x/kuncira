@@ -51,6 +51,8 @@ data class Network(
     val keepsHistory: Boolean = false,
     /** Seconds between two questions about a transaction that waits, when blocks are slow. */
     val pace: Long = 0,
+    /** Seconds until a transfer is usually recorded, on networks without a choice of speeds. The app counts them down, and never relies on them. */
+    val usual: Long? = null,
     /** The first block, which proves which network of Solana, Bitcoin, Litecoin, Dogecoin, Sui or TON a server is on. */
     val genesis: String? = null,
 ) {

@@ -52,7 +52,8 @@ class TronNode {
             "/wallet/getaccount" -> coins[address]?.let { """{"address":"$address","balance":$it}""" } ?: "{}"
             "/wallet/getaccountresource" -> if (coins.containsKey(address)) """{"freeNetLimit":600}""" else "{}"
             "/wallet/getchainparameters" -> """{"chainParameter":[{"key":"getEnergyFee","value":100},{"key":"getTransactionFee","value":1000},{"key":"getCreateAccountFee","value":100000},{"key":"getCreateNewAccountFeeInSystemContract","value":1000000}]}"""
-            "/wallet/gettransactioninfobyid" -> known[field("value")]?.let { """{"id":"${field("value")}","fee":$it,"receipt":{"result":"SUCCESS"}}""" } ?: "{}"
+            "/wallet/gettransactionbyid" -> if (known.containsKey(field("value"))) """{"txID":"${field("value")}","raw_data":{"fee_limit":14331700}}""" else "{}"
+            "/wallet/gettransactioninfobyid" -> known[field("value")]?.let { """{"id":"${field("value")}","fee":$it,"blockNumber":89000001,"blockTimeStamp":${System.currentTimeMillis()},"receipt":{"result":"SUCCESS","energy_usage_total":64285,"energy_fee":$it,"net_usage":345}}""" } ?: "{}"
             "/wallet/triggerconstantcontract" -> {
                 val holder = field("parameter").takeIf { it.length >= 64 }?.let { address(it.substring(24, 64)) }
                 val result = when (field("function_selector")) { "balanceOf(address)" -> word(tokens[holder] ?: 0); "transfer(address,uint256)" -> word(0); else -> "" }

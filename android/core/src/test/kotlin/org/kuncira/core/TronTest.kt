@@ -21,6 +21,7 @@ import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -191,6 +192,17 @@ class TronTest {
         assertEquals(Outcome.Done(false, BigInteger.ZERO), look("{}", now - 3_600_000))
         assertEquals(Outcome.Pending, look("{}", now - 3_600_000, now - 3_600_000)) // this node is far behind
         assertEquals(Outcome.Pending, look("{}", now - 60_000))
+    }
+
+    @Test fun readsTheDetailsOfATransfer() = runBlocking {
+        val hash = file.list("vectors")[0].str("hash")
+        suspend fun look(vararg change: Pair<String, String>) = node(*change).details(hash, 0, me)
+        val known = "/wallet/gettransactionbyid" to """{"txID":"$hash","raw_data":{"fee_limit":14331700}}"""
+        assertNull(look())
+        assertEquals(listOf(Detail(Detail.Name.FEE_LIMIT, BigInteger.valueOf(14_331_700))), look(known)!!.also { assertFalse(it.recorded) }.list)
+        val details = look(known, "/wallet/getblock" to head(110, 1797988212000), "/wallet/gettransactioninfobyid" to """{"id":"$hash","blockNumber":100,"blockTimeStamp":1797988200000,"receipt":{"energy_usage_total":64285,"energy_fee":6428500,"net_usage":345}}""")!!
+        assertEquals(true to 1797988200000, details.recorded to details.time)
+        assertEquals(listOf(100L, 11L, 64_285L, 6_428_500L, 345L, 14_331_700L), details.list.map { it.value.toLong() })
     }
 
     @Test fun keepsKnownCoinsAndHidesFakesAndTinyAmounts() {
