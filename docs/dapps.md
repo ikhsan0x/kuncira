@@ -26,6 +26,7 @@ such a set under a free license. The notices are in [android/licenses/logos.txt]
 | ------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | 1inch        | github.com/1inch/1inch-ai, `assets/logo.svg`                          | MIT License                                                           |
 | Aave         | github.com/aave/interface, `public/favicon-192.png`                   | aave.com/brand: use on websites and promotional materials, unmodified |
+| Aero         | aero.xyz, `brand-kit/aero-token.png`                                  | aero.xyz/brand: offered for download as brand assets                  |
 | Across       | react-web3-icons, `bridge/across.svg`                                 | MIT License of the set                                                |
 | Compound     | github.com/compound-finance/palisade, the mark in `compound-logo.svg` | GPL-3.0                                                               |
 | CoW Swap     | github.com/cowprotocol/cowswap, `android-chrome-192x192.png`          | GPL-3.0                                                               |
@@ -56,6 +57,5 @@ owners. Kuncira shows them only to say which app a tile opens, and is not connec
 written permission before its logo is used. If an owner objects, take the logo out: without `logo` in the list, an app shows the
 first letter of its name.
 
-An app also shows its letter while no file of its current logo is here, until somebody opens it. From then on it shows the icon
-that the site gives to browsers, which stays on the phone. This is Aero, whose logo is new since its two exchanges became one. It
-publishes the files for this use at aero.xyz/brand.
+An app without a logo in the list keeps its letter until somebody opens it. From then on it shows the icon that the site gives to
+browsers, which stays on the phone.

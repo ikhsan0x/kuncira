@@ -5,7 +5,7 @@
   "groups": [
     { "id": "swap", "apps": [
       { "name": "Uniswap", "url": "https://app.uniswap.org/", "source": "https://github.com/Uniswap/interface", "logo": "uniswap" },
-      { "name": "Aero", "url": "https://app.aero.xyz/", "source": "https://dromos.xyz/" },
+      { "name": "Aero", "url": "https://app.aero.xyz/", "source": "https://dromos.xyz/", "logo": "aero" },
       { "name": "PancakeSwap", "url": "https://pancake.xyz/swap", "source": "https://pancakeswap.finance/", "logo": "pancake" },
       { "name": "Curve", "url": "https://curve.finance/", "source": "https://github.com/curvefi/curve-assets", "logo": "curve" },
       { "name": "CoW Swap", "url": "https://swap.cow.fi/", "source": "https://docs.cow.fi/", "logo": "cow" },
