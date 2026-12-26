@@ -1,0 +1,7 @@
+<!-- The logo of 1inch, unchanged, from https://github.com/1inch/1inch-ai (MIT License) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="40" android:viewportHeight="40">
+    <path android:fillColor="#000000" android:pathData="M40 0H0V40H40V0Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M12.9958 30.3368H27.004V27.3877H21.8431V9.6637H18.776C18.658 12.1409 17.9503 12.7602 14.5588 12.7602H12.9958V15.5914H18.1567V27.3877H12.9958V30.3368Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M28.4786 15.5919V9.66418H25.5295V15.5919H28.4786Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M33.6651 15.5919V9.66418H30.716V15.5919H33.6651Z" />
+</vector>

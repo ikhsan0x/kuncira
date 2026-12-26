@@ -168,6 +168,7 @@ abstract class LicenseList : DefaultTask() {
             for (id in others) add("$id\n\n" + text(known[id.substringBefore(':')] ?: throw GradleException("Read the license of $id, then add it to app/build.gradle.kts")))
             add("libsecp256k1\n\n" + text("libsecp256k1"))
             add("Plus Jakarta Sans and JetBrains Mono\n\n" + text("fonts"))
+            add("Logos of the apps in the browser\n\n" + text("logos"))
             add("Apache License 2.0:\n" + usual.joinToString("\n"))
             add(text("Apache-2.0"))
         }

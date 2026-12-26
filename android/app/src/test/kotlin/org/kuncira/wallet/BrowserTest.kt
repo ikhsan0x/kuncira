@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
@@ -31,12 +32,14 @@ import org.kuncira.core.Phrase
 import org.kuncira.core.Status
 import org.kuncira.core.checkContract
 import org.kuncira.core.dapp.AppException
+import org.kuncira.core.dapp.Dapps
 import org.kuncira.core.evm.Erc20
 import org.kuncira.core.evm.TypedData
 import org.kuncira.core.evm.UNLIMITED
 import org.kuncira.core.hexToBytes
 import org.kuncira.core.keccak256
 import org.kuncira.core.toHex
+import org.kuncira.wallet.ui.LOGOS
 import org.robolectric.annotation.Config
 
 /** The browser for apps, with everything that a page can try. */
@@ -58,6 +61,10 @@ class BrowserTest : AppTest() {
         press(R.string.browser)
         for (name in listOf("Uniswap", "Aave", "Lido", "OpenSea")) see(name)
         shot("Browser")
+        // A name that fits no picture would quietly show a letter.
+        assertEquals(LOGOS.keys, Dapps.all.mapNotNull { it.logo }.toSet())
+        compose.onNodeWithText(say(R.string.browser_about, "date" to "26 Des 2026")).performScrollTo()
+        shot("BrowserBawah")
         fun search(text: String) { compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement(text); compose.waitForIdle() }
         search("aav")
         see("Aave")
@@ -365,6 +372,8 @@ class BrowserNightTest : AppTest() {
         val me = opened(::usual)
         press(R.string.browser)
         shot("BrowserMalam")
+        compose.onNodeWithText(say(R.string.browser_about, "date" to "26 Dec 2026")).performScrollTo()
+        shot("BrowserBawahMalam")
         compose.runOnUiThread { model.browser.go("https://app.aave.com/") }
         until("the page") { model.browser.url != null && model.browser.front }
         shot("BrowserHalamanMalam")

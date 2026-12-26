@@ -1,0 +1,8 @@
+<!-- The logo of Pendle, unchanged, from https://github.com/derodero24/react-web3-icons (MIT License) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="64" android:viewportHeight="64">
+    <group android:scaleX="1.33183" android:scaleY="1.33183" android:translateX="-7.96" android:translateY="-8.62">
+        <path android:fillColor="#DEDEDE" android:pathData="M13.19 26.3a16.81 16.81 0 1 0 33.62 0a16.81 16.81 0 1 0 -33.62 0z" />
+        <path android:fillColor="#1E4480" android:pathData="M13.19 42.26a9.25 9.25 0 1 0 18.5 0a9.25 9.25 0 1 0 -18.5 0z" />
+        <path android:fillColor="#152E51" android:pathData="M23.48 33.08c4.62.51 8.2 4.43 8.2 9.18q0 .38-.03.77-.82.08-1.65.08c-5.84 0-10.98-2.98-13.99-7.5a9.2 9.2 0 0 1 5.41-2.54V11.84q1-.6 2.06-1.04z" />
+    </group>
+</vector>

@@ -18,23 +18,43 @@ Check every address again before a release, and change `checked`.
 
 ## Logos
 
-A logo is in the app only where its owner allows it: with terms for the brand, or because the project publishes the file in a
-repository under a free license. The others show the first letter of their name, until somebody opens the app. From then on they
-show the icon that the site gives to browsers, which stays on the phone.
+Each logo is unchanged, and was compared with the one on the project's own site or in its repository. Sets of icons are mostly
+named after coins, whose picture can differ from the app's, and keep old ones for long. A file is from the project itself, or from
+such a set under a free license. The notices are in [android/licenses/logos.txt](../android/licenses/logos.txt).
 
-| App         | File from                                                    | Allowed by                                                            |
-| ----------- | ------------------------------------------------------------ | --------------------------------------------------------------------- |
-| Aave        | github.com/aave/interface, `public/favicon-192.png`          | aave.com/brand: use on websites and promotional materials, unmodified |
-| Compound    | github.com/compound-finance/palisade, the mark in `compound-logo.svg` | GPL-3.0                                                      |
-| CoW Swap    | github.com/cowprotocol/cowswap, `android-chrome-192x192.png` | GPL-3.0                                                               |
-| Curve       | github.com/curvefi/curve-assets, `branding/logo.png`         | Its README: for any website that wishes to use it                     |
-| ENS         | github.com/ensdomains/ens-app-v3, `android-chrome-192x192.png` | MIT License                                                         |
-| Jumper      | github.com/jumperexchange/jumper-exchange, `logo-192x192.png` | GPL-3.0                                                              |
-| Lido        | github.com/lidofinance/ethereum-staking-widget, `favicon-192x192.png` | GPL-3.0                                                      |
-| Morpho      | github.com/morpho-org/morpho-lite-apps, `apps/lite/public/favicon.svg` | Its brand guidelines: to show that something works with Morpho |
-| Relay       | github.com/relayprotocol/relay-kit, `relay-mark.svg`         | MIT License                                                           |
-| Revoke.cash | github.com/RevokeCash/brand-assets, `revoke-mark-filled-brand.svg` | Its guidelines: for tiles of partners                           |
-| Venus       | github.com/VenusProtocol/venus-protocol-interface, `android-chrome-192x192.png` | MIT License                                        |
+| App          | File from                                                             | Allowed by                                                            |
+| ------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 1inch        | github.com/1inch/1inch-ai, `assets/logo.svg`                          | MIT License                                                           |
+| Aave         | github.com/aave/interface, `public/favicon-192.png`                   | aave.com/brand: use on websites and promotional materials, unmodified |
+| Across       | react-web3-icons, `bridge/across.svg`                                 | MIT License of the set                                                |
+| Compound     | github.com/compound-finance/palisade, the mark in `compound-logo.svg` | GPL-3.0                                                               |
+| CoW Swap     | github.com/cowprotocol/cowswap, `android-chrome-192x192.png`          | GPL-3.0                                                               |
+| Curve        | github.com/curvefi/curve-assets, `branding/logo.png`                  | Its README: for any website that wishes to use it                     |
+| ENS          | github.com/ensdomains/ens-app-v3, `android-chrome-192x192.png`        | MIT License                                                           |
+| Ethena       | react-web3-icons, `defi/ethena.svg`                                   | MIT License of the set                                                |
+| ether.fi     | react-web3-icons, `defi/ether-fi.svg`                                 | MIT License of the set                                                |
+| GMX          | web3icons, `tokens/branded/GMX.svg`                                   | MIT License of the set                                                |
+| Jumper       | github.com/jumperexchange/jumper-exchange, `logo-192x192.png`         | GPL-3.0                                                               |
+| KyberSwap    | web3icons, `tokens/branded/KNC.svg`                                   | MIT License of the set                                                |
+| Lido         | github.com/lidofinance/ethereum-staking-widget, `favicon-192x192.png` | GPL-3.0                                                               |
+| Morpho       | github.com/morpho-org/morpho-lite-apps, `apps/lite/public/favicon.svg` | Its brand guidelines: to show that something works with Morpho       |
+| PancakeSwap  | web3icons, `exchanges/branded/pancake-swap.svg`                       | MIT License of the set                                                |
+| Pendle       | react-web3-icons, `defi/pendle.svg`                                   | MIT License of the set                                                |
+| Relay        | github.com/relayprotocol/relay-kit, `relay-mark.svg`                  | MIT License                                                           |
+| Revoke.cash  | github.com/RevokeCash/brand-assets, `revoke-mark-filled-brand.svg`    | Its guidelines: for tiles of partners                                 |
+| Sky          | react-web3-icons, `defi/sky.svg`                                      | MIT License of the set                                                |
+| Spark        | react-web3-icons, `defi/spark.svg`                                    | MIT License of the set                                                |
+| Stargate     | web3icons, `tokens/branded/STG.svg`                                   | MIT License of the set                                                |
+| Uniswap      | web3icons, `exchanges/branded/uniswap.svg`                            | MIT License of the set, see below                                     |
+| Venus        | github.com/VenusProtocol/venus-protocol-interface, `android-chrome-192x192.png` | MIT License                                                 |
 
-Uniswap allows its logo only with written permission, so its entry has a letter. The names and logos belong to their owners.
-Kuncira is not connected to any of them.
+The sets are [web3icons](https://github.com/0xa3k5/web3icons) and [react-web3-icons](https://github.com/derodero24/react-web3-icons).
+
+The license of a set covers the drawing. It does not give rights to the name and the logo as trademarks, which belong to their
+owners. Kuncira shows them only to say which app a tile opens, and is not connected to any of them. Uniswap's own policy asks for
+written permission before its logo is used. If an owner objects, take the logo out: without `logo` in the list, an app shows the
+first letter of its name.
+
+An app also shows its letter while no file of its current logo is here, until somebody opens it. From then on it shows the icon
+that the site gives to browsers, which stays on the phone. These are Aero, whose logo is new since its two exchanges became one,
+and OpenSea, which changed its ship in 2026. Both publish the files for this use, at aero.xyz/brand and docs.opensea.io/docs/logos.

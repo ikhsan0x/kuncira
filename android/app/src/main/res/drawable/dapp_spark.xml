@@ -1,0 +1,13 @@
+<!-- The logo of Spark, unchanged, from https://github.com/derodero24/react-web3-icons (MIT License) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="64" android:viewportHeight="64">
+    <group android:scaleX="0.11268" android:scaleY="0.11268" android:translateX="4" android:translateY="4">
+        <path android:pathData="M313.04 279.2h177.98c6.84 0 8.22-9.32 2-12.17l-179.97-81.97V6.38c0-6.67-8.92-8.86-12-2.94L227.06 145.9l-81.99-37.66c-7.84-3.16-12.66 3.22-10 8.71l48.9 100.85h-178c-6.84 0-8.22 9.32-2 12.17l179.97 81.97v178.68c0 6.67 8.92 8.85 12 2.94l73.99-142.46 81.99 37.66c7.84 3.16 12.66-3.22 10-8.71z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:endX="80.11" android:endY="377.66" android:startX="400.58" android:startY="131.86" android:type="linear">
+                    <item android:color="#FA43BD" android:offset="0" />
+                    <item android:color="#FFA930" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

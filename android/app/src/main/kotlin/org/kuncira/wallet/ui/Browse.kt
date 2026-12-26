@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,10 +83,15 @@ fun Browse(model: WalletModel, pages: Pages, holder: PageHolder) = if (model.bro
 // --- the start page ---
 
 private val GROUPS = mapOf("swap" to R.string.dapps_swap, "lend" to R.string.dapps_lend, "earn" to R.string.dapps_earn, "bridge" to R.string.dapps_bridge, "more" to R.string.dapps_more)
-/** The logos that their owners allow. The second value is the room around one that has no background of its own. */
-private val LOGOS = mapOf(
-    "aave" to (R.drawable.dapp_aave to 0), "compound" to (R.drawable.dapp_compound to 0), "cow" to (R.drawable.dapp_cow to 0), "curve" to (R.drawable.dapp_curve to 8), "ens" to (R.drawable.dapp_ens to 0), "jumper" to (R.drawable.dapp_jumper to 0),
-    "lido" to (R.drawable.dapp_lido to 0), "morpho" to (R.drawable.dapp_morpho to 0), "relay" to (R.drawable.dapp_relay to 10), "revoke" to (R.drawable.dapp_revoke to 0), "venus" to (R.drawable.dapp_venus to 11),
+/** A logo, with the [room] around one that has no background of its own. The [tile] is white like most of their sites, unless the logo is drawn for a dark one. */
+internal class Mark(val picture: Int, val room: Int = 0, val tile: Color = Color.White)
+/** Where each is from, and who allows it, is in docs/dapps.md. */
+internal val LOGOS = mapOf(
+    "aave" to Mark(R.drawable.dapp_aave), "across" to Mark(R.drawable.dapp_across, 8), "compound" to Mark(R.drawable.dapp_compound), "cow" to Mark(R.drawable.dapp_cow), "curve" to Mark(R.drawable.dapp_curve, 8),
+    "ens" to Mark(R.drawable.dapp_ens), "ethena" to Mark(R.drawable.dapp_ethena, 8), "etherfi" to Mark(R.drawable.dapp_etherfi, 6), "gmx" to Mark(R.drawable.dapp_gmx, 2), "jumper" to Mark(R.drawable.dapp_jumper),
+    "kyberswap" to Mark(R.drawable.dapp_kyberswap), "lido" to Mark(R.drawable.dapp_lido), "morpho" to Mark(R.drawable.dapp_morpho), "oneinch" to Mark(R.drawable.dapp_oneinch), "pancake" to Mark(R.drawable.dapp_pancake),
+    "pendle" to Mark(R.drawable.dapp_pendle, 6), "relay" to Mark(R.drawable.dapp_relay, 10), "revoke" to Mark(R.drawable.dapp_revoke), "sky" to Mark(R.drawable.dapp_sky, 7), "spark" to Mark(R.drawable.dapp_spark, 5),
+    "stargate" to Mark(R.drawable.dapp_stargate, 0, Color(0xFF111111)), "uniswap" to Mark(R.drawable.dapp_uniswap), "venus" to Mark(R.drawable.dapp_venus, 11),
 )
 
 @Composable
@@ -135,8 +141,8 @@ private fun Logo(app: Dapp, pages: Pages) {
     val context = LocalContext.current
     val icon by produceState<Bitmap?>(null, app.host) { if (logo == null) value = withContext(Dispatchers.IO) { pages.icon(context, app.host)?.let { BitmapFactory.decodeFile(it.path) } } }
     val kept = icon
-    Box(Modifier.size(58.dp).clip(shape).background(if (logo == null && kept == null) colors.accentTint else Color.White), Alignment.Center) {
-        if (logo != null) Image(painterResource(logo.first), null, Modifier.fillMaxSize().padding(logo.second.dp), contentScale = ContentScale.Fit)
+    Box(Modifier.size(58.dp).clip(shape).background(logo?.tile ?: if (kept == null) colors.accentTint else Color.White).border(1.dp, colors.divider, shape), Alignment.Center) {
+        if (logo != null) Image(painterResource(logo.picture), null, Modifier.fillMaxSize().padding(logo.room.dp), contentScale = ContentScale.Fit)
         else if (kept != null) Image(kept.asImageBitmap(), null, Modifier.fillMaxSize().padding(10.dp), contentScale = ContentScale.Fit)
         else Say(app.name.take(1).uppercase(), style = Type.bar.copy(fontSize = 24.sp, fontWeight = FontWeight.ExtraBold), color = colors.link)
     }
