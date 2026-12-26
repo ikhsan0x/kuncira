@@ -11,13 +11,16 @@ The name comes from *kunci*, the Indonesian word for "key".
 
 ## Status
 
-Kuncira is in development. The web app and the Android app work, but they have not been audited and there is no release yet, so any download that claims to be Kuncira is not ours. Use them only with test coins for now.
+Kuncira is in development. The web app and the Android app work, but they have not been audited, so use them only with test coins for now.
+
+- **Web app:** <https://app.kuncira.kevincode.space>
+- **Android app:** the APKs on the [releases page](https://github.com/ikhsan0x/kuncira/releases). Any other download that claims to be Kuncira is not ours.
 
 The web app installs, opens offline and can be self-hosted. The Android app is native, needs Android 11 or newer, and keeps the wallet behind the phone's fingerprint or screen lock. A new wallet starts with 12 words on paper, or with a passkey that a password manager such as Google Password Manager or iCloud Keychain syncs to the user's other devices. On Android, passkeys need Android 14. The web app also connects to websites that use [Jabat](https://github.com/ikhsan0x/jabat), to log in, sign messages, pay and use contracts. It tries every call out first, and shows what would leave and arrive. Both support Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche, HyperEVM, Plasma, Monad, TRON, Solana, Bitcoin, Litecoin, Dogecoin, XRP Ledger, Sui and TON, in Indonesian and English.
 
 ## Stay safe
 
-- This repository is the official source for Kuncira, and <https://kuncira.kevincode.space> is its only website. The website has nothing to type into, and it is not the wallet.
+- This repository is the official source for Kuncira, <https://kuncira.kevincode.space> is its website, and <https://app.kuncira.kevincode.space> is the wallet itself. The website has nothing to type into.
 - Nobody from this project will ever ask for your seed phrase or private keys.
 - The phrases and private keys in `shared/test-vectors` are public. Never send funds to them.
 
